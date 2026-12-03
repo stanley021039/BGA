@@ -56,6 +56,46 @@ test('a subscriber receives its own view at once, tagged without the server cloc
   stream.close();
 });
 
+test('observable heartbeats prove delivery without projecting state and stop with the last subscriber', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let builds = 0;
+  const { room, stream } = setup({
+      heartbeatMs: 1000,
+      heartbeatEvents: true,
+      project: () => {
+        builds++;
+        return { phase: 'waiting' };
+      },
+    }),
+    a = connection();
+  stream.subscribe(room, { ...a, user: { id: 'u1' }, playerId: 'p1' });
+  assert.deepEqual(a.events('heartbeat'), [{}]);
+  assert.ok(
+    a.res.chunks.findIndex((chunk) => chunk.startsWith('event: heartbeat')) <
+      a.res.chunks.findIndex((chunk) => chunk.startsWith('event: state')),
+    'capability arrives before the state so a stall just after that state is detectable',
+  );
+  t.mock.timers.tick(3000);
+  assert.deepEqual(a.events('heartbeat'), [{}, {}, {}, {}]);
+  assert.equal(a.events('state').length, 1);
+  assert.equal(builds, 1, 'idle health signals must not rebuild the scene');
+  a.req.emit('close');
+  t.mock.timers.tick(10000);
+  assert.equal(a.events('heartbeat').length, 4);
+  stream.close();
+});
+
+test('other streams retain comment heartbeats by default', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const { room, stream } = setup({ heartbeatMs: 1000 }),
+    a = connection();
+  stream.subscribe(room, { ...a, user: { id: 'u1' }, playerId: 'p1' });
+  t.mock.timers.tick(1000);
+  assert.equal(a.events('heartbeat').length, 0);
+  assert.ok(a.res.chunks.includes(': heartbeat\n\n'));
+  stream.close();
+});
+
 test('notify pushes only views that changed, and every seat at the table gets it', async () => {
   const { room, stream } = setup(),
     a = connection(),

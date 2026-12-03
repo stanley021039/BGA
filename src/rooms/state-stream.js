@@ -31,6 +31,7 @@ function createStateStream({
   sweepMs = 1000,
   shouldFastSweep,
   heartbeatMs = 15000,
+  heartbeatEvents = false,
   roomLimit = 64,
   userLimit = 3,
   minGapMs = 0,
@@ -149,7 +150,8 @@ function createStateStream({
     for (const set of [...rooms.values()])
       for (const entry of [...set]) {
         if (!valid(entry)) entry.close();
-        else if (write(entry, ': heartbeat\n\n')) onHeartbeat(entry);
+        else if (write(entry, heartbeatEvents ? event('heartbeat', '{}') : ': heartbeat\n\n'))
+          onHeartbeat(entry);
       }
   }
 
@@ -195,6 +197,9 @@ function createStateStream({
     res.flushHeaders();
     // Asks the browser to wait a moment before reconnecting.
     write(entry, 'retry: 2000\n\n');
+    // Advertise observable health immediately, including when the connection
+    // stalls before its first periodic heartbeat reaches the browser.
+    if (heartbeatEvents) write(entry, event('heartbeat', '{}'));
     send(entry);
     if (!entry.closed) onConnectionsChanged(room);
     return entry;

@@ -16,7 +16,19 @@ function fixture(t) {
     pending = [],
     streams = [],
     timers = new Map();
-  const document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  const listeners = new Map();
+  const document = {
+    hidden: false,
+    addEventListener(name, listener) {
+      listeners.set(name, listener);
+    },
+    removeEventListener(name) {
+      listeners.delete(name);
+    },
+    emit(name) {
+      listeners.get(name)?.();
+    },
+  };
   let timerId = 0,
     now = 0;
   class Source {
@@ -148,6 +160,111 @@ test('live player and boss snapshots continue during a delayed move; old HTTP ca
   f.pending.find((r) => r.url === '/api/lobby/move').resolve(f.frame(1100, 'Old'));
   await flush();
   assert.equal(f.store.snapshot.serverNow, 1600);
+});
+
+test('open headers and heartbeats cannot delay fallback before a validated state arrives', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  const source = f.streams[0];
+  source.emit('heartbeat', {});
+  source.emit('state', { invalid: true });
+  assert.ok([...f.timers.values()].some((timer) => timer.delay === 500));
+  assert.equal(
+    [...f.timers.values()].some((timer) => timer.delay === 3500),
+    false,
+  );
+  const [id, timer] = [...f.timers].find(([, timer]) => timer.delay === 500);
+  f.timers.delete(id);
+  timer.fn();
+  await flush();
+  assert.equal(f.pending.filter((request) => request.url.startsWith('/api/lobby?')).length, 2);
+});
+
+test('a silent live transport resumes fallback without disconnecting or clearing the scene', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  const source = f.streams[0];
+  source.emit('state', f.frame(1600, 'New appearance'));
+  source.emit('heartbeat', {});
+  const [id, timer] = [...f.timers].find(([, timer]) => timer.delay === 3500);
+  f.timers.delete(id);
+  f.advance(3500);
+  timer.fn();
+  assert.equal(f.store.connected, true);
+  assert.equal(f.store.snapshot.visitors[0].name, 'New appearance');
+  const [pollId, poll] = [...f.timers].find(([, timer]) => timer.delay === 0);
+  f.timers.delete(pollId);
+  poll.fn();
+  await flush();
+  f.pending
+    .filter((request) => request.url.startsWith('/api/lobby?'))
+    .at(-1)
+    .resolve(f.frame(5200));
+  await flush();
+  assert.ok([...f.timers.values()].some((timer) => timer.delay === 500));
+  source.emit('heartbeat', {});
+  assert.equal(
+    [...f.timers.values()].some((timer) => timer.delay === 500),
+    false,
+  );
+  assert.ok([...f.timers.values()].some((timer) => timer.delay === 3500));
+});
+
+test('healthy idle heartbeats keep one watchdog and preserve the scheduled safety read', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  f.streams[0].emit('state', f.frame(1600));
+  const safetyTimers = [...f.timers].filter(([, timer]) => timer.delay === 10000).map(([id]) => id);
+  for (let i = 0; i < 12; i++) f.streams[0].emit('heartbeat', {});
+  assert.deepEqual(
+    [...f.timers].filter(([, timer]) => timer.delay === 10000).map(([id]) => id),
+    safetyTimers,
+  );
+  assert.equal([...f.timers.values()].filter((timer) => timer.delay === 3500).length, 1);
+  assert.equal(f.pending.filter((request) => request.url.startsWith('/api/lobby?')).length, 1);
+  f.session.user = null;
+  await flush();
+  assert.equal(f.streams[0].readyState, 2);
+  assert.equal(f.timers.size, 0);
+  f.streams[0].emit('heartbeat', {});
+  assert.equal(f.timers.size, 0);
+});
+
+test('a server without observable heartbeat keeps the existing safety polling contract', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  f.streams[0].emit('state', f.frame(1600));
+  assert.equal(
+    [...f.timers.values()].some((timer) => timer.delay === 3500),
+    false,
+  );
+  assert.equal(
+    [...f.timers.values()].some((timer) => timer.delay === 500),
+    false,
+  );
+  f.streams[0].emit('error');
+  assert.ok([...f.timers.values()].some((timer) => timer.delay === 500));
+});
+
+test('hiding the page cancels the watchdog and old transport cannot restore the scene', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  const source = f.streams[0];
+  source.emit('state', f.frame(1600));
+  source.emit('heartbeat', {});
+  f.document.hidden = true;
+  f.document.emit('visibilitychange');
+  assert.equal(source.readyState, 2);
+  assert.equal(f.timers.size, 0);
+  source.emit('heartbeat', {});
+  source.emit('state', f.frame(2200));
+  assert.equal(f.store.connected, false);
+  assert.equal(f.store.snapshot.serverNow, 1600);
+  assert.equal(f.timers.size, 0);
+  f.document.hidden = false;
+  f.document.emit('visibilitychange');
+  await flush();
+  assert.equal(f.pending.filter((request) => request.url.startsWith('/api/lobby?')).length, 2);
 });
 test('movement cancels only a pending safety read and dispatches without waiting for its timeout', async (t) => {
   const f = fixture(t);
