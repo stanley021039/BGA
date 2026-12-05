@@ -5,6 +5,12 @@ const partAssets = formation.map(
 );
 
 partAssets.push('/assets/characters/boss-sealed-titan-head-mouth.webp');
+partAssets.push(
+  ...formation.map(
+    ({ id }) =>
+      '/assets/characters/boss-sealed-titan-' + (id === 'head' ? 'head-mouth' : id) + '-128.webp',
+  ),
+);
 
 const regions = [
   [23, 47],
