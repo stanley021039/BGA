@@ -4,6 +4,7 @@ const abilities = require('../public/shared/boss-abilities.json');
 const {
   bossStageSpec,
   bossAttackPlan,
+  bossSweepZones,
   inBossZones,
   bossZonePath,
 } = require('../frontend/src/engines/boss-geometry.js');
@@ -38,14 +39,14 @@ function pointIn(zones, inside = true) {
     }
   throw Error('no reachable ' + inside + ' point');
 }
-test('all 117 phase abilities keep bounded telegraphs, reachable safe areas, original total damage and at least 550ms ordinary warning', () => {
+test('all applicable phase abilities keep bounded telegraphs, reachable safe areas, original total damage and at least 550ms ordinary warning', () => {
   for (const base of abilities)
-    for (const phase of [1, 2, 3]) {
-      assert.ok(base.stages?.[2] && base.stages?.[3], base.id);
+    for (const phase of base.part ? [1] : [1, 2, 3]) {
+      if (!base.part) assert.ok(base.stages?.[2] && base.stages?.[3], base.id);
       const spec = bossStageSpec(base, phase),
         plan = bossAttackPlan(spec, { x: 20, y: 65 }, { x: 55, y: 65 }),
         rate = [1, 1.15, 1.3][phase - 1];
-      assert.ok(plan.length >= 1 && plan.length <= 3, base.id);
+      assert.ok(plan.length >= 1 && plan.length <= (base.slot === 'r' ? 5 : 3), base.id);
       assert.ok(spec.windup / rate >= (base.slot === 'r' ? 1400 : 550));
       assert.ok(plan.at(-1).at + 500 <= 4200);
       assert.ok(
@@ -64,7 +65,7 @@ test('all 117 phase abilities keep bounded telegraphs, reachable safe areas, ori
     }
 });
 test('each phase variant settles only its warned locked zones and preserves the captured phase after the caster changes', () => {
-  for (const base of abilities)
+  for (const base of abilities.filter((entry) => !entry.part))
     for (const phase of [2, 3]) {
       const f = setup(base.boss, phase),
         event = f.system.prepare({ bossId: base.boss }, f.from, base.id, f.to, 1000);
@@ -108,17 +109,13 @@ test('Zagi second-phase punch applies exactly 15 percent slow for 800ms and resp
   assert.equal(bossStageSpec(base, 3).effects?.slow, undefined);
 });
 test('gap corridors and fork centre are safe while neighboring attack paths hit', () => {
-  for (const id of [
-    'boss_mutalith_r',
-    'boss_cthulhu_r',
-    'boss_hyper_zetton_r',
-    'boss_colossal_r',
-  ]) {
+  for (const id of ['boss_cthulhu_r', 'boss_hyper_zetton_r', 'boss_colossal_r']) {
     const s = bossStageSpec(
       abilities.find((a) => a.id === id),
       3,
     );
     for (const strike of bossAttackPlan(s, { x: 25, y: 65 }, { x: 55, y: 65 })) {
+      if (strike.zones[0].shape !== 'ring') continue;
       const z = strike.zones[0],
         r = (z.r + z.inner) / 2;
       assert.equal(
@@ -137,6 +134,18 @@ test('gap corridors and fork centre are safe while neighboring attack paths hit'
       );
     }
   }
+  const sweep = bossStageSpec(
+    abilities.find((a) => a.id === 'boss_mutalith_r'),
+    3,
+  );
+  const waves = bossAttackPlan(sweep, { x: 25, y: 65 }, { x: 55, y: 65 });
+  assert.equal(waves.length, 3);
+  assert.deepEqual(
+    waves.map((strike) => strike.spec.motif),
+    ['tornado', 'tornado', 'crystal-pillar'],
+  );
+  assert.equal(waves[1].reverse, true);
+  assert.ok(waves.every((strike) => strike.zones.every((zone) => zone.shape === 'circle')));
   const s = bossStageSpec(
       abilities.find((a) => a.id === 'boss_gyo_e'),
       3,
@@ -144,6 +153,114 @@ test('gap corridors and fork centre are safe while neighboring attack paths hit'
     zones = bossAttackPlan(s, { x: 20, y: 65 }, { x: 55, y: 65 })[0].zones;
   assert.equal(inBossZones(zones, { x: 50, y: 65 }), false);
 });
+
+test('Greeza attacks from its recorded blink origin and can blink when controlled', () => {
+  const f = setup('greeza', 2);
+  f.from.bossBlinkOrigin = { x: 12, y: 42, at: 1000 };
+  const id = 'boss_greeza_w';
+  const echo = f.system.prepare({ bossId: 'greeza' }, f.from, id, f.to, 1500);
+  assert.deepEqual([echo.fromX, echo.fromY], [12, 42]);
+  assert.deepEqual([f.from.x, f.from.y], [20, 65]);
+  f.from.controlledBoss = true;
+  const manual = f.system.prepare({ bossId: 'greeza' }, f.from, id, f.to, 2500);
+  assert.deepEqual([manual.fromX, manual.fromY], [20, 65]);
+  assert.ok(f.from.y < 65);
+  assert.equal(f.from.teleportId, 1);
+});
+
+test('Arkveld follows the locked chain at the dash beat and stops at the wall', () => {
+  const f = setup('arkveld', 2);
+  const system = createBossCombat(f.combat, undefined, (_from, to) => ({
+    x: Math.min(to.x, 33),
+    y: to.y,
+  }));
+  const cast = system.prepare({ bossId: 'arkveld' }, f.from, 'boss_arkveld_w', f.to, 2000);
+  const spec = bossStageSpec(
+    abilities.find((entry) => entry.id === cast.effect),
+    2,
+  );
+  const [chain, dash] = bossAttackPlan(spec, f.from, f.to);
+  assert.equal(chain.zones[0].y2, dash.zones[0].y2);
+  const at = cast.at + dash.at / cast.bossAttackRate;
+  system.advance([cast], f.positions, at - 1, () => {});
+  assert.equal(f.from.x, 20);
+  system.advance([cast], f.positions, at, () => {});
+  assert.equal(f.from.x, 33);
+  assert.equal(f.from.targetX, 33);
+  assert.equal(f.from.knockback.fromX, 20);
+});
+
+test('Gatanozoa damages between fixed headings and hits only once per sweep portion', () => {
+  const f = setup('gatanozoa', 3);
+  const cast = f.system.prepare({ bossId: 'gatanozoa' }, f.from, 'boss_gatanozoa_r', f.to, 1000);
+  const base = abilities.find((entry) => entry.id === cast.effect);
+  const [first, next] = bossAttackPlan(bossStageSpec(base, 3), f.from, f.to);
+  const [middle] = bossSweepZones(first, first.spec.sweepMs / 2);
+  const extent = Math.hypot(middle.x2 - middle.x, middle.y2 - middle.y);
+  f.to.x = middle.x + ((middle.x2 - middle.x) * 72) / extent;
+  f.to.y = (middle.y + ((middle.y2 - middle.y) * 72) / extent) * 1.6;
+  assert.equal(inBossZones(first.zones, f.to), false);
+  assert.equal(inBossZones(next.zones, f.to), false);
+  const start = cast.at + first.at / cast.bossAttackRate;
+  f.system.advance([cast], f.positions, start, () => {});
+  assert.equal(f.to.health, f.to.maxHealth);
+  f.system.advance(
+    [cast],
+    f.positions,
+    start + first.spec.sweepMs / (2 * cast.bossAttackRate),
+    () => {},
+  );
+  assert.ok(f.to.health < f.to.maxHealth);
+  const health = f.to.health;
+  f.system.advance(
+    [cast],
+    f.positions,
+    start + first.spec.sweepMs / cast.bossAttackRate - 1,
+    () => {},
+  );
+  assert.equal(f.to.health, health);
+});
+
+test('final artillery and meteor barrages land at their planned spots, with time to leave between salvos', () => {
+  for (const [boss, pulseCount, volleys] of [
+    ['steel-behemoth', 5, 3],
+    ['orbital-mech', 5, 2],
+    ['hyper-zetton', 4, 3],
+  ]) {
+    const f = setup(boss, 3);
+    const base = abilities.find((entry) => entry.boss === boss && entry.slot === 'r');
+    const aim = { id: 'aim', x: 54, y: 59 };
+    const event = f.system.prepare({ bossId: boss }, f.from, base.id, aim, 0);
+    const plan = bossAttackPlan(bossStageSpec(base, 3), f.from, aim);
+    const bombardment = plan.filter((strike) => strike.spec.motif === 'bombardment');
+    assert.equal(plan.length, pulseCount, boss);
+    assert.equal(bombardment.length, volleys, boss);
+    assert.ok(
+      plan.every((strike, i) => i === 0 || strike.at - plan[i - 1].at >= 250),
+      boss,
+    );
+    const safe = pointIn(
+      plan.flatMap((strike) => strike.zones),
+      false,
+    );
+    Object.assign(f.to, safe);
+    for (const strike of bombardment) {
+      assert.ok(strike.zones.length >= 2 && strike.zones.length <= 3);
+      assert.ok(strike.zones.every((zone) => zone.shape === 'circle'));
+      const at = strike.at / 1.3;
+      f.system.advance([event], f.positions, at - 1, () => {});
+      assert.equal(f.to.health, f.to.maxHealth);
+      Object.assign(f.to, pointIn(strike.zones));
+      f.system.advance([event], f.positions, at - 0.01, () => {});
+      assert.equal(f.to.health, f.to.maxHealth);
+      f.system.advance([event], f.positions, at, () => {});
+      assert.ok(f.to.health < f.to.maxHealth, boss);
+      f.combat.reset(f.to, at);
+      Object.assign(f.to, safe);
+    }
+  }
+});
+
 test('dimension mark grants exactly one extra drain per cast, not one drain per eye', () => {
   const f = setup('prismatic-void', 3);
   ailments.mark(f.to, 'dimension', 1, 0, 3000);

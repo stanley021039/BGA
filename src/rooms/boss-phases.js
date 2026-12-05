@@ -1,4 +1,12 @@
-const { phases, phaseLockMs } = require('../../public/shared/boss-rules.json');
+const { phases, transformation } = require('../../public/shared/boss-rules.json');
+const assemblyDuration = (phase, bossId) =>
+  phase === 2 && bossId === 'sealed-titan' ? transformation.sealAssemblyMs : 0;
+const phaseLockDuration = (phase, bossId) =>
+  Math.round(
+    transformation.baseDurationMs[phase - 1] *
+      transformation.durationMultiplier *
+      transformation.burstFraction,
+  ) + assemblyDuration(phase, bossId);
 const { beginPhaseImmunity } = require('./boss-interactions');
 // Cast sources carry an inert shared token; mutable budgets stay out of actor state.
 const castTargets = new WeakMap();
@@ -33,11 +41,81 @@ function advanceBossPhase(actor, time = actor.combatAt || 0, random = Math.rando
   const previous = actor.bossPhase || 1;
   actor.bossPhase = bossPhase(actor);
   if (actor.health > 0 && actor.bossPhase > previous) {
-    actor.bossPhaseLockUntil = time + phaseLockMs;
+    actor.bossPhaseLockUntil = time + phaseLockDuration(actor.bossPhase, actor.bossId);
+    actor.bossPhaseBursts ||= [];
+    actor.bossPhaseBursts.push({
+      at: actor.bossPhaseLockUntil,
+      phase: actor.bossPhase,
+      lifeId: actor.lifeId,
+      token: {},
+    });
+    actor.bossPhaseBursts = actor.bossPhaseBursts.slice(-2);
     beginPhaseImmunity(actor, time, actor.bossPhase, random);
+    if (assemblyDuration(actor.bossPhase, actor.bossId)) {
+      actor.immobileUntil = Math.max(actor.immobileUntil || 0, actor.bossPhaseLockUntil);
+      actor.targetX = actor.x;
+      actor.targetY = actor.y;
+    }
   }
 }
 function bossHealingCeiling(actor) {
   return actor.bossId ? Math.ceil((actor.maxHealth * (4 - bossPhase(actor))) / 3) : actor.maxHealth;
 }
-module.exports = { bossPhase, phaseStats, capBossDamage, advanceBossPhase, bossHealingCeiling };
+function advancePhaseBursts(actors, time, combat, moveActor = () => {}) {
+  const bodies = [...actors];
+  for (const boss of bodies) {
+    const pending = boss.bossPhaseBursts || [];
+    if (!pending.length) continue;
+    boss.bossPhaseBursts = pending.filter(
+      (event) => event.at > time && event.lifeId === boss.lifeId && boss.health > 0,
+    );
+    for (const event of pending) {
+      if (event.at > time || event.lifeId !== boss.lifeId || !boss.health || !boss.bossId) continue;
+      moveActor(boss, event.at);
+      const from = {
+        ...boss,
+        bossPhase: event.phase,
+        energyActor: boss,
+        energyLifeId: boss.lifeId,
+        slot: 'r',
+        ordinaryEnergyRemaining: 0,
+        bossBarBudget: event.token,
+      };
+      for (const target of bodies.slice(0, 80)) {
+        if (
+          target.id === boss.id ||
+          !target.health ||
+          !combat.canHit(from, target, event.at, 'boss_phase_shards')
+        )
+          continue;
+        moveActor(target, event.at);
+        if (
+          Math.hypot(target.x - boss.x, (target.y - boss.y) / 1.6) <= transformation.shardRadius
+        ) {
+          const hit = combat.hit(
+            from,
+            target,
+            event.at,
+            'boss_phase_shards',
+            transformation.shardDamageWeight,
+          );
+          if (hit.damage > 0)
+            target.dotPulse = {
+              id: `boss-phase:${boss.id}:${event.lifeId}:${event.phase}:${event.at}`,
+              at: event.at,
+              ...hit,
+            };
+        }
+      }
+    }
+  }
+}
+module.exports = {
+  bossPhase,
+  phaseStats,
+  capBossDamage,
+  advanceBossPhase,
+  bossHealingCeiling,
+  phaseLockDuration,
+  advancePhaseBursts,
+};

@@ -58,7 +58,17 @@ export function previewAttackOptions(effect: string, stageWidth: number, stageHe
   const to = { x: mid + distance / 2, y };
   if (original === 'black_coffin') {
     to.x = mid;
-  } else if (['world_stasis', 'human_malice', 'susanoo'].includes(original)) {
+  } else if (
+    [
+      'world_stasis',
+      'human_malice',
+      'susanoo',
+      'archangel_breath',
+      'orbiting_tops',
+      'nicoco_mimic',
+      'shadow_clones',
+    ].includes(original)
+  ) {
     from.x = mid;
     to.x = mid + unit * 9;
   } else if (original === 'gate_of_heroes') {
@@ -112,6 +122,7 @@ export function attackOptions(
   currentTarget?: () => AttackPoint | undefined,
 ) {
   const point = (x: number, y: number) => ({ x: (x * width) / 100, y: (y * height) / 100 - 42 });
+  const ground = attack.effect === 'zero_equation' || attack.effect === 'zero_equation_alt';
   return {
     ageMs: attack.ageMs,
     readTarget:
@@ -166,6 +177,8 @@ export function attackOptions(
     width,
     height,
     from: point(attack.from.x, attack.from.y),
-    to: point(attack.to.x, attack.to.y),
+    to: ground
+      ? { x: (attack.to.x * width) / 100, y: (attack.to.y * height) / 100 }
+      : point(attack.to.x, attack.to.y),
   };
 }

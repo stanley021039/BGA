@@ -24,7 +24,7 @@ test('all effect versions appear once beside their original, including the older
     return { entranceEffects: entrances };
   });
   const { attackEffectGroups: attackGroups, entranceEffectGroups: entranceGroups } = helpers;
-  assert.equal(attackGroups.length, 48);
+  assert.equal(attackGroups.length, 55);
   assert.equal(entranceGroups.length, 40);
   for (const [groups, effects] of [
     [attackGroups, attacks],

@@ -22,6 +22,23 @@ test('invitation notifications share effect preferences and the global cap while
   assert.equal(ui.api.playEffect('invitation'), undefined);
   assert.equal(ui.clips.length, created, 'muted notifications never load audio');
 });
+test('chant audio tolerates a two-second load but still cancels after three seconds and releases its slot', () => {
+  for (const cue of ['you-say-run', 'il-vento-doro', 'attack-on-titan', 'swordland', 'unicorn']) {
+    const ui = harness({}, false, false, { play: () => new Promise(() => {}) });
+    const clip = ui.api.playEffect('gacha-chant-' + cue);
+    assert.ok(clip);
+    ui.advance(2000);
+    assert.equal(clip.paused, false);
+    clip.onplaying();
+    ui.advance(1500);
+    assert.equal(clip.paused, false, 'the load deadline was replaced after playing');
+    ui.api.stopEffect(clip);
+    const stalled = ui.api.playEffect('gacha-chant-' + cue);
+    ui.advance(3000);
+    assert.equal(stalled.paused, true);
+    assert.ok(ui.api.playEffect('gacha-chant-' + cue), 'a stalled recording releases its voice');
+  }
+});
 function harness(saved = {}, blocked = false, storageBlocked = false, musicNetwork = {}) {
   const storage = new Map(Object.entries(saved)),
     listeners = new Map(),
@@ -85,7 +102,7 @@ function harness(saved = {}, blocked = false, storageBlocked = false, musicNetwo
       this.plays++;
       if (blocked) return Promise.reject(Error('autoplay'));
       this.paused = false;
-      return Promise.resolve();
+      return musicNetwork.play?.() || Promise.resolve();
     }
     pause() {
       this.pauses++;
@@ -187,6 +204,24 @@ function harness(saved = {}, blocked = false, storageBlocked = false, musicNetwo
   };
 }
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+test('pickup audio stays subtle under live volume changes and shatter follows global mute', () => {
+  const ui = harness();
+  ui.api.set('effects', { enabled: true, volume: 0.5 });
+  const pickup = ui.api.playEffect('combat-pickup');
+  assert.ok(pickup);
+  assert.ok(pickup.src.endsWith('/gacha-glint.mp3'));
+  assert.equal(pickup.volume, 0.11);
+  ui.api.set('effects', { volume: 0.25 });
+  assert.equal(pickup.volume, 0.055);
+  const shatter = ui.api.playEffect('combat-shatter');
+  assert.ok(shatter);
+  assert.equal(shatter.volume, 0.25);
+  ui.api.set('effects', { enabled: false });
+  assert.ok(pickup.paused && shatter.paused);
+  const count = ui.clips.length;
+  assert.equal(ui.api.playEffect('combat-pickup'), undefined);
+  assert.equal(ui.clips.length, count);
+});
 test('draw and decline recordings tolerate slow startup and keep their full playback window', () => {
   for (const [cue, duration] of [
     ['ingredient-draw', 1580],

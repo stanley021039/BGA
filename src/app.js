@@ -415,11 +415,18 @@ function initializeApp(config, dataLock, acquired) {
       ...options,
     });
   const lobby = makeLobby();
-  const roomSpace = createRoomSpace(undefined, undefined, (playerId, room) => {
-    // Room seats use game-local IDs, never trust client-supplied account IDs.
-    const account = [...(seats.get(room.code) || [])].find(([, seatId]) => seatId === playerId);
-    return authorCombatBonus(account?.[0]);
-  });
+  // Room seats use game-local IDs, mapped to accounts only by the server.
+  const sceneAccount = (playerId, room) =>
+    [...(seats.get(room.code) || [])].find(([, seatId]) => seatId === playerId)?.[0];
+  const roomSpace = createRoomSpace(
+    undefined,
+    undefined,
+    (playerId, room) => authorCombatBonus(sceneAccount(playerId, room)),
+    (playerId, room) => {
+      const account = sceneAccount(playerId, room);
+      return account ? require('./profiles/settings').getAttackSettings(db, account) : null;
+    },
+  );
   const lobbyPingRoom = { code: '__LOBBY__', type: 'lobby', phase: 'lobby', players: [] };
   const expireRooms = () => runtime.expireRooms();
   const gameAudio = new GameAudioLibrary(
@@ -592,10 +599,12 @@ function initializeApp(config, dataLock, acquired) {
       }),
     { enabled: config.externalSideEffectsEnabled !== false },
   );
+  let arenaRooms;
   const roomInvitations = createRoomInvitations({
     rooms,
     seats,
     kickedUsers,
+    arena: () => arenaRooms?.invitations,
     readUser: (id) =>
       db.prepare('SELECT id,display_name FROM users WHERE id=? AND disabled=0').get(id),
     validSession: (hash) =>
@@ -668,6 +677,8 @@ function initializeApp(config, dataLock, acquired) {
     }
     const lobbyAudience = lobby.mediaAudience(viewerId);
     if (lobbyAudience) audiences.push(lobbyAudience);
+    const arenaAudience = arenaRooms?.mediaAudience(viewerId);
+    if (arenaAudience) audiences.push(arenaAudience);
     return audiences;
   });
   // A portrait URL names its bytes so browsers may keep it. A stale version still
@@ -821,16 +832,19 @@ function initializeApp(config, dataLock, acquired) {
         if (player?.avatar?.startsWith('/characters/')) player.avatar = portraitUrl(accountId);
       }
   }
-  const withLobbyMedia = (user, view) => {
-    const serverNow = Date.now();
-    lobbyPingRoom.players = view.visitors;
+  const rememberSceneExpressions = (user, view, audienceId) => {
     characterMedia.rememberExpressions(
       user.id,
-      'lobby',
+      audienceId,
       view.visitors
         .filter((visitor) => visitor.emote)
         .map((visitor) => ({ userId: visitor.id, ...visitor.emote })),
     );
+  };
+  const withLobbyMedia = (user, view) => {
+    const serverNow = Date.now();
+    lobbyPingRoom.players = view.visitors;
+    rememberSceneExpressions(user, view, 'lobby');
     return { ...view, serverNow, pingContext: runtime.pings.context(lobbyPingRoom) };
   };
   const communityRate = new Map(),
@@ -1278,7 +1292,7 @@ function initializeApp(config, dataLock, acquired) {
     });
   const lobbyHandlers = makeLobbyHandlers(lobby);
   const trainingGrounds = require('./rooms/training-grounds').createTrainingGrounds((user) => {
-    const settings = { q: 'barrage', e: 'beam', r: 'guanyin_barrage', entrance: 'classic' };
+    const settings = { q: 'barrage', w: '', e: 'beam', r: 'guanyin_barrage', entrance: 'classic' };
     const trainingLobby = makeLobby(false, { training: true, attackLoadout: () => settings });
     const handlers = makeLobbyHandlers(
       trainingLobby,
@@ -1299,14 +1313,15 @@ function initializeApp(config, dataLock, acquired) {
     return { settings, lobby: trainingLobby, handlers, characters: botCharacters };
   });
   acquired.push(() => trainingGrounds.clear());
-  const arenaRooms = require('./rooms/arena-rooms').createArenaRooms(
+  arenaRooms = require('./rooms/arena-rooms').createArenaRooms(
     () => makeLobby(true),
     (roomLobby) =>
-      makeLobbyHandlers(roomLobby, (user, view) => ({
-        ...view,
-        serverNow: Date.now(),
-        arenaRoom: arenaRooms.view(user.id),
-      })),
+      makeLobbyHandlers(roomLobby, (user, view) => {
+        const directory = arenaRooms.view(user.id);
+        if (directory.currentId)
+          rememberSceneExpressions(user, view, 'arena:' + directory.currentId);
+        return { ...view, serverNow: Date.now(), arenaRoom: directory };
+      }),
   );
   // Pushes each lobby visitor's view when the lobby changes (#322) instead of
   // every client polling twice a second. Reading the view also keeps a visitor
@@ -1746,7 +1761,13 @@ function initializeApp(config, dataLock, acquired) {
         }
         if (url.pathname === '/api/room-invitations/online' && req.method === 'GET') {
           expireRooms();
-          return send(roomInvitations.candidates(user, url.searchParams.get('code')));
+          return send(
+            roomInvitations.candidates(
+              user,
+              url.searchParams.get('code'),
+              url.searchParams.get('kind') || 'room',
+            ),
+          );
         }
         if (url.pathname === '/api/room-invitations' && req.method === 'POST') {
           expireRooms();
@@ -1758,7 +1779,14 @@ function initializeApp(config, dataLock, acquired) {
         if (url.pathname === '/api/room-invitations/respond' && req.method === 'POST') {
           expireRooms();
           limitRate(roomRate, 'invite-response:' + user.id, 30);
-          return send(roomInvitations.resolve(user, data, (room) => joinRoom(room, user, req)));
+          return send(
+            roomInvitations.resolve(user, data, (room, kind) => {
+              if (kind !== 'arena') return joinRoom(room, user, req);
+              arenaRooms.command(user, { action: 'join', roomId: room.id });
+              lobbyChanged(null);
+              return { type: 'arena', roomId: room.id };
+            }),
+          );
         }
         if (url.pathname === '/api/chat') {
           if (!['GET', 'POST'].includes(req.method))
@@ -3446,6 +3474,7 @@ function initializeApp(config, dataLock, acquired) {
         if (
           !knownPoster &&
           ![
+            'green-fur-pop.webp',
             'shaohua-closed.webp',
             'shaohua-open.webp',
             'reaper-person-768.webp',
@@ -3498,6 +3527,7 @@ function initializeApp(config, dataLock, acquired) {
           require('../public/shared/boss-phase-art.json')
             .sprites.map((sprite) => '/assets/characters/' + sprite.file)
             .find((p) => p === url.pathname) ||
+          require('./rooms/boss-seals').partAssets.find((p) => p === url.pathname) ||
           retiredCharacterAsset(url.pathname);
         if (!asset) throw new HttpError(404, 'IMAGE_NOT_FOUND', '找不到角色圖片');
         const { bytes, version } = readStatic(path.join(__dirname, '..', 'public', asset));

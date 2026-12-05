@@ -115,3 +115,53 @@ test('boss fall is finite, seeks the authoritative arrival time and is not repla
   assert.equal(f.created.filter((a) => a.options.duration === 1000).length, 1);
   late.dispose();
 });
+
+test('passives animate original body poses once per state, cancel expired tracks and release on policy changes', () => {
+  const f = fixture(),
+    puppet = f.scope.create(f.element(), 'ghidorah-turtle');
+  const state = {
+    moving: false,
+    connected: true,
+    health: 100,
+    passive: { active: false, charges: 1 },
+  };
+  puppet.update(state, 0);
+  const count = f.created.length;
+  assert.ok(count <= 5, 'three gait plus at most two passive tracks');
+  puppet.update({ ...state, passive: { ...state.passive } }, 100);
+  assert.equal(f.created.length, count, 'polling does not restart the pose');
+  const previous = f.created.slice(0, 2);
+  puppet.update({ ...state, passive: { active: false, charges: 2 } }, 200);
+  assert.ok(previous.every((a) => a.cancelled));
+  puppet.update({ ...state, passive: { active: false, charges: 0 } }, 300);
+  assert.ok(
+    [...previous, ...f.created.slice(count)].every((a) => a.cancelled),
+    'expiry removes passive-only movement',
+  );
+  puppet.update({ ...state, passive: { active: true, charges: 0 } }, 400);
+  for (const stop of [...f.callbacks]) stop();
+  assert.ok(f.created.every((a) => a.cancelled));
+});
+
+test('all fifteen body reactions stay small and distinct; poison falls while steam rises', () => {
+  const f = fixture();
+  vm.runInNewContext('this.passiveProfile=bossPassiveMotion;', f.scope);
+  const profiles = require('../../public/shared/boss-passives.json').map((p) =>
+    f.scope.passiveProfile(p.boss),
+  );
+  assert.ok(
+    profiles.every((p) => p && p.duration >= 650 && p.duration <= 2900 && p.opacity >= 0.6),
+  );
+  assert.equal(new Set(profiles.map((p) => p.transform)).size, 15);
+  for (const boss of ['gyo', 'colossal']) {
+    const p = f.scope.create(f.element(), boss),
+      before = f.created.length;
+    p.update({ moving: false, connected: true, health: 100, passive: { active: true } }, 0);
+    const air = f.created.slice(before).find((a) => a.frames.at(-1).opacity === 0);
+    assert.equal(
+      air.frames.at(-1).transform,
+      boss === 'gyo' ? 'translateY(23px)' : 'translateY(-20px)',
+    );
+    p.dispose();
+  }
+});

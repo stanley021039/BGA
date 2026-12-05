@@ -97,7 +97,7 @@ test('boss layers keep their artwork and do not match legacy nameplate or avatar
   );
 });
 
-test('all thirteen bosses have distinct localized phase details, more final etchings, and no replacement raster or label frames', async () => {
+test('bosses have distinct localized phase details, more final etchings, and no replacement raster or label frames', async () => {
   const component = loadComponent(
     path.resolve(__dirname, '../src/components/BossPhaseDetails.vue'),
   );
@@ -105,7 +105,7 @@ test('all thirteen bosses have distinct localized phase details, more final etch
   const bosses = [
     ...new Set(require('../../public/shared/boss-abilities.json').map((a) => a.boss)),
   ];
-  assert.equal(Object.keys(profiles).length, bosses.length);
+  assert.ok(bosses.every((boss) => profiles[boss]));
   for (const boss of bosses) {
     const renders = [];
     for (const phase of [1, 2, 3]) {

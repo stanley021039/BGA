@@ -66,7 +66,7 @@ export interface ArenaPlayer {
   damageDealt?: number;
   damageTaken?: number;
   trapDamageTaken?: number;
-  loadout?: { q: string; e: string; r?: string } | null;
+  loadout?: { q: string; w?: string; e: string; r?: string } | null;
   entrance?: string;
 }
 export interface ArenaMapPreview {
@@ -182,6 +182,7 @@ export function readLobbyArena(value: unknown): LobbyArena | null {
                   loadout: p.loadout
                     ? {
                         q: text(record(p.loadout).q),
+                        w: text(record(p.loadout).w),
                         e: text(record(p.loadout).e),
                         r: text(record(p.loadout).r),
                       }

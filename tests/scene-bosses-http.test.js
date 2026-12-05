@@ -6,9 +6,9 @@ const sharp = require('sharp');
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
-test('thirteen boss assets are bounded transparent WebP with verified source and output metadata', async () => {
+test('boss assets are bounded transparent WebP with verified source and output metadata', async () => {
   const manifest = require('../public/shared/boss-art.json');
-  assert.equal(manifest.bosses.length, 13);
+  assert.equal(manifest.bosses.length, 16);
   for (const c of manifest.bosses) {
     const b = fs.readFileSync(path.join(__dirname, '../public/assets/characters', c.file));
     assert.equal(b.length, c.bytes);
@@ -25,7 +25,7 @@ test('thirteen boss assets are bounded transparent WebP with verified source and
 });
 test('every existing boss has two bounded transparent evolved bodies with source hashes', async () => {
   const sprites = require('../public/shared/boss-phase-art.json').sprites;
-  assert.equal(sprites.length, 26);
+  assert.equal(sprites.length, 32);
   for (const boss of require('../src/rooms/scene-bosses').bosses) {
     assert.deepEqual(
       sprites.filter((s) => s.boss === boss.id).map((s) => s.phase),
@@ -62,7 +62,13 @@ test('boss HTTP requires authentication, validates scope and serves sized versio
     'Content-Type': 'application/json',
   };
   const state = await (await fetch(f.base + '/api/lobby/bosses', { headers })).json();
-  assert.equal(state.catalog.length, 13);
+  assert.equal(state.catalog.length, 16);
+  assert.ok(state.catalog.some((b) => b.id === 'all-for-one'));
+  assert.ok(state.catalog.some((b) => b.id === 'sealed-titan'));
+  assert.ok(state.catalog.some((b) => b.id === 'orbital-mech'));
+  const sealAsset = '/assets/characters/boss-sealed-titan-head.webp';
+  assert.equal((await fetch(f.base + sealAsset)).status, 401);
+  assert.equal((await fetch(f.base + sealAsset, { headers })).status, 200);
   assert.ok(!state.catalog.some((b) => b.id === 'thanos'));
   assert.equal(
     (await fetch(f.base + '/assets/characters/boss-thanos.webp', { headers })).status,

@@ -24,6 +24,8 @@ export type BossStep = {
   rotation?: number;
   side?: number;
   spotRadius?: number;
+  spotPattern?: string;
+  spotSpacing?: number;
   spacing?: number;
   coneDegrees?: number;
   root?: number;
@@ -32,6 +34,10 @@ export type BossStep = {
   color?: string;
   head?: number;
   motif?: string;
+  sweepMs?: number;
+  sweepDegrees?: number;
+  dashDistance?: number;
+  dashBack?: boolean;
   effects?: BossEffects;
 };
 export interface BossSpec {
@@ -51,6 +57,7 @@ export interface BossSpec {
   width: number;
   range: number;
   phase?: number;
+  echoOrigin?: boolean;
   head?: number;
   slow?: number;
   root?: number;
@@ -58,7 +65,9 @@ export interface BossSpec {
   pull?: number;
   steps?: BossStep[];
   effects?: BossEffects;
-  stages?: Partial<Record<'1' | '2' | '3', { steps: BossStep[]; effects?: BossEffects }>>;
+  stages?: Partial<
+    Record<'1' | '2' | '3', { steps: BossStep[]; effects?: BossEffects; echoOrigin?: boolean }>
+  >;
 }
 export type BossStrike = {
   index: number;
@@ -66,7 +75,7 @@ export type BossStrike = {
   damage: number;
   zones: BossZone[];
   effects: BossEffects;
-  spec: BossSpec;
+  spec: BossSpec & Pick<BossStep, 'sweepMs' | 'sweepDegrees' | 'dashDistance' | 'dashBack'>;
   reverse: boolean;
 };
 export function bossStageSpec(
@@ -79,6 +88,8 @@ export function bossAttackPlan(
   aim: { x: number; y: number },
   aspect?: number,
 ): BossStrike[];
+export function bossSweepZones(strike: BossStrike, elapsed: number): BossZone[];
+export function bossSweepWarning(strike: BossStrike): BossZone[];
 export function bossZones(
   spec: Pick<BossSpec, 'geometry' | 'motif' | 'radius' | 'width' | 'range'>,
   from: { x: number; y: number },

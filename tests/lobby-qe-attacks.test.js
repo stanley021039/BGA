@@ -32,7 +32,7 @@ test('both crescent variants are separate selectable persistent artwork IDs', ()
   const effects = require('../public/shared/attack-effects.json');
   assert.equal(
     effects.filter((effect) => !('paletteHue' in effect) && !effect.rewardOf).length,
-    56,
+    63,
   );
   const madara = effects.find((effect) => effect.id === 'susanoo_blue');
   assert.equal(madara.behaviorOf, 'susanoo');
@@ -120,7 +120,12 @@ test('account attack choices persist, preserve appearance changes, and determine
   });
   const get = (path) => request(path, { cookie: owner.cookie }),
     post = (path, body) => request(path, { method: 'POST', body, cookie: owner.cookie });
-  assert.deepEqual((await get('/api/profile/attacks')).body, { q: 'barrage', e: 'beam', r: '' });
+  assert.deepEqual((await get('/api/profile/attacks')).body, {
+    q: 'barrage',
+    w: '',
+    e: 'beam',
+    r: '',
+  });
   assert.equal((await post('/api/profile/attacks', { q: 'shield', e: 'beam' })).status, 403);
   const initial = await get('/api/achievements');
   assert.deepEqual(initial.body.bonusRewards.attacks, ['barrage', 'beam']);
@@ -143,6 +148,16 @@ test('account attack choices persist, preserve appearance changes, and determine
       database
         .prepare("INSERT OR IGNORE INTO gacha_ownership VALUES(?,?,?,'draw',?)")
         .run(userId, 'attacks', id, new Date().toISOString());
+    const { setAttackSettings } = require('../src/profiles/settings');
+    for (const body of [
+      { q: 'unknown', e: 'beam' },
+      { q: 'beam' },
+      { q: 'beam', e: 'chains', other: true },
+      [],
+    ])
+      assert.throws(() => setAttackSettings(database, userId, body), {
+        code: 'INVALID_ATTACK_LOADOUT',
+      });
   } finally {
     database.close();
   }
@@ -156,21 +171,18 @@ test('account attack choices persist, preserve appearance changes, and determine
   );
 
   assert.equal(
-    (await post('/api/profile/attacks', { q: 'blade_aura_crimson', e: 'blade_aura' })).status,
+    (await post('/api/profile/attacks', { q: 'blade_aura_crimson', e: 'blade_aura' })).body.code,
+    'DUPLICATE_ATTACK_LOADOUT',
+  );
+  assert.equal(
+    (await post('/api/profile/attacks', { q: 'barrage', w: 'shield', e: 'beam' })).status,
+    403,
+  );
+  assert.equal(
+    (await post('/api/profile/attacks', { q: 'blade_aura', w: 'beam', e: 'chain_lightning' }))
+      .status,
     200,
   );
-  assert.deepEqual((await get('/api/profile/attacks')).body, {
-    q: 'blade_aura_crimson',
-    e: 'blade_aura',
-    r: 'bijuu_beam',
-  });
-  for (const body of [
-    { q: 'unknown', e: 'beam' },
-    { q: 'beam' },
-    { q: 'beam', e: 'chains', other: true },
-    [],
-  ])
-    assert.equal((await post('/api/profile/attacks', body)).status, 400);
   assert.equal(
     (await post('/api/profile/attacks', { q: 'blade_aura', e: 'chain_lightning' })).status,
     200,
@@ -179,6 +191,7 @@ test('account attack choices persist, preserve appearance changes, and determine
   assert.equal((await post('/api/profile/settings', before.body)).status, 200);
   assert.deepEqual((await get('/api/profile/attacks')).body, {
     q: 'blade_aura',
+    w: 'beam',
     e: 'chain_lightning',
     r: 'bijuu_beam',
   });
@@ -195,6 +208,7 @@ test('account attack choices persist, preserve appearance changes, and determine
   assert.equal(peer.status, 200);
   assert.deepEqual((await request('/api/profile/attacks', { cookie: peer.cookie })).body, {
     q: 'barrage',
+    w: '',
     e: 'beam',
     r: '',
   });
@@ -217,6 +231,19 @@ test('account attack choices persist, preserve appearance changes, and determine
   });
   assert.equal(e.status, 200);
   assert.equal(e.body.attacks[1].effect, 'chain_lightning');
+  const w = await post('/api/lobby/attack', {
+    slot: 'w',
+    requestId: 'request-http-w',
+    aspectRatio: 1,
+  });
+  assert.equal(w.status, 200);
+  assert.equal(w.body.attacks.find((event) => event.slot === 'w')?.effect, 'beam');
+  const empty = await request('/api/lobby/attack', {
+    method: 'POST',
+    cookie: peer.cookie,
+    body: { slot: 'w', requestId: 'request-http-empty-w', aspectRatio: 1 },
+  });
+  assert.equal(empty.body.code, 'NO_ATTACK_LOADOUT');
   assert.equal(
     (
       await post('/api/lobby/attack', {
@@ -266,7 +293,7 @@ test('legacy attack rewards are locked and stale loadouts fall back to the two d
     await fetch(base + '/api/profile/attacks', { headers: { Cookie: cookie } }).then((r) =>
       r.json(),
     ),
-    { q: 'barrage', e: 'beam', r: '' },
+    { q: 'barrage', w: '', e: 'beam', r: '' },
   );
   const equip = await fetch(base + '/api/profile/attacks', {
     method: 'POST',

@@ -56,6 +56,8 @@ const attackChants: Partial<Record<string, readonly [string, string]>> = {
   susanoo_blue: ['蒼藍之焰，鑄成完全體武神。', '野獸在此刀下倒下，我才是木葉最強！'],
   starburst_stream: ['幫我撐10秒，雙刃已出鞘。', '在星光熄滅前，數完這十六刀。'],
   rainbow_bear: ['彩虹那端，有誰張開了雙臂？', '抓到你囉♡，接住這個大擁抱！'],
+  hostile_takeover: ['價碼已定，撕開你們的盟約。', '轉身吧，向昨日的同伴出手。'],
+  archangel_breath: ['展開雙翼，讓微光回到血脈。', '聽見了嗎？這是生命再度搏動。'],
   zero_equation: ['將未知數交給我。', '當最後一道等式成立，一切歸零。'],
 };
 const rewardChants: Partial<Record<string, readonly [string, string]>> = {
@@ -169,6 +171,7 @@ onMounted(() => {
     if (elapsed >= chantMs) showReward();
     else {
       if (elapsed < 600) {
+        emit('silence');
         const cue = chantCues[Math.floor(Math.random() * chantCues.length)];
         if (cue) chantMusic = AudioSettings?.playEffect?.(cue);
       }

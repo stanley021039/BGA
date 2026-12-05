@@ -10,6 +10,7 @@ import { sceneWalkWithSpeed } from '../../engines/scene-path.js';
 import { interpolateSceneVisitor } from '../../services/scene-interpolation';
 import { sceneCorrection, reconcileScenePosition } from '../../services/scene-reconciliation.js';
 import { sizedImage } from '../../services/image-size';
+import { scenePortrait as vScenePortrait } from '../../services/scene-portrait';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { LobbyVisitor } from '../../contracts/lobby';
 import { playKnockback } from '../../services/scene-knockback';
@@ -17,20 +18,24 @@ import type { BarrageEvent } from '../../contracts/social';
 import { usePreferencesStore } from '../../stores/preferences';
 import { apparate, entranceDuration } from './apparition';
 const NAME_LIMIT = 10;
-const props = defineProps<{
-    visitor: LobbyVisitor;
-    team?: string;
-    message?: BarrageEvent;
-    self: boolean;
-    reset: number;
-    open: boolean;
-    connected: boolean;
-    serverNow?: number;
-    snapshotAgeMs?: number;
-    arrive?: boolean;
-    followCamera?: boolean;
-    showSummon?: boolean;
-  }>(),
+const props = withDefaults(
+    defineProps<{
+      visitor: LobbyVisitor;
+      team?: string;
+      message?: BarrageEvent;
+      self: boolean;
+      reset: number;
+      open: boolean;
+      connected: boolean;
+      serverNow?: number;
+      snapshotAgeMs?: number;
+      arrive?: boolean;
+      followCamera?: boolean;
+      showSummon?: boolean;
+      detailedBossPose?: boolean;
+    }>(),
+    { detailedBossPose: true },
+  ),
   emit = defineEmits<{
     select: [element: HTMLElement];
     arrived: [];
@@ -370,7 +375,7 @@ window.addEventListener('resize', positionBubble);
       self
         ? visitor.name +
           (visitor.controlledBoss
-            ? '（你），點一下發表情，Q、E、R 施放 Boss 招式'
+            ? '（你），點一下發表情，Q、W、E、R 施放 Boss 招式'
             : '（你），點一下發表情，C 鍵瞬移、R 鍵施放大招')
         : undefined
     "
@@ -430,16 +435,18 @@ window.addEventListener('resize', positionBubble);
         :remaining-ms="visitor.summon.remainingMs"
       />
       <BossPuppet
-        v-if="visitor.bossId"
+        v-if="visitor.bossId && !visitor.bossDisguised"
         class="scene-avatar-image"
         :visitor="visitor"
         :src="sizedImage(visitor.image, 256)"
+        :pose-enabled="detailedBossPose"
         :active="connected && !still"
         :connected="connected"
         :server-now="serverNow || Date.now()"
       />
       <img
         v-else
+        v-scene-portrait="visitor.facing === 'left'"
         class="scene-avatar-image"
         :src="sizedImage(visitor.emote?.image || visitor.image, visitor.bossId ? 256 : 128)"
         :style="{ clipPath: visitor.severed ? 'inset(0 0 50% 0)' : undefined }"
@@ -504,7 +511,7 @@ window.addEventListener('resize', positionBubble);
       :connected="connected"
     /><span v-if="visitor.health !== 0"
       >{{ team ? (team === 'red' ? '綠隊 · ' : '藍隊 · ') : '' }}{{ shortName
-      }}{{ visitor.concealed ? ' · 隱身' : '' }}</span
+      }}{{ visitor.concealed ? ' · 隱身' : '' }}{{ visitor.frenzyMs ? ' · 狂亂' : '' }}</span
     >
   </component>
 </template>

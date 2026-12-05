@@ -106,6 +106,9 @@ const controlAttrs = computed(() => {
 </template>
 
 <style scoped>
+.ui-field {
+  position: relative;
+}
 :root body .ui-field,
 :root body .ui-field-label {
   font-family: var(--stitch-font-family);

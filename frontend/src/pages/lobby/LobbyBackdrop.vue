@@ -15,8 +15,11 @@ import SceneHazards from '../../components/SceneHazards.vue';
 import MobileSceneControls from '../../components/MobileSceneControls.vue';
 import { sceneDirections, useSceneControls } from '../../services/scene-controls';
 import ScenePickups from '../../components/ScenePickups.vue';
+import BossPassiveFields from '../../components/BossPassiveFields.vue';
+import { createScenePickupSounds } from '../../services/scene-pickup-sounds.js';
 import SceneCovers from '../../components/SceneCovers.vue';
 import SceneFragments from '../../components/SceneFragments.vue';
+import SceneSealCards from '../../components/SceneSealCards.vue';
 import ExpressionSounds from '../../engines/expression-sounds.js';
 import MotionPolicy from '../../engines/motion-policy.js';
 
@@ -31,6 +34,7 @@ import UiButton from '../../components/UiButton.vue';
 import UiChoiceCard from '../../components/UiChoiceCard.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import LobbyVisitor from './LobbyVisitor.vue';
+import SceneMines from '../../components/SceneMines.vue';
 import LobbyAttackLayer from './LobbyAttackLayer.vue';
 import BossArrivalNotice from '../../components/BossArrivalNotice.vue';
 import BossHealthHud from '../../components/BossHealthHud.vue';
@@ -46,7 +50,7 @@ const INTERACTIVE =
 const props = defineProps<{
   arenaPage?: boolean;
   arenaWarmup?: boolean;
-  trainingLoadout?: { q: string; e: string; r: string };
+  trainingLoadout?: { q: string; w: string; e: string; r: string };
 }>();
 const expressionNoticeKey = ref(0);
 const lobby = useLobbyStore(),
@@ -62,6 +66,18 @@ const inMatch = computed(
     lobby.snapshot.arena.match.players.some((p) => p.id === lobby.snapshot?.selfId && !p.forfeited),
 );
 const battlePlaying = computed(() => props.arenaPage && inMatch.value);
+const pickupSounds = createScenePickupSounds();
+watch(
+  () => [lobby.snapshot, lobby.connected] as const,
+  ([snapshot, connected]) =>
+    pickupSounds.update(
+      snapshot,
+      connected,
+      props.arenaPage ? (location.search.includes('training') ? 'training' : 'arena') : 'lobby',
+    ),
+  { immediate: true },
+);
+onBeforeUnmount(() => pickupSounds.destroy());
 const expanded = computed(() => battlePlaying.value && !!lobby.snapshot?.arena?.expanded);
 const world = ref<HTMLElement | null>(null);
 const camera = { x: 0, y: 0 };
@@ -104,6 +120,17 @@ const sceneSnapshot = computed(() => {
     attacks: snapshot.attacks.filter((a) => visible(a.fromId) && visible(a.toId)),
   };
 });
+const detailedBosses = computed(() => {
+  const scene = sceneSnapshot.value;
+  const rendered = (scene?.visitors ?? []).filter(
+    (visitor) => visitor.bossId && visitor.health && !visitor.bossParts?.length,
+  );
+  if (rendered.length <= 3) return new Set(rendered.map((visitor) => visitor.id));
+  // Layered poses carry the rendering cost. Keep the player's own Boss in this budget.
+  const own = rendered.find((visitor) => visitor.id === scene?.selfId);
+  const priority = own ? [own, ...rendered.filter((visitor) => visitor !== own)] : rendered;
+  return new Set(priority.slice(0, 2).map((visitor) => visitor.id));
+});
 const controls = useSceneControls({
   teleportCost: sceneRules.energy.lobbyTeleportCost,
   context: () =>
@@ -115,7 +142,8 @@ const controls = useSceneControls({
   enabled: () => sceneEnabled.value && !props.arenaWarmup,
   snapshot: () => lobby.snapshot,
   send: async (action, direction) => {
-    if (action === 'q' || action === 'e' || action === 'r') return lobby.attack(action);
+    if (action === 'q' || action === 'w' || action === 'e' || action === 'r')
+      return lobby.attack(action, attackAim);
     if (action === 'c') {
       closeDialogs();
       return lobby.teleport();
@@ -128,6 +156,7 @@ const controls = useSceneControls({
 const background = useLobbyBackgroundStore();
 const summons = computed(() => visibleSummons(lobby.snapshot));
 const sounds = ExpressionSounds?.create();
+let attackAim: { x: number; y: number } | undefined;
 let disposed = false,
   controller: BarrageController | null = null,
   known: Set<string> | null = null,
@@ -138,7 +167,9 @@ watch(
     if (value) {
       // Existing visitors are already standing here; only arrivals apparate,
       // including our own character when we first walk in.
-      const ids = value.visitors.map((visitor) => visitor.id),
+      const ids = value.visitors
+          .filter((visitor) => !visitor.id.includes(':clone:'))
+          .map((visitor) => visitor.id),
         fresh = known
           ? ids.filter((id) => !known!.has(id))
           : ids.filter((id) => id === value.selfId);
@@ -265,6 +296,19 @@ function overSelf(x: number, y: number) {
   const box = selfAvatar()?.getBoundingClientRect();
   return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 }
+function floorPoint(x: number, y: number) {
+  const rect = stage.value?.querySelector<HTMLElement>('.lobby-visitors')?.getBoundingClientRect();
+  if (
+    !rect?.width ||
+    !rect.height ||
+    x < rect.left ||
+    x > rect.right ||
+    y < rect.top ||
+    y > rect.bottom
+  )
+    return;
+  return { x: ((x - rect.left) / rect.width) * 100, y: ((y - rect.top) / rect.height) * 100 };
+}
 function click(event: MouseEvent) {
   if (
     event.button !== 0 ||
@@ -278,43 +322,28 @@ function click(event: MouseEvent) {
     void open(avatar);
     return;
   }
-  const visitors = stage.value?.querySelector<HTMLElement>('.lobby-visitors'),
-    rect = visitors?.getBoundingClientRect();
-  if (!sceneEnabled.value || !rect?.width || !rect.height) return;
+  const point = floorPoint(event.clientX, event.clientY);
+  if (!sceneEnabled.value || !point) return;
   focusFromPointer(stage.value);
-  lobby.move({
-    x: ((event.clientX - rect.left) / rect.width) * 100,
-    y: ((event.clientY - rect.top) / rect.height) * 100,
-  });
+  attackAim = point;
+  lobby.move(point);
 }
 function hover(event: MouseEvent) {
   if (hoverFrame) return;
   const { clientX, clientY, target } = event;
+  if (onFloor(target, clientX, clientY) || stage.value?.contains(target as Node))
+    attackAim = floorPoint(clientX, clientY);
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
     selfHover.value = overSelf(clientX, clientY) && onFloor(target, clientX, clientY);
     document.body.classList.toggle('lobby-self-hover', selfHover.value);
   });
 }
-const held = new Set<string>();
-const directions: Record<string, [number, number]> = {
-  arrowleft: [-1, 0],
-  arrowright: [1, 0],
-  arrowup: [0, -1],
-  arrowdown: [0, 1],
-  a: [-1, 0],
-  d: [1, 0],
-  w: [0, -1],
-  s: [0, 1],
-};
 function keyName(event: KeyboardEvent) {
   return (
     (
       {
         KeyW: 'w',
-        KeyA: 'a',
-        KeyS: 's',
-        KeyD: 'd',
         KeyQ: 'q',
         KeyE: 'e',
         KeyR: 'r',
@@ -322,12 +351,6 @@ function keyName(event: KeyboardEvent) {
       } as Record<string, string>
     )[event.code] || event.key.toLowerCase()
   );
-}
-function release(event: KeyboardEvent) {
-  held.delete(keyName(event));
-}
-function clearKeys() {
-  held.clear();
 }
 function key(event: KeyboardEvent) {
   if (
@@ -345,36 +368,16 @@ function key(event: KeyboardEvent) {
   )
     return;
   const name = keyName(event);
-  if (name === 'q' || name === 'e' || name === 'r' || name === 'c') {
+  if (name === 'q' || name === 'w' || name === 'e' || name === 'r' || name === 'c') {
     if (event.repeat) return;
     event.preventDefault();
-    held.clear();
     void controls.run(name);
-    return;
   }
-  if (
-    ![stage.value, document.body, selfAvatar()].includes(event.target as HTMLElement) ||
-    !directions[name]
-  )
-    return;
-  event.preventDefault();
-  held.add(name);
-  let dx = 0,
-    dy = 0;
-  for (const key of held) {
-    const d = directions[key];
-    if (d) {
-      dx += d[0];
-      dy += d[1];
-    }
-  }
-  if ((dx || dy) && !controls.disabled('up')) lobby.step(Math.sign(dx), Math.sign(dy));
 }
 
 function visibility() {
   if (document.hidden) {
     sounds?.reset();
-    held.clear();
     closeDialogs();
   }
 }
@@ -384,8 +387,6 @@ function profile() {
 onMounted(() => {
   document.addEventListener('click', click);
   document.addEventListener('keydown', key);
-  document.addEventListener('keyup', release);
-  window.addEventListener('blur', clearKeys);
   document.addEventListener('mousemove', hover, { passive: true });
 });
 document.addEventListener('visibilitychange', visibility);
@@ -398,8 +399,6 @@ onBeforeUnmount(() => {
   document.body.classList.remove('lobby-self-hover');
   document.removeEventListener('click', click);
   document.removeEventListener('keydown', key);
-  document.removeEventListener('keyup', release);
-  window.removeEventListener('blur', clearKeys);
   document.removeEventListener('mousemove', hover);
   document.removeEventListener('visibilitychange', visibility);
   window.removeEventListener('profile-updated', profile);
@@ -448,10 +447,14 @@ defineExpose({ openChat });
       tabindex="0"
       :aria-label="
         battlePlaying
-          ? '戰鬥競技場：點地面或用方向鍵移動，C 瞬移'
-          : `好友大廳：點擊空白處或用 WASD、方向鍵移動，點自己的角色發表情；C 瞬移（${lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.teleportCost ?? sceneRules.energy.lobbyTeleportCost} 能量），Q、E 普通招式，能量滿後按 R 施放大招`
+          ? '戰鬥競技場：點地面移動，C 瞬移'
+          : '好友大廳：點擊空白處或拖曳搖桿移動，點自己的角色發表情'
       "
-      aria-keyshortcuts="Q E R C"
+      :aria-keyshortcuts="
+        lobby.snapshot?.visitors.some((v) => v.id === lobby.snapshot?.selfId && v.controlledBoss)
+          ? 'Q W E R'
+          : 'Q W E R C'
+      "
       data-ping-anchor="lobby-stage"
       :aria-busy="!lobby.connected"
       ><div ref="world" class="arena-camera-world" :class="{ 'is-expanded': expanded }">
@@ -522,18 +525,24 @@ defineExpose({ openChat });
           ><SceneHazards
             v-if="battlePlaying"
             :zones="lobby.snapshot?.arena?.hazards || []" /><ScenePickups
-            v-if="battlePlaying"
-            :items="lobby.snapshot?.arena?.pickups || []" /><SceneCovers
+            :items="lobby.snapshot?.arena?.pickups || []" /><BossPassiveFields
+            :visitors="sceneSnapshot?.visitors || []"
+            :connected="lobby.connected" /><SceneCovers
             v-if="battlePlaying"
             :covers="lobby.snapshot?.arena?.covers || []" /><SceneFragments
-            :visitors="sceneSnapshot?.visitors || []" /><LobbyVisitor
+            :visitors="sceneSnapshot?.visitors || []" /><SceneSealCards
+            :visitors="sceneSnapshot?.visitors || []" /><SceneMines
+            :mines="sceneSnapshot?.mines || []" /><LobbyVisitor
             v-for="visitor in sceneSnapshot?.visitors || []"
             :key="visitor.id"
+            v-show="!visitor.bossParts?.length"
             :visitor="visitor"
+            :detailed-boss-pose="detailedBosses.has(visitor.id)"
             :show-summon="summons.has(visitor.id)"
             :team="
               battlePlaying
-                ? lobby.snapshot?.arena?.teams.find((p) => p.id === visitor.id)?.team
+                ? lobby.snapshot?.arena?.teams.find((p) => p.id === visitor.id.split(':clone:')[0])
+                    ?.team
                 : undefined
             "
             :message="lobby.speeches[visitor.id]"

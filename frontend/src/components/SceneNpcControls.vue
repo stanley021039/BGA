@@ -8,7 +8,7 @@ import SceneBossPanel from './SceneBossPanel.vue';
 import SceneSelfPanel from './SceneSelfPanel.vue';
 import SceneBossControl from './SceneBossControl.vue';
 const emit = defineEmits<{
-  trainingSettings: [settings: { q: string; e: string; r: string; entrance: string }];
+  trainingSettings: [settings: { q: string; w: string; e: string; r: string; entrance: string }];
 }>();
 withDefaults(
   defineProps<{ botsLocked?: boolean; variant?: 'secondary' | 'ghost'; caption?: string }>(),

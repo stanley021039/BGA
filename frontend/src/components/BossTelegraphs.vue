@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import abilities from '../../../public/shared/boss-abilities.json';
-import { bossStageSpec, bossAttackPlan, bossZonePath } from '../engines/boss-geometry.js';
+import {
+  bossStageSpec,
+  bossAttackPlan,
+  bossSweepZones,
+  bossSweepWarning,
+  bossZonePath,
+} from '../engines/boss-geometry.js';
 import type { LobbyAttack } from '../contracts/lobby';
 import { bossWarningOpacity } from '../services/boss-warning-visibility.js';
 const props = defineProps<{ events: LobbyAttack[]; now: number }>();
@@ -21,7 +27,12 @@ const warnings = computed(() =>
         { x: event.toX, y: event.toY },
         event.aspectRatio || 1.6,
       ).flatMap((strike) => {
-        const opacity = bossWarningOpacity(spec.slot, spec.windup, strike.at, age, rate);
+        const elapsed = age - strike.at;
+        const sweep = strike.spec.sweepMs;
+        const activeSweep = sweep && elapsed >= 0 && elapsed < sweep;
+        const opacity = activeSweep
+          ? 0.42
+          : bossWarningOpacity(spec.slot, spec.windup, strike.at, age, rate);
         if (!opacity) return [];
         return [
           {
@@ -29,7 +40,11 @@ const warnings = computed(() =>
             name: spec.name,
             color: strike.spec.color,
             opacity,
-            zones: strike.zones,
+            zones: activeSweep
+              ? bossSweepZones(strike, elapsed)
+              : sweep && elapsed < 0
+                ? bossSweepWarning(strike)
+                : strike.zones,
           },
         ];
       });

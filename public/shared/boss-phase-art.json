@@ -209,6 +209,56 @@
       "bytes": 79346,
       "sha256": "08e71eecf91cbe9892f5b45ee7544f21812e1e69fa21629b95827130d6fb3d1f",
       "sourceSha256": "c43abb68abaa66b3cf2e8c043367b5a4bb5f8e957d920a3faf4de2b5be3e192b"
+    },
+    {
+      "boss": "sealed-titan",
+      "phase": 2,
+      "file": "boss-sealed-titan-phase-2.webp",
+      "bytes": 74742,
+      "sourceSha256": "114c141f4abfa46b92381c9eeb8ed3fbe8c3b49a0b447ed07ffd290cd2d1d234",
+      "sha256": "1baec85efb81bbcc5004dbc63c8754bc0ff01d6a6f6a26134550c5b475c5e573"
+    },
+    {
+      "boss": "sealed-titan",
+      "phase": 3,
+      "file": "boss-sealed-titan-phase-3.webp",
+      "bytes": 94048,
+      "sourceSha256": "114c141f4abfa46b92381c9eeb8ed3fbe8c3b49a0b447ed07ffd290cd2d1d234",
+      "sha256": "b36b4f83bec6191313e8eeabdb6233524dd2e619504b650f4ee499cd9cf4e500"
+    },
+    {
+      "boss": "orbital-mech",
+      "phase": 2,
+      "file": "boss-orbital-mech-phase-2.webp",
+      "bytes": 70404,
+      "sha256": "b3986a652adf6d1097e047b761d21baaa50303c08457ef25ae4ff4b390678387",
+      "sourceSha256": "5ea92f67c6bb7cc1d322132c234886cbc67e5477a1d28ed3a08eb9fd68f9573d"
+    },
+    {
+      "boss": "orbital-mech",
+      "phase": 3,
+      "file": "boss-orbital-mech-phase-3.webp",
+      "bytes": 93698,
+      "sha256": "34aef19447af1853d6ca28a3e96c2b3611d0b01856ec02ab817dfb3743d4c4df",
+      "sourceSha256": "d074b3d0da6543b752c8a2774a697f1c0354b7d8861fa39e2b5addf7085bba10"
+    },
+    {
+      "boss": "all-for-one",
+      "phase": 2,
+      "file": "boss-all-for-one-phase-2.webp",
+      "bytes": 34730,
+      "sourceSha256": "aba1ca24d32fde875397ba8dcda4dc98d9544ebb3eb751e2fbdf647378c1f721",
+      "sha256": "d4f585aa9f09364e0ef3ce6fa53f93b142dce95f517d78840e7b088ad1fe116e",
+      "sourceFile": "exec-f5b160eb-8202-4b25-8f64-8e377e25ed55.png"
+    },
+    {
+      "boss": "all-for-one",
+      "phase": 3,
+      "file": "boss-all-for-one-phase-3.webp",
+      "bytes": 31250,
+      "sourceSha256": "cd263026703c214273806da47740c114abafb154f0a340bfb1b4473b35c86912",
+      "sha256": "1237b1d153336e92c88c39865ebfcd03f9d27e65daf65af8fb0ca29bd60e44a8",
+      "sourceFile": "exec-0f2f41d4-08e3-4346-ae88-e60217bc65e5.png"
     }
   ]
 }

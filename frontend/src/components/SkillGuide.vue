@@ -13,7 +13,7 @@ const dialog = ref<InstanceType<typeof UiDialog> | null>(null),
   mode = ref('normal');
 const panelPrefix = 'skill-guide-' + useId();
 const tabs = [
-  { id: 'normal', label: 'Q／E' },
+  { id: 'normal', label: 'Q／W／E' },
   { id: 'ultimate', label: '大招' },
 ];
 const entries = computed(() =>

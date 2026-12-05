@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createSceneCombat, authorSpeed } = require('../src/rooms/scene-combat');
 const { createAttackTimeline } = require('../src/rooms/attack-timeline');
-const { driveBoss } = require('../src/rooms/scene-bosses');
+const { driveBoss, bossFor } = require('../src/rooms/scene-bosses');
 const interactions = require('../src/rooms/boss-interactions');
 const { createLobby } = require('../src/rooms/lobby');
 const characters = require('../src/profiles/appearance').builtinCharacters.map((c) => ({
@@ -30,7 +30,10 @@ test('devour caps a boss bite at half current HP and still cannot cross one heal
   boss.baseMaxHealth = boss.maxHealth = boss.health = 9000000;
   assert.equal(combat.hit(player, boss, 4000, 'shaohua_devour').damage, 3000000);
   assert.equal(boss.bossPhase, 2);
-  assert.equal(boss.bossPhaseLockUntil, 6000);
+  assert.equal(
+    boss.bossPhaseLockUntil,
+    4000 + require('../src/rooms/boss-phases').phaseLockDuration(2),
+  );
   const victim = { id: 'other' };
   combat.reset(victim, 5000);
   victim.health = 1000000;
@@ -97,7 +100,10 @@ test('teleport burst keeps distance and has contact grace while drain delays onl
   const f = fixture();
   f.boss.bossCharge = 100;
   assert.equal(interactions.drainBossCharge(f.boss, 10), 10);
-  const waiting = { lifeId: f.boss.lifeId, step: 2, attackAt: 2000, moveAt: Infinity, rate: 1 };
+  const sequence = bossFor(f.boss.bossId).sequence;
+  const step = sequence.findIndex((id) => id.endsWith('_r'));
+  assert.notEqual(step, -1);
+  const waiting = { lifeId: f.boss.lifeId, step, attackAt: 2000, moveAt: Infinity, rate: 1 };
   assert.equal(driveBoss({ bossId: 'mutalith' }, f.boss, f.player, 2000, waiting), null);
   assert.equal(waiting.attackAt, 2400);
   assert.equal(

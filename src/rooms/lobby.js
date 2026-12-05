@@ -1,5 +1,10 @@
 const { attackKind } = require('./attack-kind');
-const { selectAttackTargets } = require('./attack-targets');
+const {
+  selectAttackTargets,
+  equationAim,
+  validAttackAim,
+  closestMimicTarget,
+} = require('./attack-targets');
 const { profile } = require('./archetypes');
 const { randomArenaLoadout } = require('./arena-random-loadout');
 const { createWalls, layoutCount } = require('./walls');
@@ -21,13 +26,19 @@ const {
 const { createLobbyArena, covers: legacyCovers } = require('./lobby-arena');
 const { createSceneCombat, authorSpeed } = require('./scene-combat');
 const { createAttackTimeline } = require('./attack-timeline');
+const { mineProjection } = require('./fur-mines');
+const { createFrenzyDriver } = require('./frenzy-driver');
 const { sceneWalkWithSpeed } = require('../../frontend/src/engines/scene-path.js');
 const { randomBytes } = require('node:crypto');
 const { botSettings, createBotDriver } = require('./scene-bots');
-const { bosses: bossCatalog, bossFor } = require('./scene-bosses');
+const { bosses: bossCatalog, bossFor, sealedAbilities } = require('./scene-bosses');
 const { createBossCombat, abilityFor } = require('./boss-combat');
+const { copiedBossId, noteCopiedHit } = require('./copied-boss');
 const { createBossRewards } = require('./boss-rewards');
+const bossPassives = require('./boss-passives');
+const { advancePhaseBursts } = require('./boss-phases');
 const { bossPhase } = require('./boss-phases');
+const bossSeals = require('./boss-seals');
 const {
   contact: bossContact,
   lobbyLimits,
@@ -279,7 +290,7 @@ function createLobby(
             ? randomArenaLoadout()
             : sceneBots.get(p.id) || arenaOptions.attackLoadout?.(p.id);
         actor.lockedAttackLoadout = loadout
-          ? Object.freeze({ q: loadout.q, e: loadout.e, r: loadout.r || '' })
+          ? Object.freeze({ q: loadout.q, w: loadout.w || '', e: loadout.e, r: loadout.r || '' })
           : null;
         p.loadout = actor.lockedAttackLoadout ? { ...actor.lockedAttackLoadout } : null;
         if (mode === 'brawl') {
@@ -309,9 +320,11 @@ function createLobby(
     arenaOptions.requireReady,
     () => mapChoices,
     arenaOptions.onFinish,
+    (id) => sceneBots.has(id),
   );
   const isBoss = (id) => !!visitors.get(id)?.bossId || !!sceneBots.get(id)?.bossId;
   function bossPair(from, to, time) {
+    if (to.kind === 'seal-part') to = to.owner;
     if (!isBoss(from.id) && !isBoss(to.id)) return null;
     if (
       from.id === to.id ||
@@ -320,8 +333,8 @@ function createLobby(
       (isBoss(from.id) && time < (from.bossBlinkSafeUntil || 0))
     )
       return false;
-    if (!expanded) return arena.canPair(from.id, to.id);
-    const other = isBoss(from.id) ? to : from;
+    if (!expanded) return arena.canPair(from.id, to.ownerId || to.id);
+    const other = isBoss(from.id) ? to.owner || to : from;
     const scope = arena.pickupScope();
     if (!scope) return !arena.active(other.id) && !from.matchId;
     return (
@@ -344,6 +357,9 @@ function createLobby(
     (id, actor) => !actor?.controlledBoss && authorBonus(id, actor),
     {
       ...arena,
+      cloneClip: (actor) => (arena.active(actor.id) ? walls.clip : undefined),
+      sealPosition: (point) => (walls ? walls.safePoint(point) : point),
+      sealTravel: (from, to) => (walls ? walls.clip(from, to) : to),
       sourcePresent: (actor) => visitors.get(actor.id) === actor,
       canHit: (from, to, time, effect) =>
         bossPair(from, to, time) ?? arena.canHit(from, to, time, effect),
@@ -357,19 +373,88 @@ function createLobby(
       isObjective: (actor) => isBoss(actor.id),
     },
   );
-  const pickups = createLobbyPickups(now, random, arena, () => geometry.covers, expanded);
+  const pickupArena = {
+    pickupScope: () =>
+      arena.pickupScope() || (!expanded && !arenaOptions.training ? 'lobby' : null),
+    canCollect: (id, time) =>
+      !isBoss(id) &&
+      (arena.pickupScope() ? arena.canCollect(id, time) : !expanded && !arenaOptions.training),
+  };
+  const pickups = createLobbyPickups(
+    now,
+    random,
+    pickupArena,
+    () => (arena.pickupScope() ? geometry.covers : []),
+    expanded,
+  );
   const timeline = createAttackTimeline(
     combat,
     (actors, time) => pickups.advance(actors, time),
-    (source) => (source.matchId ? walls : null),
+    (source) =>
+      source.matchId || (source.energyActor?.bossId === copiedBossId && arena.pickupScope())
+        ? walls
+        : null,
   );
-  const bossCombat = createBossCombat(combat, timeline.interceptBoss);
+  const bossCombat = createBossCombat(combat, timeline.interceptBoss, (from, point) =>
+    expanded ? walls.clip(from, point) : point,
+  );
+  const driveFrenzy = createFrenzyDriver();
   let background = { id: 'default', changedAt: now(), nextChangeAt: 0 };
   const visitors = new Map(),
     barrages = [],
     attacks = [],
     receipts = new Map();
   let bossScope = null;
+  const copiedCasts = new WeakMap();
+  function queueCopiedCast(actor, ability, target, time, aspectRatio = 1.6) {
+    actor.lastCopiedFamily = ability.family;
+    actor.copyFollowUpUntil = 0;
+    copiedCasts.set(actor, {
+      ability,
+      aim: { x: target.x, y: target.y },
+      aspectRatio,
+      at: time + ability.windup,
+      life: actor.lifeId,
+      phase: bossPhase(actor),
+      epoch: actor.combatEpoch || 0,
+    });
+  }
+  function advanceCopiedCast(actor, time) {
+    const cast = copiedCasts.get(actor);
+    if (!cast || time < cast.at) return;
+    copiedCasts.delete(actor);
+    const { ability, life, epoch } = cast;
+    if (
+      actor.bossId !== copiedBossId ||
+      !actor.health ||
+      actor.lifeId !== life ||
+      bossPhase(actor) !== cast.phase ||
+      (actor.combatEpoch || 0) !== epoch ||
+      actor.bossPhaseLockUntil > time ||
+      actor.immobileUntil > time ||
+      actor.bossInterruptedAt > cast.at - ability.windup
+    ) {
+      ability.cancelled = true;
+      return;
+    }
+    try {
+      attack(
+        { id: actor.id },
+        {
+          requestId: 'copy-' + randomBytes(12).toString('hex'),
+          slot: ability.slot,
+          effect: ability.id,
+          aspectRatio: cast.aspectRatio,
+          aim: cast.aim,
+        },
+        undefined,
+        cast,
+      );
+    } catch (error) {
+      ability.cancelled = true;
+      if (!(error instanceof HttpError)) throw error;
+    }
+  }
   const playerBoss = require('./player-boss-control').createPlayerBossControl({
     now,
     enabled: !expanded,
@@ -377,6 +462,8 @@ function createLobby(
     settings: arenaOptions.playerBoss,
     combat,
     bossCombat,
+    random,
+    queueCopiedCast,
     actors: visitors,
     events: attacks,
     receipts,
@@ -438,7 +525,14 @@ function createLobby(
       if (time - visitor.seenAt > PRESENCE_MS) visitors.delete(id);
     timeline.advance(attacks, visitors.values(), time, advance);
     bossCombat.advance(attacks, visitors, time, advance);
-    for (const actor of visitors.values()) playerBoss.advance(actor, time);
+    advancePhaseBursts(visitors.values(), time, combat, advance);
+    for (const actor of visitors.values()) {
+      advanceCopiedCast(actor, time);
+      playerBoss.advance(actor, time);
+    }
+    bossPassives.advanceGroup(visitors.values(), time, (from, to) =>
+      combat.canHit(from, to, time, 'boss_passive'),
+    );
     arena.finish(time, visitors);
     pickups.advance(visitors.values(), time);
     for (let i = attacks.length - 1; i >= 0; i--)
@@ -465,7 +559,12 @@ function createLobby(
       hazards.speed(visitor) *
       profile(visitor).speed *
       authorSpeed(visitor, time) *
-      status *
+      Math.min(
+        status,
+        time < (visitor.mineSlowUntil || 0)
+          ? combatRules.utilitySkills.green_fur_mines.slowMultiplier
+          : Infinity,
+      ) *
       (wide ? 0.5 : 1)
     );
   }
@@ -495,6 +594,7 @@ function createLobby(
             visitor.orangeSlowUntil,
             visitor.bijuuSlowUntil,
             visitor.bossSlowUntil,
+            visitor.mineSlowUntil,
             visitor.hasteUntil,
           ].filter((until) => until > visitor.updatedAt),
         ),
@@ -611,6 +711,7 @@ function createLobby(
         orangeSlowMs: Math.max(0, (visitor.orangeSlowUntil || 0) - walkFrom),
         bijuuSlowMs: Math.max(0, (visitor.bijuuSlowUntil || 0) - walkFrom),
         bossSlowMs: Math.max(0, (visitor.bossSlowUntil || 0) - walkFrom),
+        mineSlowMs: Math.max(0, (visitor.mineSlowUntil || 0) - walkFrom),
         bossSlowMultiplier: 1 - (visitor.bossSlowPercent || 0) / 100,
         hasteMs: Math.max(0, (visitor.hasteUntil || 0) - walkFrom),
         speed: authorSpeed(visitor, walkFrom),
@@ -677,7 +778,7 @@ function createLobby(
     return visitor;
   }
   function canSee(viewerId, targetId, time) {
-    targetId = targetId.split(':lower:')[0];
+    targetId = targetId.split(/:lower:|:clone:|:seal:/)[0];
     if (viewerId === targetId || !arena.active(targetId) || arena.areAllies(viewerId, targetId))
       return true;
     const target = visitors.get(targetId);
@@ -694,6 +795,30 @@ function createLobby(
     enter(user, entrance);
     const time = now();
     for (const visitor of visitors.values()) advance(visitor, time);
+    driveFrenzy(
+      [...visitors.values()],
+      time,
+      (actor) =>
+        actor.lockedAttackLoadout ||
+        sceneBots.get(actor.id) ||
+        arenaOptions.attackLoadout?.(actor.id),
+      (from, to) =>
+        (bossPair(from, to, time) ?? arena.active(from.id) === arena.active(to.id)) &&
+        canSee(from.id, to.id, time),
+      (from, to) => arena.areAllies(from.id, to.id),
+      (actor, target, slot, effect, by) =>
+        attack(
+          { id: actor.id, display_name: actor.name },
+          {
+            slot,
+            effect,
+            aspectRatio: 1.6,
+            requestId: 'frenzy-' + randomBytes(12).toString('hex'),
+          },
+          { target, by },
+        ),
+      1.6,
+    );
     botDriver.drive({
       time,
       bots: [...sceneBots.values()],
@@ -705,12 +830,14 @@ function createLobby(
       canAct: () => !arena.warmingUp(time),
       isHuman: (actor) =>
         !sceneBots.has(actor.id) && !arenaOptions.practiceBots?.some((b) => b.id === actor.id),
-      touchBoss: (bot, target, at) => {
+      touchBoss: (bot, target, at, origin) => {
         const actor = visitors.get(bot.id);
         if (!actor?.health || !combat.canHit(actor, target, at, 'boss_contact')) return false;
-        if (expanded && !walls.clear(actor, target)) return false;
+        if (expanded && !walls.clear(origin, target)) return false;
         const source = {
           ...actor,
+          originX: origin.x,
+          originY: origin.y,
           energyActor: actor,
           energyLifeId: actor.lifeId,
           ordinaryEnergyRemaining: 0,
@@ -723,8 +850,12 @@ function createLobby(
       canTarget: (from, to) =>
         (bossPair(from, to, time) ?? arena.canPair(from.id, to.id)) && canSee(from.id, to.id, time),
       castBoss: (bot, effect, target, at) => {
-        if (attacks.length >= 40) return;
         const actor = visitors.get(bot.id);
+        if (effect.copied) {
+          queueCopiedCast(actor, effect, target, at);
+          return;
+        }
+        if (attacks.length >= 40) return;
         const event = bossCombat.prepare(bot, actor, effect, target, at);
         if (event) attacks.push(event);
       },
@@ -784,6 +915,7 @@ function createLobby(
             : event,
         ),
       background: { ...background },
+      mines: mineProjection(visitors.values(), user.id, time),
       botArrivals: [...sceneBots.values()]
         .filter((b) => !b.bossId && b.spawnAt && !b.arrived)
         .map((b) => ({
@@ -796,16 +928,20 @@ function createLobby(
       barrages: barrages.filter((event) => time - event.at < 8000 && canView(event.playerId)),
       visitors: [...visitors.values()]
         .filter((visitor) => canView(visitor.id))
+        .flatMap((visitor) => [visitor, ...(visitor.shadowClones || [])])
         .map((visitor) => ({
           ...combat.view(visitor, visitor.id === user.id),
           ...pickups.effects(visitor, time),
+          ...bossPassives.view(visitor, time),
           id: visitor.id,
-          name: visitor.name,
+          name: (visitor.owner || visitor).mimicAppearance?.name ?? (visitor.owner || visitor).name,
           archetype: visitor.archetype || null,
           ...(visitor.bossId
             ? {
                 bossId: visitor.bossId,
+                ...(visitor.mimicAppearance ? { bossDisguised: true } : {}),
                 bossPhase: bossPhase(visitor),
+                ...(bossSeals.isSealed(visitor) ? { bossParts: bossSeals.viewParts(visitor) } : {}),
                 bossPhaseLockMs: Math.max(0, (visitor.bossPhaseLockUntil || 0) - time),
                 bossArrivalAt: visitor.bossArrivalAt || 0,
                 energy: visitor.bossCharge || 0,
@@ -821,7 +957,13 @@ function createLobby(
                           ? (visitor.bossReadyAt || 0) + (visitor.bossRDelayMs || 0)
                           : 0,
                       bossLoadout: Object.fromEntries(
-                        bossFor(visitor.bossId).abilities.map((a) => [a.slot, a.id]),
+                        bossFor(visitor.bossId).abilities.map((a) => [
+                          a.slot,
+                          bossSeals.isSealed(visitor) && a.slot !== 'r'
+                            ? sealedAbilities(visitor).find((entry) => entry.slot === a.slot)?.id ||
+                              ''
+                            : a.id,
+                        ]),
                       ),
                     }
                   : {}),
@@ -844,16 +986,23 @@ function createLobby(
           remainingMs: remainingMs(visitor, time),
           facing: visitor.facing,
           moving: Math.hypot(visitor.targetX - visitor.x, visitor.targetY - visitor.y) > 0.05,
-          image: visitor.controlledBoss
-            ? bossFor(visitor.bossId).image
-            : sceneBots.has(visitor.id)
-              ? bossFor(sceneBots.get(visitor.id).bossId)?.image ||
-                botCharacters.find((c) => c.id === sceneBots.get(visitor.id).characterId)?.image
-              : portrait(visitor.id),
-          emote: visitor.emote && visitor.emote.until > time ? visitor.emote : null,
+          image:
+            (visitor.owner || visitor).mimicAppearance?.image ||
+            scenePortrait(visitor.owner || visitor),
+          emote:
+            !visitor.mimicAppearance && visitor.emote && visitor.emote.until > time
+              ? visitor.emote
+              : null,
           entrance: visitor.lockedEntrance || visitor.entrance || 'classic',
         })),
     };
+  }
+  function scenePortrait(visitor) {
+    if (visitor.bossId) return bossFor(visitor.bossId).image;
+    const bot = sceneBots.get(visitor.id);
+    return bot
+      ? botCharacters.find((item) => item.id === bot.characterId)?.image
+      : portrait(visitor.id);
   }
   function remainingMs(visitor, time) {
     const factor =
@@ -903,6 +1052,7 @@ function createLobby(
       time = now();
     arena.assertStarted(visitor.id, time);
     advance(visitor, time);
+    if (bossSeals.isSealed(visitor)) return view(user);
     if (visitor.controlledBoss && time < (visitor.bossCastUntil || 0))
       throw new HttpError(409, 'SCENE_IMMOBILIZED', 'Boss 施放招式中，請稍候移動');
     combat.canMove(visitor, time);
@@ -927,12 +1077,12 @@ function createLobby(
     if (visitor.targetX > visitor.x + 0.1) visitor.facing = 'right';
     return view(user);
   }
-  function attack(user, input) {
+  function attack(user, input, forced, copied) {
     const time = now();
-    clean(time);
+    if (!copied) clean(time);
     const self = visitors.get(user.id);
     if (!self) throw new HttpError(403, 'LOBBY_PRESENCE_REQUIRED', '請先進入大廳');
-    arena.assertStarted(self.id, time);
+    if (!copied) arena.assertStarted(self.id, time);
     if (
       !input ||
       typeof input !== 'object' ||
@@ -941,27 +1091,49 @@ function createLobby(
       !Number.isFinite(input.aspectRatio) ||
       input.aspectRatio < 0.2 ||
       input.aspectRatio > 5 ||
-      (input.slot !== undefined && !['q', 'e', 'r'].includes(input.slot)) ||
+      (input.slot !== undefined && !['q', 'w', 'e', 'r'].includes(input.slot)) ||
+      (input.aim !== undefined && !validAttackAim(input.aim)) ||
       (input.effect !== undefined && !ATTACK_EFFECTS.has(input.effect)) ||
       (input.builtinFrameId !== undefined && typeof input.builtinFrameId !== 'string') ||
       Object.keys(input).some(
-        (k) => !['requestId', 'aspectRatio', 'slot', 'effect', 'builtinFrameId'].includes(k),
+        (k) => !['requestId', 'aspectRatio', 'slot', 'effect', 'builtinFrameId', 'aim'].includes(k),
       )
     )
       throw new HttpError(400, 'INVALID_ATTACK', '攻擊操作不正確');
     const slot = input.slot || 'q';
-    if (self.controlledBoss) {
+    if (self.controlledBoss && !copied) {
       for (const actor of visitors.values()) advance(actor, time);
       playerBoss.attack(self, input);
       return view(user);
     }
     const locked = arena.active(self.id) ? self.lockedAttackLoadout : null;
-    const selected = locked ? locked[slot] : input.effect;
+    const selected = locked && !copied ? locked[slot] : input.effect;
+    if (slot === 'w' && !selected)
+      throw new HttpError(409, 'NO_ATTACK_LOADOUT', '請先配裝 W 鍵普通招式');
     if (slot === 'r' && !selected)
       throw new HttpError(409, 'NO_MULTI_ATTACK_LOADOUT', '請先在設定配裝 R 鍵多人招式');
     const effect = selected || 'barrage';
     const frame = builtinFrameDescriptor(input.builtinFrameId);
-    const fingerprint = JSON.stringify([input.aspectRatio, slot, effect, frame.id]);
+    const kind = attackKind(effect);
+    const equation = kind === 'zero_equation';
+    const hook = kind === 'grappling_hook';
+    const mines = kind === 'green_fur_mines';
+    const takeover = kind === 'hostile_takeover';
+    const utility = hook || mines || kind === 'orbiting_tops';
+    const aim =
+      equation || mines || takeover
+        ? equationAim(self, input.aim, input.aspectRatio)
+        : hook
+          ? input.aim
+          : null;
+    const fingerprint = JSON.stringify([
+      input.aspectRatio,
+      slot,
+      effect,
+      frame.id,
+      aim ? input.aim?.x : null,
+      aim ? input.aim?.y : null,
+    ]);
     const key = 'attack:' + user.id + ':' + input.requestId,
       prior = receipts.get(key);
     if (prior) {
@@ -969,50 +1141,55 @@ function createLobby(
         throw new HttpError(409, 'REQUEST_CONFLICT', '同一操作內容不一致');
       return view(user);
     }
-    if (
-      self.lastAttacks?.[slot] !== undefined &&
-      time - self.lastAttacks[slot] < combatRules.attackCooldownMs
-    )
+    const readyAt = copied ? 0 : energy.attackReadyAt(self, slot, effect);
+    if (time < readyAt)
       throw new HttpError(
         429,
         'ATTACK_COOLDOWN',
-        slot.toUpperCase() + ' 攻擊冷卻中，請稍候 ' + combatRules.attackCooldownMs / 1000 + ' 秒',
+        `${slot.toUpperCase()} 攻擊冷卻中，請稍候 ${Math.ceil((readyAt - time) / 100) / 10} 秒`,
       );
     for (const visitor of visitors.values()) advance(visitor, time);
-    energy.check(self, slot, effect);
-    const targets = selectAttackTargets(
-      self,
-      combat
-        .targets(visitors.values())
-        .filter(
-          (actor) =>
-            (bossPair(self, actor, time) ?? arena.canPair(self.id, actor.ownerId || actor.id)) &&
-            canSee(self.id, actor.ownerId || actor.id, time),
-        ),
-      effect,
-      input.aspectRatio,
-    );
+    if (!copied) energy.check(self, slot, effect);
+    const actors = combat
+      .targets(visitors.values())
+      .filter(
+        (actor) =>
+          (forced
+            ? (actor.ownerId || actor.id) !== forced.by &&
+              (bossPair(self, actor, time) ??
+                arena.active(self.id) === arena.active(actor.ownerId || actor.id))
+            : (bossPair(self, actor, time) ?? arena.canPair(self.id, actor.ownerId || actor.id))) &&
+          canSee(self.id, actor.ownerId || actor.id, time),
+      );
+    const targets = forced
+      ? [forced.target]
+      : aim
+        ? []
+        : selectAttackTargets(self, actors, effect, input.aspectRatio, copied?.aim);
     if (
       attacks.filter(
         (e) => !(e.head && e.fromId === self.id && effect.startsWith('shaohua_devour')),
       ).length >= 40
     )
       throw new HttpError(429, 'ATTACK_SCENE_BUSY', '場景特效較多，請稍候再試');
-    const target = targets[0];
+    const target = targets[0] || ((aim || hook || mines || copied) && self);
     if (!target) throw new HttpError(409, 'NO_ATTACK_TARGET', '目前沒有其他玩家可以互動');
     combat.alive(self);
-    combat.canCast(self, time);
-    energy.spend(self, slot);
-    const defensive = target === self && attackKind(effect) !== 'susanoo';
+    combat.canCast(self, time, !!forced);
+    if (!copied) energy.spend(self, slot);
+    const defensive =
+      targets[0] === self && !equation && !takeover && !utility && kind !== 'susanoo';
     const reflection = attackKind(effect) === 'crystal_reflection';
+    const archangel = kind === 'archangel_breath';
+    const mimic = kind === 'nicoco_mimic';
+    const clone = kind === 'shadow_clones';
     if (!defensive && arena.active(self.id)) self.bushRevealUntil = time + 2000;
     const hit =
-      defensive && !reflection
+      defensive && !reflection && !archangel && !mimic && !clone
         ? combat.protect(self, time, effect)
         : { damage: 0, critical: false };
     self.barrageFrameId = frame.id;
-    self.lastAttacks ||= {};
-    self.lastAttacks[slot] = time;
+    energy.recordAttack(self, slot, effect, time);
     const event = {
       id: randomBytes(12).toString('hex'),
       fromId: self.id,
@@ -1025,28 +1202,33 @@ function createLobby(
       toName: target.name,
       fromX: self.x,
       fromY: self.y,
-      toX: target.x,
-      toY: target.y,
+      toX: aim?.x ?? (targets[0] === self ? self.x : (copied?.aim.x ?? target.x)),
+      toY: aim?.y ?? (targets[0] === self ? self.y : (copied?.aim.y ?? target.y)),
       at: time,
-      until: time + 1800,
+      until: time + (archangel ? combatRules.archangelBreath.seconds * 1000 + 300 : 1800),
     };
-    combat.cast(self, effect, time);
+    const copy = mimic
+      ? closestMimicTarget(
+          self,
+          [...visitors.values()].filter((actor) => canSee(self.id, actor.id, time)),
+          input.aspectRatio,
+        )
+      : null;
+    combat.cast(
+      self,
+      effect,
+      time,
+      copy ? copy.mimicAppearance || { name: copy.name, image: scenePortrait(copy) } : undefined,
+    );
     if (reflection) timeline.armReflection(event, self);
-    else if (!defensive)
+    else if (!defensive || clone)
       timeline.prepare(
         event,
         self,
         targets,
-        attackKind(effect) === 'bijuu_beam'
-          ? combat
-              .targets(visitors.values())
-              .filter(
-                (actor) =>
-                  (bossPair(self, actor, time) ??
-                    arena.canPair(self.id, actor.ownerId || actor.id)) &&
-                  canSee(self.id, actor.ownerId || actor.id, time),
-              )
-          : targets,
+        equation || takeover || utility || kind === 'bijuu_beam' ? actors : targets,
+        forced?.by,
+        copied ? noteCopiedHit : undefined,
       );
     if (event.head)
       for (let i = attacks.length - 1; i >= 0; i--)
@@ -1055,7 +1237,7 @@ function createLobby(
     if (attacks.length > 40) attacks.shift();
     receipts.set(key, { at: time, fingerprint });
     if (receipts.size > 4000) receipts.delete(receipts.keys().next().value);
-    return view(user);
+    if (!forced && !copied) return view(user);
   }
   function emote(user, selected) {
     const visitor = enter(user),
@@ -1113,7 +1295,7 @@ function createLobby(
     if (!present.some((visitor) => visitor.id === viewerId)) return null;
     return {
       id: 'lobby',
-      userIds: new Set(present.map((visitor) => visitor.id)),
+      userIds: new Set([...present.map((visitor) => visitor.id), ...arena.mediaParticipants()]),
       expressions: present
         .filter((visitor) => visitor.emote && visitor.emote.until > time)
         .map((visitor) => ({ userId: visitor.id, ...visitor.emote })),
@@ -1200,10 +1382,18 @@ function createLobby(
       if (input.action !== 'add' && (!bot || bot.bossId || bot.ownerId !== user.id))
         throw new HttpError(403, 'BOT_NOT_OWNED', '只能調整自己加入的機器人');
       if (input.action === 'add' || input.action === 'update') {
-        const settings = botSettings(
-          expanded ? { ...input, mode: 'attack' } : input,
-          botCharacters,
-        );
+        const next = {
+          ...input,
+          w: input.w ?? bot?.w ?? '',
+          randomLocks: input.randomLocks ?? bot?.randomLocks,
+        };
+        const settings = botSettings(expanded ? { ...next, mode: 'attack' } : next, botCharacters);
+        if (expanded && input.action === 'add') {
+          const teams = arena.view(visitors).teams;
+          const red = teams.filter((member) => member.team === 'red').length;
+          const blue = teams.filter((member) => member.team === 'blue').length;
+          settings.team = red < blue ? 'red' : 'blue';
+        }
         if (
           expanded &&
           arena
@@ -1353,6 +1543,7 @@ function createLobby(
         else combat.reset(actor, now());
         actor.energy = combatRules.energy.lobbyMaximum;
         actor.lastAttacks = {};
+        actor.attackEffectReadyAt = {};
         actor.kda = { kills: 0, deaths: 0, assists: 0 };
       }
       botDriver.clear();

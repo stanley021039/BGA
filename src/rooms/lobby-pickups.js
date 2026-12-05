@@ -54,8 +54,6 @@ function travelTime(distanceSeconds, start, speedAt = 0, speedUntil = 0) {
     : speedUntil + (rest - available * rules.speed) * 1000;
 }
 function createLobbyPickups(now, random, arena, coverGeometry = covers, expanded = false) {
-  const availableKinds = expanded ? [...kinds, 'energy'] : kinds;
-  const spawnZones = expanded ? [[5, 95, 5, 95]] : zones;
   let items = [],
     nextAt = now() + delay(),
     scope = arena.pickupScope(),
@@ -143,6 +141,9 @@ function createLobbyPickups(now, random, arena, coverGeometry = covers, expanded
     if (time < nextAt) return;
     nextAt = time + delay();
     if (!eligible.length || items.length >= rules.maximum) return;
+    // Lobby movement lives below the carousel; never spawn behind its cards.
+    const availableKinds = expanded || scope === 'lobby' ? [...kinds, 'energy'] : kinds;
+    const spawnZones = scope === 'lobby' ? [[8, 92, 68, 92]] : expanded ? [[5, 95, 5, 95]] : zones;
     for (let attempt = 0; attempt < 24; attempt++) {
       const zone = spawnZones[Math.floor(roll() * spawnZones.length)];
       const x = zone[0] + roll() * (zone[1] - zone[0]),

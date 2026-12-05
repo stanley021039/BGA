@@ -1,5 +1,18 @@
 // Localized details follow each reviewed sprite; no global tint or replacement image.
 export const bossPhaseProfiles = {
+  'all-for-one': {
+    paths: ['M73 105L83 89L109 101', 'M163 125L180 112L193 126'],
+    final: ['M64 102L87 84L108 107', 'M73 129L94 117L113 130'],
+  },
+  'orbital-mech': {
+    paths: ['M40 69L88 94L111 106', 'M209 84L173 99L152 110'],
+    final: ['M54 132L78 101L112 97', 'M152 101L181 91L222 107'],
+    core: [137, 90, 5],
+  },
+  'sealed-titan': {
+    paths: ['M98 111L109 117L114 126', 'M158 110L147 116L143 126'],
+    final: ['M113 139L120 149L118 161', 'M147 138L140 150L145 167'],
+  },
   'gleam-eyes': {
     paths: ['M71 99L86 84L94 111', 'M156 94L176 84L189 112'],
     final: ['M78 73L92 61L108 79', 'M143 74L160 58L175 77'],

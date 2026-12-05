@@ -198,6 +198,7 @@ test('lobby HTTP preserves view, move, options, expression validation and cooldo
     'background',
     'barrages',
     'botArrivals',
+    'mines',
     'pingContext',
     'selfId',
     'serverNow',
@@ -205,6 +206,7 @@ test('lobby HTTP preserves view, move, options, expression validation and cooldo
   ]);
   assert.deepEqual(view.body.arena.covers, []);
   assert.deepEqual(view.body.botArrivals, []);
+  assert.deepEqual(view.body.mines, []);
   assert.deepEqual(view.body.arena.pickups, []);
   assert.deepEqual(view.body.arena.hazards, []);
   assert.equal(view.body.arena.match, null);

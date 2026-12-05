@@ -7,7 +7,14 @@ export type AttackArtworkOptions = {
   effect: string;
   ageMs?: number;
   coverClips?: readonly Path2D[];
-  readCaster?: () => { x: number; y: number } | null;
+  readCaster?: () => {
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+    facingLeft?: boolean;
+    bossPoint?: (x: number, y: number, part: string) => { x: number; y: number } | null;
+  } | null;
   readAnchor?: () => { x: number; y: number } | null;
   readTarget?: () => { x: number; y: number } | undefined;
   rays?: { x: number; y: number }[];

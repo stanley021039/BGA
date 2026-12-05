@@ -1,5 +1,10 @@
 const { attackKind } = require('./attack-kind');
-const { selectAttackTargets } = require('./attack-targets');
+const {
+  selectAttackTargets,
+  equationAim,
+  validAttackAim,
+  closestMimicTarget,
+} = require('./attack-targets');
 const combatRules = require('../../public/shared/scene-rules.json');
 const energy = require('./scene-energy');
 const { versionedAsset } = require('../http/asset-version');
@@ -9,6 +14,8 @@ const { createBotDriver } = require('./scene-bots');
 const { builtinCharacters } = require('../profiles/appearance');
 const { createSceneCombat, authorSpeed } = require('./scene-combat');
 const { createAttackTimeline } = require('./attack-timeline');
+const { mineProjection } = require('./fur-mines');
+const { createFrenzyDriver } = require('./frenzy-driver');
 const {
   sceneWalk,
   sceneWalkWithSpeed,
@@ -18,13 +25,19 @@ const {
 
 // Ephemeral room-local movement. Weak keys prevent positions leaking across a
 // deleted/recreated room code; this never mutates gameplay or history versions.
-function createRoomSpace(now = () => Date.now(), random = Math.random, authorBonus = () => false) {
+function createRoomSpace(
+  now = () => Date.now(),
+  random = Math.random,
+  authorBonus = () => false,
+  attackLoadout = () => null,
+) {
   const eligibility = new WeakMap(),
     combat = createSceneCombat(random, (_id, actor) => eligibility.get(actor) === true),
     attacks = new WeakMap();
   const spaces = new WeakMap();
   const botDrivers = new WeakMap();
   const timeline = createAttackTimeline(combat);
+  const driveFrenzy = createFrenzyDriver();
   function advance(position, time, positions) {
     combat.advance(position, time);
     if (!position.health) return;
@@ -38,6 +51,7 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
       position.passage,
       {
         slowMs: Math.max(0, (position.slowUntil || 0) - walkFrom),
+        mineSlowMs: Math.max(0, (position.mineSlowUntil || 0) - walkFrom),
         strongSlowMs: Math.max(0, (position.strongSlowUntil || 0) - walkFrom),
         orangeSlowMs: Math.max(0, (position.orangeSlowUntil || 0) - walkFrom),
         bijuuSlowMs: Math.max(0, (position.bijuuSlowUntil || 0) - walkFrom),
@@ -101,6 +115,32 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
     const time = now(),
       positions = reconcile(room, time),
       current = new Map();
+    driveFrenzy(
+      [...positions.values()],
+      time,
+      (actor) => attackLoadout(actor.id, room),
+      () => true,
+      (a, b) => {
+        const first = room.players.find((p) => p.id === a.id);
+        const second = room.players.find((p) => p.id === b.id);
+        return first?.team != null && first.team === second?.team;
+      },
+      (actor, target, slot, effect, by) =>
+        act(
+          room,
+          actor.id,
+          {
+            action: 'attack',
+            slot,
+            aspectRatio: 1.6,
+            requestId: 'frenzy-' + randomBytes(12).toString('hex'),
+          },
+          effect,
+          'classic',
+          { target, by },
+        ),
+      1.6,
+    );
     let driver = botDrivers.get(room);
     if (!driver) botDrivers.set(room, (driver = createBotDriver(random)));
     driver.drive({
@@ -130,11 +170,19 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
       attacks: (attacks.get(room) || []).filter((e) => e.until > time),
       selfId: playerId,
       serverNow: time,
+      mines: mineProjection(positions.values(), playerId, time),
       visitors: players
         .filter((player) => positions.has(player.id) && !player.kicked)
-        .map((player) => {
-          const position = positions.get(player.id),
-            expression = current.get(player.id);
+        .flatMap((player) => {
+          const position = positions.get(player.id);
+          return [position, ...(position.shadowClones || [])].map((actor) => ({
+            player,
+            position: actor,
+          }));
+        })
+        .map(({ player, position }) => {
+          const expression = position.kind === 'clone' ? null : current.get(player.id);
+          const appearance = (position.owner || position).mimicAppearance;
           const remainingMs = Math.ceil(
             sceneWalk(position, { x: position.targetX, y: position.targetY }, 0, position.passage)
               .remainingMs / authorSpeed(position),
@@ -144,13 +192,9 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
             passage: position.passage || null,
             teleportId: position.teleportId || 0,
             wrapId: position.wrapId || 0,
-            id: player.id,
-            name: player.name,
-            image:
-              player.avatar ||
-              (player.bot
-                ? builtinCharacters[4].expressions.neutral
-                : versionedAsset('/assets/playful/game-quacks.svg')),
+            id: position.id,
+            name: appearance?.name ?? player.name,
+            image: appearance?.image || scenePortrait(player),
             x: position.x,
             y: position.y,
             targetX: position.targetX,
@@ -159,19 +203,28 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
             remainingMs,
             moving: remainingMs > 0,
             facing: position.facing,
-            emote: expression
-              ? {
-                  id: expression.id,
-                  image: expression.image,
-                  label: expression.label,
-                  at: expression.at,
-                  until: expression.at + 5000,
-                }
-              : null,
+            emote:
+              expression && !position.mimicAppearance
+                ? {
+                    id: expression.id,
+                    image: expression.image,
+                    label: expression.label,
+                    at: expression.at,
+                    until: expression.at + 5000,
+                  }
+                : null,
             entrance: position.entrance || 'classic',
           };
         }),
     };
+  }
+  function scenePortrait(player) {
+    return (
+      player.avatar ||
+      (player.bot
+        ? builtinCharacters[4].expressions.neutral
+        : versionedAsset('/assets/playful/game-quacks.svg'))
+    );
   }
   function move(room, playerId, input, effect, entrance) {
     if (input?.passage !== undefined && input.passage !== null && !validPassage(input.passage))
@@ -203,7 +256,7 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
     position.targetX = next.x;
     position.targetY = next.y;
   }
-  function act(room, playerId, input, effect, entrance) {
+  function act(room, playerId, input, effect, entrance, forced) {
     const time = now(),
       positions = reconcile(room, time),
       self = positions.get(playerId);
@@ -227,6 +280,7 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
             'dy',
             'slot',
             'aspectRatio',
+            'aim',
             'requestId',
             'entrance',
             'passage',
@@ -261,7 +315,8 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
       return;
     }
     if (
-      !['q', 'e', 'r'].includes(input.slot) ||
+      !['q', 'w', 'e', 'r'].includes(input.slot) ||
+      (input.aim !== undefined && !validAttackAim(input.aim)) ||
       !Number.isFinite(input.aspectRatio) ||
       input.aspectRatio < 0.2 ||
       input.aspectRatio > 5 ||
@@ -271,26 +326,36 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
     self.receipts ||= new Map();
     for (const [id, at] of self.receipts) if (time - at > 60000) self.receipts.delete(id);
     if (self.receipts.has(input.requestId)) return;
-    self.lastAttacks ||= {};
-    if (
-      self.lastAttacks[input.slot] !== undefined &&
-      time - self.lastAttacks[input.slot] < combatRules.attackCooldownMs
-    )
+    if (time < energy.attackReadyAt(self, input.slot, effect))
       throw new HttpError(429, 'ATTACK_COOLDOWN', '攻擊冷卻中');
+    if (input.slot === 'w' && !effect)
+      throw new HttpError(409, 'NO_ATTACK_LOADOUT', '請先配裝 W 鍵普通招式');
     energy.check(self, input.slot, effect);
-    const targets = selectAttackTargets(
-      self,
-      combat
-        .targets(positions.values())
-        .filter(
-          (actor) =>
-            !room.players.find((p) => p.id === playerId)?.bot ||
-            !room.players.find((p) => p.id === (actor.ownerId || actor.id))?.bot,
-        ),
-      effect,
-      input.aspectRatio,
-    );
-    combat.canCast(self, time);
+    const kind = attackKind(effect);
+    const equation = kind === 'zero_equation';
+    const hook = kind === 'grappling_hook';
+    const mines = kind === 'green_fur_mines';
+    const takeover = kind === 'hostile_takeover';
+    const utility = hook || mines || kind === 'orbiting_tops';
+    const aim =
+      equation || mines || takeover
+        ? equationAim(self, input.aim, input.aspectRatio)
+        : hook
+          ? input.aim
+          : null;
+    const actors = combat
+      .targets(positions.values())
+      .filter(
+        (actor) =>
+          !room.players.find((p) => p.id === playerId)?.bot ||
+          !room.players.find((p) => p.id === (actor.ownerId || actor.id))?.bot,
+      );
+    const targets = forced
+      ? [forced.target]
+      : aim
+        ? []
+        : selectAttackTargets(self, actors, effect, input.aspectRatio);
+    combat.canCast(self, time, !!forced);
     if (
       (attacks.get(room) || []).filter(
         (event) =>
@@ -299,14 +364,17 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
       ).length >= 40
     )
       throw new HttpError(429, 'ATTACK_SCENE_BUSY', '場景特效較多，請稍候再試');
-    const target = targets[0];
+    const target = targets[0] || ((aim || hook || mines) && self);
     if (!target) throw new HttpError(409, 'NO_ATTACK_TARGET', '攻擊範圍內沒有其他玩家');
     const toId = target.id;
-    const defensive = target === self && attackKind(effect) !== 'susanoo';
+    const defensive = target === self && !equation && !takeover && !utility && kind !== 'susanoo';
     energy.spend(self, input.slot);
     const reflection = attackKind(effect) === 'crystal_reflection';
+    const archangel = kind === 'archangel_breath';
+    const mimic = kind === 'nicoco_mimic';
+    const clone = kind === 'shadow_clones';
     const hit =
-      defensive && !reflection
+      defensive && !reflection && !archangel && !mimic && !clone
         ? combat.protect(self, time, effect)
         : { damage: 0, critical: false };
     const events = (attacks.get(room) || []).filter(
@@ -323,25 +391,39 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
       toName: target.name || room.players.find((p) => p.id === toId)?.name || '',
       fromX: self.x,
       fromY: self.y,
-      toX: target.x,
-      toY: target.y,
+      toX: aim?.x ?? target.x,
+      toY: aim?.y ?? target.y,
       ...hit,
       aspectRatio: input.aspectRatio,
       at: time,
-      until: time + 1800,
+      until: time + (archangel ? combatRules.archangelBreath.seconds * 1000 + 300 : 1800),
     };
-    combat.cast(self, effect, time);
+    const copy = mimic ? closestMimicTarget(self, positions.values(), input.aspectRatio) : null;
+    const copyPlayer = copy && room.players.find((player) => player.id === copy.id);
+    combat.cast(
+      self,
+      effect,
+      time,
+      copyPlayer
+        ? copy.mimicAppearance || { name: copyPlayer.name, image: scenePortrait(copyPlayer) }
+        : undefined,
+    );
     if (reflection) timeline.armReflection(event, self);
-    else if (!defensive)
+    else if (!defensive || clone)
       timeline.prepare(
         event,
         self,
         targets,
-        attackKind(effect) === 'bijuu_beam' ? combat.targets(positions.values()) : targets,
+        equation || takeover || utility
+          ? actors
+          : attackKind(effect) === 'bijuu_beam'
+            ? combat.targets(positions.values())
+            : targets,
+        forced?.by,
       );
     events.push(event);
     attacks.set(room, events.slice(-40));
-    self.lastAttacks[input.slot] = time;
+    energy.recordAttack(self, input.slot, effect, time);
     self.receipts.set(input.requestId, time);
   }
   function rebind(previous, next) {
@@ -353,7 +435,10 @@ function createRoomSpace(now = () => Date.now(), random = Math.random, authorBon
   }
   function needsFastUpdates(room) {
     const events = attacks.get(room);
-    return !!events && timeline.needsFastUpdates(events, now());
+    return (
+      (!!events && timeline.needsFastUpdates(events, now())) ||
+      [...(spaces.get(room)?.values() || [])].some((actor) => actor.mineGroups?.length)
+    );
   }
   return { view, move, rebind, needsFastUpdates };
 }

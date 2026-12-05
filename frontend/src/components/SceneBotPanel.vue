@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import RandomLoadoutField from './RandomLoadoutField.vue';
 import { computed, ref, onMounted } from 'vue';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
-import { attackEffects, fitsAttackSlot } from '../stores/attack-loadout';
-import { entranceEffectGroups } from '../services/effect-variants';
-import { randomAttacks, randomEntrance } from '../services/random-effects';
+import {
+  attackAlreadyEquipped,
+  attackEffects,
+  attackSlots,
+  fitsAttackSlot,
+} from '../stores/attack-loadout';
+import { entranceEffectGroups, orderedAttackEffects } from '../services/effect-variants';
+import type { RandomLock } from '../stores/random-locks';
+import { randomAttacks, randomEntrance, randomEffect } from '../services/random-effects';
 import UiButton from './UiButton.vue';
 import UiField from './UiField.vue';
 import UiPanel from './UiPanel.vue';
@@ -25,9 +32,11 @@ type Bot = {
   id: string;
   name: string;
   ownerId: string;
+  randomLocks?: RandomLock[];
   characterId: string;
   entrance: string;
   q: string;
+  w?: string;
   e: string;
   r: string;
   mode: string;
@@ -49,10 +58,12 @@ const defaults = () => ({
   characterId: 'builtin:community-asian',
   entrance: 'classic',
   q: 'barrage',
+  w: '',
   e: 'beam',
   r: 'guanyin_barrage',
   mode: 'attack',
   team: 'blue',
+  randomLocks: [] as RandomLock[],
 });
 const form = ref(defaults());
 const selectedBot = computed(() => state.value?.bots.find((b) => b.id === selected.value));
@@ -71,19 +82,36 @@ function choose(id: string) {
       characterId: bot.characterId,
       entrance: bot.entrance,
       q: bot.q,
+      w: bot.w ?? '',
       e: bot.e,
       r: bot.r,
       mode: bot.mode,
       team: bot.team,
+      randomLocks: [...(bot.randomLocks ?? [])],
     };
   else form.value = defaults();
+}
+function toggleLock(field: RandomLock) {
+  const locks = form.value.randomLocks;
+  form.value.randomLocks = locks.includes(field)
+    ? locks.filter((key) => field !== key)
+    : [...locks, field];
 }
 function randomize() {
   if (pending.value || !editable.value) return;
   form.value = {
     ...form.value,
-    ...randomAttacks(form.value),
-    entrance: randomEntrance(form.value.entrance),
+    ...randomAttacks(form.value, undefined, form.value.randomLocks),
+    characterId:
+      randomEffect(
+        (state.value?.characters || []).map((character) => character.id),
+        form.value.characterId,
+      ) || form.value.characterId,
+    entrance: randomEntrance(
+      form.value.entrance,
+      undefined,
+      form.value.randomLocks.includes('entrance'),
+    ),
   };
 }
 async function load() {
@@ -201,7 +229,7 @@ onMounted(() => {
             ><option value="idle">純走動</option><option value="attack">主動攻擊</option></UiField
           >
           <UiField
-            v-if="arena"
+            v-if="arena && selected"
             label="隊伍"
             :selected-label="form.team === 'blue' ? '藍隊' : '綠隊'"
             control="select"
@@ -209,12 +237,13 @@ onMounted(() => {
             :disabled="pending || !editable"
             ><option value="red">綠隊</option><option value="blue">藍隊</option></UiField
           >
-          <UiField
+          <RandomLoadoutField
             label="進場特效"
             :selected-label="entranceLabels.get(form.entrance) || '選擇進場特效'"
             class="scene-bot-wide"
-            control="select"
             v-model="form.entrance"
+            :locked="form.randomLocks.includes('entrance')"
+            @toggle-lock="toggleLock('entrance')"
             :disabled="pending || !editable"
             ><optgroup
               v-for="group in entranceEffectGroups"
@@ -223,34 +252,37 @@ onMounted(() => {
               ><option v-for="effect in group.versions" :key="effect.id" :value="effect.id">{{
                 effect.label
               }}</option></optgroup
-            ></UiField
+            ></RandomLoadoutField
           >
         </div>
       </UiPanel>
       <UiPanel title="招式配置" density="compact">
         <div class="scene-bot-fields">
-          <UiField
-            v-for="slot in ['q', 'e', 'r'] as const"
+          <RandomLoadoutField
+            v-for="slot in attackSlots"
             :key="slot"
             :class="{ 'scene-bot-wide': slot === 'r' }"
             :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-            :selected-label="attackLabels.get(form[slot]) || '選擇招式'"
-            control="select"
+            :selected-label="attackLabels.get(form[slot]) || '未裝備'"
             v-model="form[slot]"
+            :locked="form.randomLocks.includes(slot)"
+            @toggle-lock="toggleLock(slot)"
             :disabled="pending || !editable"
+            ><option v-if="slot === 'w'" value="">未裝備</option
             ><option
-              v-for="effect in attackEffects.filter((e) => fitsAttackSlot(slot, e.id))"
+              v-for="effect in orderedAttackEffects.filter((e) => fitsAttackSlot(slot, e.id))"
               :key="effect.id"
               :value="effect.id"
+              :disabled="attackAlreadyEquipped(form, slot, effect.id)"
               >{{ effect.label }}</option
-            ></UiField
+            ></RandomLoadoutField
           >
         </div>
       </UiPanel>
     </div>
     <div class="scene-bot-actions">
       <UiButton
-        label="隨機配招與進場"
+        label="隨機角色、配招與進場"
         :disabled="pending || !state || !editable"
         @click="randomize"
       />

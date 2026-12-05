@@ -14,13 +14,15 @@ const script = source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1];
 const code = ts.transpileModule(script, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-function chant(item) {
+function chant(item, playback) {
   const definition = attacks.find((effect) => effect.id === item.id);
   return new Function(
     'exports',
     'require',
     'defineProps',
     'defineEmits',
+    'setTimeout',
+    'document',
     code + '\nreturn chant.value;',
   )(
     {},
@@ -33,7 +35,10 @@ function chant(item) {
             },
           }),
           ref: (value) => ({ value }),
-          onMounted() {},
+          nextTick: (fn) => Promise.resolve().then(fn),
+          onMounted(fn) {
+            if (playback) playback.mount = fn;
+          },
           onBeforeUnmount() {},
         };
       if (name === '../services/entrance-effects')
@@ -42,6 +47,10 @@ function chant(item) {
           entranceVariant: (id) => variants.find((effect) => effect.id === id),
         };
       if (name.endsWith('attack-effects.json')) return { default: attacks };
+      if (name.endsWith('motion-lifetime.js'))
+        return { motionAllowed: () => true, watchMotionCancellation: () => () => {} };
+      if (name.endsWith('audio-settings.js'))
+        return { default: { playEffect: (cue) => playback?.events.push(cue) } };
       if (
         name.endsWith('.vue') ||
         name.endsWith('motion-lifetime.js') ||
@@ -53,10 +62,32 @@ function chant(item) {
     () => ({
       item,
       attackId: item.kind === 'attacks' ? definition?.variantOf || item.id : undefined,
+      ...playback?.props,
     }),
-    () => () => {},
+    () => (event) => playback?.events.push(event),
+    () => 1,
+    { activeElement: {} },
   );
 }
+test('every legendary actually starts one chant cue after releasing flip audio, including both giga drill versions', () => {
+  for (const item of catalog.filter((item) => item.rarity === 'legendary')) {
+    const playback = { events: [] };
+    chant(item, playback);
+    playback.mount();
+    assert.equal(playback.events[0], 'silence', item.key);
+    assert.match(playback.events[1], /^gacha-chant-/, item.key);
+    assert.equal(playback.events.length, 2, item.key);
+  }
+});
+test('preview and late spectator joins never restart a chant recording', () => {
+  const item = catalog.find((item) => item.id === 'giga_drill');
+  for (const props of [{ preview: true }, { spectator: true, elapsedMs: 900 }]) {
+    const playback = { events: [], props };
+    chant(item, playback);
+    playback.mount();
+    assert.equal(playback.events.length, 0);
+  }
+});
 test('every legendary reward resolves two chant lines, including alternate entrance inheritance', () => {
   for (const item of catalog.filter((item) => item.rarity === 'legendary')) {
     const lines = chant(item);

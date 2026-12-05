@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scenePortrait as vScenePortrait } from '../services/scene-portrait';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useSessionStore } from '../stores/session';
 import { usePreferencesStore } from '../stores/preferences';
@@ -275,6 +276,7 @@ onBeforeUnmount(() => {
           <img
             v-if="!avatarFailed"
             id="site-avatar"
+            v-scene-portrait="false"
             :src="'/api/profile/avatar?size=128&v=' + avatarVersion"
             alt="我的頭像"
             @error="avatarFailed = true"
@@ -294,6 +296,7 @@ onBeforeUnmount(() => {
             <span class="vue-site-account-avatar"
               ><img
                 v-if="!avatarFailed"
+                v-scene-portrait="false"
                 :src="'/api/profile/avatar?size=128&v=' + avatarVersion"
                 alt=""
                 @error="avatarFailed = true"

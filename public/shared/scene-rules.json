@@ -48,7 +48,47 @@
     "drainMax": 10,
     "drainIntervalMs": 1000
   },
+  "utilitySkills": {
+    "hostile_takeover": { "durationMs": 2000, "warningMs": 850 },
+    "green_fur_mines": {
+      "cooldownMs": 2000,
+      "groups": 3,
+      "durationMs": 20000,
+      "warningMs": 450,
+      "burstMs": 680,
+      "triggerRadius": 2.4,
+      "radius": 4.4,
+      "slowMs": 1000,
+      "slowMultiplier": 0.75
+    },
+    "shadow_clones": {
+      "cooldownMs": 5000,
+      "durationMs": 6000,
+      "smokeMs": 180,
+      "healthFraction": 0.3,
+      "spread": 5.5
+    },
+    "nicoco_mimic": { "cooldownMs": 6000, "durationMs": 8000, "recoveryMultiplier": 1.2 },
+    "grappling_hook": {
+      "cooldownMs": 3000,
+      "travelMs": 450,
+      "range": 40,
+      "radius": 2.6,
+      "stopDistance": 5
+    },
+    "orbiting_tops": {
+      "cooldownMs": 2500,
+      "launchMs": 450,
+      "orbitMs": 1100,
+      "fadeMs": 250,
+      "radius": 18,
+      "hitRadius": 2.8
+    }
+  },
+  "archangelBreath": { "seconds": 5, "maximumMultiplier": 2, "healFractionPerTick": 0.1 },
+  "singleUltimateContactRadius": 8,
   "zeroEquation": {
+    "radius": 7.5,
     "wrongAnswerHpFraction": 0.05
   },
   "orangeCat": {

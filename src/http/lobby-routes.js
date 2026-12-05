@@ -38,7 +38,7 @@ function createLobbyHandlers({
       !data ||
       typeof data !== 'object' ||
       Object.keys(data).some(
-        (k) => !['requestId', 'aspectRatio', 'slot', 'builtinFrameId'].includes(k),
+        (k) => !['requestId', 'aspectRatio', 'slot', 'builtinFrameId', 'aim'].includes(k),
       )
     )
       throw new HttpError(400, 'INVALID_ATTACK', '攻擊操作不正確');

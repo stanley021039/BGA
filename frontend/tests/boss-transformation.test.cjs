@@ -26,6 +26,7 @@ function fixture() {
   };
   const scope = {
     abilities: require('../../public/shared/boss-abilities.json'),
+    bossRules: require('../../public/shared/boss-rules.json'),
     motionAllowed: () => allowed,
     watchMotionCancellation: (cb) => {
       callbacks.add(cb);
@@ -73,17 +74,17 @@ function fixture() {
     },
   };
 }
-test('all thirteen boss types have distinct geometry and stronger final bursts with bounded native work', () => {
+test('boss types have distinct geometry and stronger final bursts with bounded native work', () => {
   const f = fixture(),
-    ids = [...new Set(require('../../public/shared/boss-abilities.json').map((a) => a.boss))],
+    ids = require('../../public/shared/boss-art.json').bosses.map((boss) => boss.id),
     geometry = new Set();
-  assert.equal(Object.keys(f.scope.materials).length, 13);
+  assert.equal(Object.keys(f.scope.materials).length, ids.length);
   for (const id of ids) {
     let ordinary;
     for (const phase of [2, 3]) {
       const n = f.node();
       let revealed = 0;
-      const stop = f.scope.play(n, id, phase, 2000, () => revealed++),
+      const stop = f.scope.play(n, id, phase, phase === 2 ? 1188 : 1404, () => revealed++),
         svg = n.querySelector('svg');
       assert.ok(svg, id);
       assert.ok(
@@ -96,16 +97,16 @@ test('all thirteen boss types have distinct geometry and stronger final bursts w
         'material detail cannot add bitmap downloads or per-frame noise filters',
       );
       assert.ok(svg.querySelectorAll('*').length <= 64);
-      assert.ok(f.tracks.every((a) => a.options.duration < 800));
+      assert.ok(f.tracks.every((a) => a.options.duration <= 2340));
       const count = svg.querySelectorAll('path').length;
       if (phase === 2) {
         ordinary = count;
         geometry.add(svg.outerHTML);
       } else assert.ok(count > ordinary);
       assert.equal(revealed, 0, 'old form remains until the reveal beat');
-      f.advance(phase === 2 ? 280 : 350);
+      f.advance(phase === 2 ? 1188 : 1404);
       assert.equal(revealed, 1);
-      f.advance(800);
+      f.advance(2400);
       assert.equal(n.children.length, 0);
       assert.equal(f.timers.size, 0);
       assert.equal(f.callbacks.size, 0);
@@ -113,19 +114,19 @@ test('all thirteen boss types have distinct geometry and stronger final bursts w
       assert.equal(revealed, 1);
     }
   }
-  assert.equal(geometry.size, 13);
+  assert.equal(geometry.size, ids.length);
   assert.ok(f.tracks.every((a) => a.cancelled));
 });
 test('stale phase events skip, late frames advance native timelines, and cancellation always reveals the latest form', () => {
   const f = fixture();
-  assert.equal(f.scope.plan('colossal', 2, 1300), null);
+  assert.equal(f.scope.plan('colossal', 2, 0), null);
   assert.equal(f.scope.plan('colossal', 1, 2000), null);
   assert.equal(f.scope.plan('unknown', 3, 2000), null);
   const n = f.node();
   let reveal = 0;
-  f.scope.play(n, 'colossal', 3, 1800, () => reveal++);
+  f.scope.play(n, 'colossal', 3, 1204, () => reveal++);
   assert.ok(f.tracks.every((a) => a.currentTime === 200));
-  f.advance(149);
+  f.advance(1203);
   assert.equal(reveal, 0);
   f.advance(1);
   assert.equal(reveal, 1);
@@ -192,4 +193,23 @@ test('concurrent material gradients keep owner-local paint references without ex
   }
   assert.equal(f.timers.size, 0);
   assert.equal(f.callbacks.size, 0);
+});
+
+test('the five-part fusion waits for the assembly and delays its reveal and shards as one sequence', () => {
+  const f = fixture(),
+    node = f.node();
+  let revealed = 0;
+  f.scope.play(node, 'sealed-titan', 2, 1988, () => revealed++);
+  assert.equal(node.hasAttribute('data-seal-assembling'), true);
+  assert.equal(node.querySelectorAll('[data-fusion-stream]').length, 2);
+  assert.ok(f.tracks.every((track) => track.options.delay === 800 && track.currentTime === 0));
+  f.advance(1987);
+  assert.equal(revealed, 0);
+  f.advance(1);
+  assert.equal(revealed, 1);
+  assert.equal(node.hasAttribute('data-seal-assembling'), false);
+  f.advance(800);
+  assert.equal(node.children.length, 0);
+  assert.equal(f.scope.plan('sealed-titan', 2, 1588).delay, 400);
+  assert.equal(f.scope.plan('sealed-titan', 3, 1404).delay, 0);
 });

@@ -2,6 +2,7 @@ const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const { createLobby } = require('../src/rooms/lobby');
 const { bosses } = require('../src/rooms/scene-bosses');
+const { copiedBossId } = require('../src/rooms/copied-boss');
 const alice = { id: 'alice', display_name: 'Alice' },
   bob = { id: 'bob', display_name: 'Bob' };
 function fixture(options = {}) {
@@ -43,7 +44,7 @@ test('Boss control requires its own grant, validates choices and stays outside c
   assert.throws(() => f.lobby.arena(alice, { action: 'join' }), { code: 'BOSS_CONTROL_SCOPE' });
   assert.throws(() => f.lobby.teleport(alice), { code: 'BOSS_TELEPORT_UNAVAILABLE' });
 });
-for (const spec of bosses)
+for (const spec of bosses.filter((boss) => boss.id !== copiedBossId))
   test(`${spec.id} uses its actual model, Boss health and all three authoritative abilities`, () => {
     const f = fixture();
     f.view(bob);
@@ -61,13 +62,12 @@ for (const spec of bosses)
     f.advance(900);
     f.view(bob);
     assert.equal(f.own().x, position.x, 'manual Boss must not acquire an AI movement target');
-    for (const [i, slot] of ['q', 'e', 'r'].entries()) {
+    for (const [i, slot] of ['q', 'w', 'e', 'r'].entries()) {
       f.view(bob);
       const request = { requestId: 'manual-boss-' + i, slot, aspectRatio: 1.6 };
+      const effect = f.own().bossLoadout[slot];
       const snap = f.lobby.attack(alice, request);
-      const event = snap.attacks.find(
-        (e) => e.effect === spec.abilities.find((a) => a.slot === slot).id,
-      );
+      const event = snap.attacks.find((e) => e.effect === effect);
       assert.ok(event, slot);
       assert.equal(event.slot, slot);
       assert.ok(snap.visitors.find((v) => v.id === alice.id).bossIntent);
@@ -83,7 +83,7 @@ for (const spec of bosses)
       f.advance(12000);
       f.view(bob);
       const own = f.own();
-      assert.equal(own.energy, slot === 'r' ? 0 : (i + 1) * 50);
+      assert.equal(own.energy, slot === 'r' ? 0 : Math.min(100, (i + 1) * 50));
     }
     f.lobby.controlBoss(alice, { action: 'select', bossId: null });
     const normal = f.own();
@@ -101,11 +101,42 @@ test('training selection stays independent and refill restores Boss charge', () 
   assert.equal(f.own().bossId, 'cthulhu');
 });
 
-test('all 117 manual Boss phase/slot combinations preserve stage plans, single-bar floors and explicit revival', () => {
+test('ALL FOR ONE locks its draw during the warning and plays the original player attack once', () => {
+  const f = fixture({ training: true });
+  f.view(bob);
+  f.lobby.controlBoss(alice, { action: 'select', bossId: copiedBossId });
+  assert.match(f.own().image, /boss-all-for-one\.webp\?v=/);
+  f.advance(900);
+  const cast = { requestId: 'copy-ordinary', slot: 'q', aspectRatio: 1.6 };
+  const warning = f.lobby.attack(alice, cast);
+  const intent = warning.visitors.find((v) => v.id === alice.id).bossIntent;
+  assert.ok(intent);
+  assert.equal(warning.attacks.length, 0, 'the copied effect starts only after its warning');
+  f.lobby.attack(alice, cast);
+  f.advance(850);
+  const launched = f.view().attacks;
+  assert.equal(launched.length, 1);
+  assert.equal(launched[0].effect, intent.effect);
+  assert.equal(launched[0].slot, 'q');
+  f.advance(1200);
+  assert.equal(f.own().energy, 25);
+  f.advance(1500);
+  f.lobby.training(alice, 'refill');
+  const ultimate = f.lobby.attack(alice, { ...cast, requestId: 'copy-ultimate', slot: 'r' });
+  const next = ultimate.visitors.find((v) => v.id === alice.id);
+  assert.equal(next.energy, 0);
+  assert.equal(next.bossIntent.ultimate, true);
+  f.advance(1450);
+  assert.ok(f.view().attacks.some((e) => e.slot === 'r' && e.effect === next.bossIntent.effect));
+});
+
+test('manual Boss phase and slot combinations preserve stage plans, single-bar floors and explicit revival', () => {
   const { createSceneCombat } = require('../src/rooms/scene-combat');
   const { createBossCombat } = require('../src/rooms/boss-combat');
   const { createPlayerBossControl } = require('../src/rooms/player-boss-control');
-  for (const spec of bosses) {
+  const { sealedAbilities } = require('../src/rooms/scene-bosses');
+  const { isSealed } = require('../src/rooms/boss-seals');
+  for (const spec of bosses.filter((boss) => boss.id !== copiedBossId)) {
     let time = 1000;
     const combat = createSceneCombat(() => 0.25),
       bossCombat = createBossCombat(combat),
@@ -133,21 +164,28 @@ test('all 117 manual Boss phase/slot combinations preserve stage plans, single-b
     for (const phase of [1, 2, 3]) {
       if (phase > 1) {
         time += 3000;
-        combat.environmentDamage(actor, time, 1);
+        if (isSealed(actor)) {
+          for (const part of combat.targets([actor])) combat.hit(target, part, time, 'beam', 1000);
+        } else combat.environmentDamage(actor, time, 1);
         assert.equal(
           actor.health,
           Math.ceil((actor.maxHealth * (4 - phase)) / 3),
           spec.id + ' phase floor',
         );
       }
-      for (const slot of ['q', 'e', 'r']) {
+      for (const slot of ['q', 'w', 'e', 'r']) {
         time += 10000;
         combat.advance(actor, time);
         control.advance(actor, time);
         control.attack(actor, { requestId: `stage-${phase}-${slot}`, slot, aspectRatio: 1.6 });
         const event = events.at(-1);
         assert.equal(event.bossPhase || 1, phase, spec.id + slot);
-        assert.equal(event.effect, spec.abilities.find((a) => a.slot === slot).id);
+        assert.equal(
+          event.effect,
+          (isSealed(actor) && slot !== 'r' ? sealedAbilities(actor) : spec.abilities).find(
+            (a) => a.slot === slot,
+          ).id,
+        );
         assert.ok(actor.bossIntent.until > time);
       }
     }

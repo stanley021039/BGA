@@ -66,3 +66,50 @@ test('random entrance is from its permitted pool, avoids the current choice and 
     'b',
   );
 });
+
+test('locked slots reserve their move family before randomizing the other keys', () => {
+  const family = load('stores/attack-loadout.ts').attackFamily;
+  const palette = ['barrage', 'beam', 'explosion', 'blade_aura', 'blade_aura_crimson'];
+  for (let i = 0; i < 50; i++) {
+    const result = random.randomAttacks(
+      { q: 'barrage', w: 'blade_aura_crimson', e: 'beam', r: 'explosion' },
+      (id) => palette.includes(id),
+      ['w', 'r'],
+    );
+    assert.equal(result.w, 'blade_aura_crimson');
+    assert.equal(result.r, 'explosion');
+    assert.equal(new Set([result.q, result.w, result.e].map(family)).size, 3);
+  }
+  assert.equal(
+    random.randomEntrance(entrances[0].id, () => true, true),
+    entrances[0].id,
+  );
+  assert.equal(
+    random.randomAttacks({ q: 'barrage', w: '', e: 'beam', r: '' }, undefined, ['w']).w,
+    '',
+  );
+});
+
+test('attack options keep starters first, sort original names by stroke order and group their variants', () => {
+  const { attackEffectGroups, orderedAttackEffects } = load('services/effect-variants.ts');
+  assert.deepEqual([...attackEffectGroups.slice(0, 2).map((group) => group.original.id)].sort(), [
+    'barrage',
+    'beam',
+  ]);
+  const collator = new Intl.Collator('zh-Hant-TW-u-co-stroke', { numeric: true });
+  for (let i = 3; i < attackEffectGroups.length; i++)
+    assert.ok(
+      collator.compare(
+        attackEffectGroups[i - 1].original.label,
+        attackEffectGroups[i].original.label,
+      ) <= 0,
+    );
+  for (const { original, versions } of attackEffectGroups) {
+    const start = orderedAttackEffects.findIndex((effect) => effect.id === original.id);
+    assert.deepEqual(
+      [...orderedAttackEffects.slice(start, start + versions.length)],
+      [...versions],
+    );
+  }
+  assert.equal(new Set(orderedAttackEffects.map((effect) => effect.id)).size, attacks.length);
+});

@@ -9,9 +9,9 @@ const {
   bossStageSpec,
   bossAttackPlan,
 } = require('../frontend/src/engines/boss-geometry.js');
-function fixture() {
+function fixture(bossId) {
   const combat = createSceneCombat(() => 0.99),
-    boss = { id: 'boss', name: 'Boss', x: 20, y: 70 },
+    boss = { id: 'boss', name: 'Boss', bossId, x: 20, y: 70 },
     player = { id: 'player', name: 'Player', x: 50, y: 70 };
   combat.reset(boss, 0);
   combat.reset(player, 0);
@@ -29,19 +29,23 @@ function fixture() {
     system: createBossCombat(combat, timeline.interceptBoss),
   };
 }
-test('all thirty nine abilities have distinct IDs, two normals and one longer charged ultimate per boss; player loadouts reject them', () => {
-  assert.equal(abilities.length, 39);
-  assert.equal(new Set(abilities.map((a) => a.id)).size, 39);
-  assert.equal(new Set(abilities.map((a) => a.name)).size, 39);
+test('boss abilities have distinct IDs, four equipped moves per boss and five sealed part attacks', () => {
+  const equipped = abilities.filter((a) => !a.part);
+  const sealed = abilities.filter((a) => a.part);
+  assert.equal(equipped.length, 60);
+  assert.equal(sealed.length, 5);
+  assert.equal(new Set(sealed.map((a) => a.part)).size, 5);
+  assert.equal(new Set(abilities.map((a) => a.id)).size, abilities.length);
+  assert.equal(new Set(abilities.map((a) => a.name)).size, abilities.length);
   const playerIds = new Set(require('../public/shared/attack-effects.json').map((a) => a.id));
-  for (const id of new Set(abilities.map((a) => a.boss))) {
-    const set = abilities.filter((a) => a.boss === id);
+  assert.ok(abilities.every((a) => !playerIds.has(a.id)));
+  for (const id of new Set(equipped.map((a) => a.boss))) {
+    const set = equipped.filter((a) => a.boss === id);
     assert.deepEqual(
       set.map((a) => a.slot),
-      ['q', 'e', 'r'],
+      ['q', 'w', 'e', 'r'],
     );
-    assert.ok(set[2].windup > set[0].windup);
-    assert.ok(set.every((a) => !playerIds.has(a.id)));
+    assert.ok(set[3].windup > Math.max(...set.slice(0, 3).map((a) => a.windup)));
   }
   const { botSettings } = require('../src/rooms/scene-bots');
   assert.throws(() => botSettings({ q: abilities[0].id }, [{ id: 'x' }]), {
@@ -50,11 +54,12 @@ test('all thirty nine abilities have distinct IDs, two normals and one longer ch
 });
 test('all authoritative warning shapes delay damage and hit only inside their locked zones', () => {
   for (const spec of abilities.map((entry) => bossStageSpec(entry))) {
-    const f = fixture(),
+    const f = fixture(spec.part ? spec.boss : undefined),
       original = f.player.health;
     const event = f.system.prepare({ bossId: spec.boss }, f.boss, spec.id, f.player, 0);
-    const zones = bossZones(spec, f.boss, f.player);
-    const firstZones = bossAttackPlan(spec, f.boss, f.player)[0].zones;
+    const origin = { x: event.fromX, y: event.fromY };
+    const zones = bossZones(spec, origin, f.player);
+    const firstZones = bossAttackPlan(spec, origin, f.player)[0].zones;
     let inside, outside;
     for (let x = 3; x <= 96; x += 3)
       for (let y = 15; y <= 96; y += 3) {
@@ -80,7 +85,7 @@ test('all authoritative warning shapes delay damage and hit only inside their lo
       (id) => id === 'boss',
     );
     assert.ok(f.player.health < original, spec.id);
-    const g = fixture(),
+    const g = fixture(spec.part ? spec.boss : undefined),
       miss = g.system.prepare({ bossId: spec.boss }, g.boss, spec.id, g.player, 0);
     Object.assign(g.player, outside);
     g.system.advance(
@@ -123,6 +128,8 @@ test('casts keep their aim, stop on respawn, and damage NPC opponents without se
     another = { id: 'npc', name: 'NPC', x: 50, y: 70 };
   h.combat.reset(another, 0);
   h.positions.set(another.id, another);
+  const hitZone = bossZones(spec, h.boss, h.player)[0];
+  Object.assign(another, { x: (hitZone.x + hitZone.x2) / 2, y: (hitZone.y + hitZone.y2) * 0.8 });
   const spell = h.system.prepare({ bossId: spec.boss }, h.boss, spec.id, h.player, 0);
   h.system.advance(
     [spell],
@@ -140,6 +147,10 @@ test('crystal guard returns boss ordinary damage through its existing budget; ul
   f.timeline.armReflection(guard, f.player);
   const spec = abilities[0],
     event = f.system.prepare({ bossId: spec.boss }, f.boss, spec.id, f.player, 0);
+  const zone = bossZones(spec, f.boss, f.player)[0];
+  // Aim was captured above; move the shield holder into a real fork branch.
+  f.player.x = (zone.x + zone.x2) / 2;
+  f.player.y = (zone.y + zone.y2) * 0.8;
   f.system.advance(
     [event],
     f.positions,

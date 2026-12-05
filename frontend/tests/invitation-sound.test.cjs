@@ -17,7 +17,9 @@ function fixture({ storage = new Map(), blockedStorage = false } = {}) {
     windowEvents = new Map(),
     timers = new Map(),
     clips = [],
-    requests = [];
+    requests = [],
+    navigations = [],
+    seatWrites = [];
   let timerId = 0,
     listener,
     playingAllowed = true;
@@ -75,6 +77,8 @@ function fixture({ storage = new Map(), blockedStorage = false } = {}) {
         DOMException,
         AbortController,
         AbortSignal,
+        location: { assign: (url) => navigations.push(url) },
+        localStorage: { setItem: (...args) => seatWrites.push(args) },
         queueMicrotask,
         sessionStorage: {
           getItem(k) {
@@ -124,6 +128,8 @@ function fixture({ storage = new Map(), blockedStorage = false } = {}) {
     settings,
     storage,
     requests,
+    navigations,
+    seatWrites,
     session,
     timers,
     block(value) {
@@ -163,6 +169,48 @@ const invite = (id = 'invite-1') => ({
   fromName: 'friend',
   expiresAt: Date.now() + 300000,
   canJoin: true,
+});
+
+test('arena invitations navigate only after a matching acceptance and never write a table seat', async () => {
+  const f = fixture(),
+    { store, close } = f.store();
+  const arena = { ...invite(), type: 'arena', code: '12345678-1234-4123-8123-123456789abc' };
+  try {
+    f.requests[0].resolve({ invitations: [arena] });
+    await flush();
+    assert.equal(f.navigations.length, 0);
+    const accepted = store.respond(store.items.value[0], 'accept');
+    assert.equal(f.requests.at(-1).options.body.action, 'accept');
+    f.requests.at(-1).resolve({ type: 'arena', roomId: arena.code });
+    assert.equal(await accepted, true);
+    assert.deepEqual(f.navigations, ['/arena?room=' + arena.code]);
+    assert.equal(f.seatWrites.length, 0);
+  } finally {
+    close();
+  }
+});
+
+test('arena candidate selection uses an arena scope and ignores results after switching rooms', async () => {
+  const f = fixture(),
+    { store, close } = f.store();
+  try {
+    f.requests[0].resolve({ invitations: [] });
+    await flush();
+    store.openSender('12345678-1234-4123-8123-123456789abc', 'arena');
+    const previous = f.requests.at(-1);
+    assert.match(previous.url, /kind=arena/);
+    store.openSender('abcdefab-1234-4123-8123-123456789abc', 'arena');
+    previous.resolve({ canInvite: true, users: [{ id: 'old', name: 'old room', pending: false }] });
+    await flush();
+    assert.equal(store.users.value.length, 0);
+    f.requests
+      .at(-1)
+      .resolve({ canInvite: true, users: [{ id: 'new', name: 'current room', pending: false }] });
+    await flush();
+    assert.equal(store.users.value[0].id, 'new');
+  } finally {
+    close();
+  }
 });
 
 test('new invitation batches sound once across polls, removals, reload and account scopes with bounded ID history', () => {

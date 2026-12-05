@@ -92,6 +92,8 @@ const nativePalettes = new Set([
   'barrage_alt',
   'giga_drill_alt',
   'starburst_stream_alt',
+  'archangel_breath_alt',
+  'orbiting_tops_alt',
   'bell_shockwave_alt',
   'quicksand_trap_alt',
   'shadow_lunge_alt',
@@ -894,12 +896,20 @@ export function createAttackScene(context, options) {
     drawReturn(elapsed, hit);
     return true;
   }
-  const start = performance.now() - Math.max(0, Math.min(4100, options.ageMs || 0));
+  const archangel = options.effect === 'archangel_breath';
+  const utility = combatRules.utilitySkills[options.effect];
   const playbackLimit = ['funnel', 'micro_missiles', 'arrow_volley', 'orbital'].includes(
     options.effect,
   )
     ? 2100
-    : 4200;
+    : archangel
+      ? combatRules.archangelBreath.seconds * 1000 + 300
+      : options.effect === 'grappling_hook'
+        ? utility.travelMs + 450
+        : options.effect === 'orbiting_tops'
+          ? utility.launchMs + utility.orbitMs + utility.fadeMs
+          : 4200;
+  const start = performance.now() - Math.max(0, Math.min(playbackLimit, options.ageMs || 0));
   const emitted = new Set();
   const poolLimit = Math.round(220 * fx.density);
   function dispose() {

@@ -2,7 +2,12 @@ const { recoveryFactor } = require('./boss-ailments');
 const { HttpError } = require('../http/errors');
 const { attackKind } = require('./attack-kind');
 const { profile } = require('./archetypes');
-const { energy: rules, authorBonus } = require('../../public/shared/scene-rules.json');
+const {
+  energy: rules,
+  authorBonus,
+  attackCooldownMs,
+  utilitySkills,
+} = require('../../public/shared/scene-rules.json');
 const effects = require('../../public/shared/attack-effects.json');
 const multi = new Set(
   effects.filter((effect) => effect.area || effect.ultimate).map((effect) => effect.id),
@@ -12,7 +17,21 @@ const ordinary = new Set(
 );
 
 function fitsSlot(slot, effect) {
-  return slot === 'r' ? multi.has(effect) : ['q', 'e'].includes(slot) && ordinary.has(effect);
+  return slot === 'r' ? multi.has(effect) : ['q', 'w', 'e'].includes(slot) && ordinary.has(effect);
+}
+function attackReadyAt(actor, slot, effect) {
+  return Math.max(
+    (actor.lastAttacks?.[slot] ?? -Infinity) + attackCooldownMs,
+    actor.attackEffectReadyAt?.[attackKind(effect)] ?? -Infinity,
+  );
+}
+function recordAttack(actor, slot, effect, at) {
+  (actor.lastAttacks ||= {})[slot] = at;
+  const cooldown = utilitySkills[attackKind(effect)]?.cooldownMs;
+  if (cooldown) (actor.attackEffectReadyAt ||= {})[attackKind(effect)] = at + cooldown;
+}
+function mimicRecovery(actor, time) {
+  return time < (actor.mimicUntil || 0) ? utilitySkills.nicoco_mimic.recoveryMultiplier : 1;
 }
 function maximum(actor) {
   return actor.energyMaximum ?? rules.maximum;
@@ -22,7 +41,9 @@ function gain(actor, amount, multiplier = profile(actor).energyGain ?? 1, combat
   const time = actor.combatAt || 0;
   const bonus = time < (actor.guanyinUntil || 0) ? 1.1 : 1;
   const debuff = combatGain ? recoveryFactor(actor, time) : 1;
-  const next = (actor.energy || 0) + amount * multiplier * author * bonus * debuff;
+  const next =
+    (actor.energy || 0) +
+    amount * multiplier * author * bonus * debuff * mimicRecovery(actor, time);
   actor.energy = Math.min(maximum(actor), Math.round(next * 10) / 10);
 }
 function walk(actor, durationMs) {
@@ -39,7 +60,7 @@ function walk(actor, durationMs) {
 }
 function check(actor, slot, effect) {
   if (!fitsSlot(slot, effect))
-    throw new HttpError(400, 'INVALID_ATTACK_SLOT', 'Q、E 請配裝普通招式，R 請配裝大招');
+    throw new HttpError(400, 'INVALID_ATTACK_SLOT', 'Q、W、E 請配裝普通招式，R 請配裝大招');
   if (slot === 'r' && (actor.energy || 0) < maximum(actor))
     throw new HttpError(
       409,
@@ -55,7 +76,7 @@ function spend(actor, slot) {
 }
 function hit(from, to, effect, damage, phase = '') {
   if (damage <= 0 || to.kind === 'fragment') return;
-  gain(to, rules.receivedHit);
+  if (to.kind !== 'seal-part') gain(to, rules.receivedHit);
   const owner = from.energyActor || from;
   if (
     !multi.has(effect) &&
@@ -68,7 +89,8 @@ function hit(from, to, effect, damage, phase = '') {
     const budget = from.reflectionBudget || from;
     const remaining = budget.ordinaryEnergyRemaining;
     const perHit = owner.ordinaryHitEnergy ?? rules.ordinaryHit;
-    const base = index === 0 ? perHit : index < 3 ? perHit / 2 : 0;
+    const lateOrbit = attackKind(effect) === 'orbiting_tops' && phase === 'orbit';
+    const base = index === 0 && !lateOrbit ? perHit : index < 3 ? perHit / 2 : 0;
     const desired = base * (attackKind(effect) === 'beam' ? 1.1 : 1);
     const amount = Math.min(remaining ?? desired, desired);
     if (remaining !== undefined) budget.ordinaryEnergyRemaining -= amount;
@@ -76,4 +98,15 @@ function hit(from, to, effect, damage, phase = '') {
     gain(owner, amount, multiplier);
   }
 }
-module.exports = { fitsSlot, maximum, gain, walk, check, spend, hit };
+module.exports = {
+  mimicRecovery,
+  attackReadyAt,
+  recordAttack,
+  fitsSlot,
+  maximum,
+  gain,
+  walk,
+  check,
+  spend,
+  hit,
+};

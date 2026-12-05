@@ -74,6 +74,7 @@
   },
   {
     "id": "blade_aura_crimson",
+    "loadoutFamily": "blade_aura",
     "label": "半月劍氣（緋夜月痕異色）",
     "color": "#ff0f3f",
     "description": "首次命中後自身移速+15%，持續0.8秒。",
@@ -955,7 +956,7 @@
     "id": "zero_equation",
     "label": "終焉方程・萬物歸零",
     "color": "#a588ff",
-    "description": "對方答對方程式才能移動或瞬移；每個錯誤選項扣最大生命5%，最低保留1HP。",
+    "description": "瞄準地點預告0.9秒後爆發。命中者需答對方程式才能移動或瞬移，答錯扣最大生命5%，最低保留1HP。",
     "gachaOnly": true,
     "ultimate": true,
     "damageMultiplier": 1.6
@@ -983,10 +984,148 @@
     "paletteHue": 184
   },
   {
+    "id": "hostile_takeover",
+    "label": "惡意收購",
+    "color": "#df7fa9",
+    "description": "裂棱光波讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
+    "gachaOnly": true,
+    "ultimate": true,
+    "area": {
+      "shape": "fan",
+      "angle": 44
+    },
+    "damageMultiplier": 0
+  },
+  {
+    "id": "hostile_takeover_alt",
+    "label": "惡意收購（霜契奪令異色）",
+    "color": "#8edfcf",
+    "description": "裂棱光波讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
+    "gachaOnly": true,
+    "ultimate": true,
+    "area": {
+      "shape": "fan",
+      "angle": 44
+    },
+    "damageMultiplier": 0,
+    "variantOf": "hostile_takeover",
+    "paletteHue": 165
+  },
+  {
+    "id": "green_fur_mines",
+    "label": "綠毛炸彈",
+    "color": "#a0ef75",
+    "description": "在瞄準處布置三枚毛球，保留20秒。敵人踩中才現形，0.45秒後爆炸並減速25%持續1秒。同時最多3組，每組冷卻2秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0.5
+  },
+  {
+    "id": "green_fur_mines_alt",
+    "label": "綠毛炸彈（幽螢伏絨異色）",
+    "color": "#9caff6",
+    "description": "在瞄準處布置三枚毛球，保留20秒。敵人踩中才現形，0.45秒後爆炸並減速25%持續1秒。同時最多3組，每組冷卻2秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0.5,
+    "variantOf": "green_fur_mines",
+    "paletteHue": 231
+  },
+  {
+    "id": "shadow_clones",
+    "label": "影分身",
+    "color": "#bbc4da",
+    "description": "煙霧後本體與兩個分身在附近換位。分身會走動，擁有本體原生命上限30%，被擊倒或6秒後消失。冷卻5秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0
+  },
+  {
+    "id": "shadow_clones_alt",
+    "label": "影分身（煙紫映身異色）",
+    "color": "#e2b6ef",
+    "description": "煙霧後本體與兩個分身在附近換位。分身會走動，擁有本體原生命上限30%，被擊倒或6秒後消失。冷卻5秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0,
+    "variantOf": "shadow_clones",
+    "paletteHue": 281
+  },
+  {
+    "id": "nicoco_mimic",
+    "label": "尼可可偽裝",
+    "color": "#b1f4d7",
+    "description": "模仿最近角色的外觀與名字。8秒內回血和回能各提高20%。出招攻擊解除外觀，受擊不解除。冷卻6秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0
+  },
+  {
+    "id": "nicoco_mimic_alt",
+    "label": "尼可可偽裝（霜影幻形異色）",
+    "color": "#b9a4ee",
+    "description": "模仿最近角色的外觀與名字。8秒內回血和回能各提高20%。出招攻擊解除外觀，受擊不解除。冷卻6秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0,
+    "variantOf": "nicoco_mimic",
+    "paletteHue": 260
+  },
+  {
+    "id": "grappling_hook",
+    "label": "抓到你囉",
+    "color": "#b7d0dc",
+    "description": "直線射出鉤索，拉回首個命中的對手並造成少量傷害。可躲開，牆壁會擋下鉤索。冷卻3秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0.33
+  },
+  {
+    "id": "grappling_hook_alt",
+    "label": "抓到你囉（霧金捕索異色）",
+    "color": "#e2c180",
+    "description": "直線射出鉤索，拉回首個命中的對手並造成少量傷害。可躲開，牆壁會擋下鉤索。冷卻3秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 0.33,
+    "variantOf": "grappling_hook",
+    "paletteHue": 43
+  },
+  {
+    "id": "orbiting_tops",
+    "label": "突然的陀螺",
+    "color": "#ff5666",
+    "description": "五顆陀螺外飛，再繞施放點順時針一圈。每位對手兩段各最多命中一次。冷卻2.5秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 1
+  },
+  {
+    "id": "orbiting_tops_alt",
+    "label": "突然的陀螺（星鉻旋鋒異色）",
+    "color": "#6fe7e5",
+    "description": "五顆陀螺外飛，再繞施放點順時針一圈。每位對手兩段各最多命中一次。冷卻2.5秒。",
+    "gachaOnly": true,
+    "damageMultiplier": 1,
+    "variantOf": "orbiting_tops",
+    "paletteHue": 178
+  },
+  {
+    "id": "archangel_breath",
+    "label": "大天使的氣息",
+    "color": "#eddf9b",
+    "description": "目前生命與上限加倍5秒。每秒回復加倍後上限的10%，共五次；結束按比例還原。",
+    "gachaOnly": true,
+    "ultimate": true,
+    "damageMultiplier": 0
+  },
+  {
+    "id": "archangel_breath_alt",
+    "label": "大天使的氣息（白金羽耀異色）",
+    "color": "#b8eed8",
+    "description": "目前生命與上限加倍5秒。每秒回復加倍後上限的10%，共五次；結束按比例還原。",
+    "gachaOnly": true,
+    "ultimate": true,
+    "damageMultiplier": 0,
+    "variantOf": "archangel_breath",
+    "paletteHue": 155
+  },
+  {
     "id": "zero_equation_alt",
     "label": "終焉方程・萬物歸零（鎏金終式異色）",
     "color": "#ffdf7c",
-    "description": "對方答對方程式才能移動或瞬移；每個錯誤選項扣最大生命5%，最低保留1HP。",
+    "description": "瞄準地點預告0.9秒後爆發。命中者需答對方程式才能移動或瞬移，答錯扣最大生命5%，最低保留1HP。",
     "gachaOnly": true,
     "ultimate": true,
     "damageMultiplier": 1.6,

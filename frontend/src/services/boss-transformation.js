@@ -1,4 +1,5 @@
 import abilities from '../../../public/shared/boss-abilities.json' with { type: 'json' };
+import bossRules from '../../../public/shared/boss-rules.json' with { type: 'json' };
 import { motionAllowed, watchMotionCancellation } from './motion-lifetime.js';
 
 export const bossTransformMaterials = {
@@ -15,16 +16,29 @@ export const bossTransformMaterials = {
   'ghidorah-turtle': 'storm',
   'gleam-eyes': 'blades',
   'dark-zagi': 'eclipse',
+  'sealed-titan': 'seal',
+  'orbital-mech': 'armor',
+  'all-for-one': 'eclipse',
 };
 export function bossTransformPlan(id, phase, remainingMs) {
-  const duration = phase === 3 ? 780 : 660;
-  const elapsed = Math.max(0, 2000 - (Number(remainingMs) || 0));
+  const multiplier = bossRules.transformation.durationMultiplier;
+  const duration = bossRules.transformation.baseDurationMs[phase - 1] * multiplier;
+  const remaining = Number(remainingMs);
+  if (!Number.isFinite(remaining) || remaining <= 0) return null;
+  const revealAt = Math.round(duration * bossRules.transformation.burstFraction);
+  const elapsed = Math.max(0, revealAt - remaining);
+  const fusion = id === 'sealed-titan' && phase === 2;
+  const delay = fusion
+    ? Math.min(bossRules.transformation.sealAssemblyMs, Math.max(0, remaining - revealAt))
+    : 0;
   if (![2, 3].includes(phase) || !bossTransformMaterials[id] || elapsed >= duration) return null;
   return {
     material: bossTransformMaterials[id],
     duration,
     elapsed,
-    revealAt: phase === 3 ? 350 : 280,
+    delay,
+    fusion,
+    revealAt,
     shards: phase === 3 ? 12 : 8,
   };
 }
@@ -129,6 +143,7 @@ function buildMaterial(svg, id, phase, plan, spec) {
     'data-material-detail': 'layered',
   });
   const material = plan.material;
+  let vortex;
   add(
     'ellipse',
     {
@@ -137,13 +152,51 @@ function buildMaterial(svg, id, phase, plan, spec) {
       rx: 89,
       ry: 100,
       fill: core,
-      'fill-opacity': material === 'steam' ? 0.16 : material === 'vortex' ? 0.68 : 0.97,
+      'fill-opacity': plan.fusion
+        ? 0.56
+        : material === 'steam'
+          ? 0.16
+          : material === 'vortex'
+            ? 0.68
+            : 0.97,
       stroke: dark,
       'stroke-width': 0.7,
     },
     cocoon,
   );
-  for (let i = 0; i < 6; i++) {
+  if (plan.fusion) {
+    vortex = add('g', { 'data-seal-fusion-vortex': '', 'transform-origin': '128px 128px' }, cocoon);
+    // ui-check-allow hex: 場景施法原畫使用固定橙金能量色，避免隨主題變色。
+    const warm = ['#fff6d7', '#ffae37', '#f05721'];
+    // ui-check-allow hex: 場景施法原畫使用固定冷藍能量色，避免隨主題變色。
+    const cool = ['#d9faff', '#55adff', '#2955c0'];
+    const ribbon =
+      'M35 94C48 9 174 6 212 87C249 168 156 218 102 174C60 139 101 78 151 103C177 115 160 150 131 137C157 139 162 119 146 113C111 100 88 137 114 157C160 194 225 151 205 99C183 40 88 41 35 94Z';
+    const edgeLine = 'M40 85C80 18 179 25 209 89C241 154 160 209 104 167C79 148 93 107 123 105';
+    for (const [index, palette] of [warm, cool].entries()) {
+      const stream = add('g', { transform: 'rotate(' + 180 * index + ' 128 128)' }, vortex);
+      const glow = gradient('fusion-' + index, false, [
+        [0, palette[2], 0.82],
+        [0.46, palette[1]],
+        [0.71, palette[0]],
+        [1, palette[2], 0.28],
+      ]);
+      add('path', { d: ribbon, fill: glow, 'data-fusion-stream': index }, stream);
+      add(
+        'path',
+        {
+          d: edgeLine,
+          fill: 'none',
+          stroke: palette[0],
+          'stroke-width': 1.6,
+          'stroke-opacity': 0.79,
+        },
+        stream,
+      );
+    }
+    add('ellipse', { cx: 128, cy: 128, rx: 22, ry: 19, fill: light, 'fill-opacity': 0.82 }, cocoon);
+  }
+  for (let i = 0; !plan.fusion && i < 6; i++) {
     const rotate = `rotate(${i * 60 + (i % 2 ? 3 : -2)} 128 128)`;
     const path = (d, fill = metal, stroke = shadow, width = 0.8, extra = {}) =>
       add('path', { d, fill, stroke, 'stroke-width': width, transform: rotate, ...extra }, cocoon);
@@ -180,6 +233,18 @@ function buildMaterial(svg, id, phase, plan, spec) {
       path('M112 46L130 62L120 79L133 103M140 42L132 68L149 89M105 65L123 62', 'none', edge, 0.65, {
         'stroke-opacity': 0.7,
       });
+    } else if (material === 'seal') {
+      add(
+        'path',
+        {
+          d: 'M128 58L165 95L128 132L91 95ZM67 118L78 113L89 137L78 142ZM178 113L189 118L178 142L167 137ZM103 145L121 154L108 182L90 173ZM135 154L153 145L166 173L148 182Z',
+          fill: metal,
+          'fill-opacity': 0.42,
+          stroke: core,
+          'stroke-width': 2,
+        },
+        cocoon,
+      );
     } else if (material === 'chains') {
       path(
         'M117 23C94 33 98 71 116 80C137 89 154 51 139 32ZM119 34C130 24 141 45 131 62C121 82 106 51 119 34ZM118 64C95 73 100 109 121 116C145 123 155 84 140 72ZM123 76C137 69 141 91 131 103C117 114 108 86 123 76Z',
@@ -269,7 +334,7 @@ function buildMaterial(svg, id, phase, plan, spec) {
       });
     }
   }
-  if (material !== 'steam') {
+  if (material !== 'steam' && !plan.fusion) {
     const crack =
       'M93 42L118 78L111 109L139 144L127 181L149 215M118 78L144 91L155 76M111 109L83 123L76 148M139 144L170 130L192 142M127 181L104 189';
     add(
@@ -316,11 +381,11 @@ function buildMaterial(svg, id, phase, plan, spec) {
     });
     shards.push({ shard, x, y });
   }
-  return { cocoon, wave, shards };
+  return { cocoon, vortex, wave, shards };
 }
 
 const owners = new Set();
-// Native SVG tracks only: <= 5 owners, 64 nodes and 18 tracks per owner, < 800ms.
+// Native SVG tracks only: <= 5 owners, 64 nodes and 18 tracks per owner, <= 2340ms.
 export function playBossTransformation(node, id, phase, remainingMs, reveal = () => {}) {
   const plan = bossTransformPlan(id, phase, remainingMs);
   if (!node?.animate || !plan || !motionAllowed() || owners.size >= 5) {
@@ -329,7 +394,10 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
   }
   const doc = node.ownerDocument,
     ns = 'http://www.w3.org/2000/svg';
-  const spec = abilities.find((a) => a.boss === id);
+  const spec =
+    id === 'all-for-one'
+      ? { color: '#5b377e', accent: '#e5acff' }
+      : abilities.find((a) => a.boss === id);
   const svg = doc.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('class', 'boss-transform-shell');
@@ -338,9 +406,10 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('data-boss-transform', plan.material);
   svg.setAttribute('data-transform-phase', String(phase));
-  const { cocoon, wave, shards } = buildMaterial(svg, id, phase, plan, spec);
+  const { cocoon, vortex, wave, shards } = buildMaterial(svg, id, phase, plan, spec);
   node.append(svg);
   owners.add(svg);
+  if (plan.fusion) node.setAttribute('data-seal-assembling', '');
   let live = true,
     shown = false,
     release = () => {},
@@ -350,6 +419,7 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
   const show = () => {
     if (!shown) {
       shown = true;
+      if (plan.fusion) node.removeAttribute('data-seal-assembling');
       reveal();
     }
   };
@@ -365,7 +435,12 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
     show();
   };
   const animate = (target, frames) => {
-    const a = target.animate?.(frames, { duration: plan.duration, fill: 'both', easing: 'linear' });
+    const a = target.animate?.(frames, {
+      duration: plan.duration,
+      delay: plan.delay,
+      fill: 'both',
+      easing: 'linear',
+    });
     if (a) {
       a.currentTime = plan.elapsed;
       tracks.push(a);
@@ -374,14 +449,21 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
   animate(cocoon, [
     { opacity: 0, transform: 'scale(.35)' },
     { opacity: 1, transform: 'scale(1)', offset: 0.19 },
-    { opacity: 1, transform: phase === 3 ? 'scale(1.13)' : 'scale(1.03)', offset: 0.44 },
+    { opacity: 1, transform: phase === 3 ? 'scale(1.13)' : 'scale(1.03)', offset: 0.59 },
     { opacity: 0, transform: 'scale(1.22)', offset: 0.6 },
     { opacity: 0, transform: 'scale(1.25)' },
   ]);
+  if (vortex)
+    animate(vortex, [
+      { transform: 'rotate(0deg) scale(1.12)' },
+      { transform: 'rotate(360deg) scale(1)', offset: 0.34 },
+      { transform: 'rotate(680deg) scale(.68)', offset: 0.59 },
+      { transform: 'rotate(720deg) scale(.45)' },
+    ]);
   animate(wave, [
     { opacity: 0, transform: 'scale(.3)', transformOrigin: '128px 147px' },
-    { opacity: 0, transform: 'scale(.5)', offset: 0.44 },
-    { opacity: 0.85, transform: 'scale(.85)', offset: 0.56 },
+    { opacity: 0, transform: 'scale(.5)', offset: 0.6 },
+    { opacity: 0.85, transform: 'scale(.85)', offset: 0.68 },
     { opacity: 0, transform: phase === 3 ? 'scale(1.8)' : 'scale(1.45)' },
   ]);
   for (const { shard, x, y } of shards)
@@ -389,15 +471,15 @@ export function playBossTransformation(node, id, phase, remainingMs, reveal = ()
       { opacity: 0, transform: `translate(${x * 36}px,${y * 36}px)` },
       { opacity: 0.7, offset: 0.12 },
       { opacity: 0, transform: 'translate(0px,0px)', offset: 0.3 },
-      { opacity: 0, transform: 'translate(0px,0px)', offset: 0.43 },
-      { opacity: 1, offset: 0.5 },
+      { opacity: 0, transform: 'translate(0px,0px)', offset: 0.59 },
+      { opacity: 1, offset: 0.6 },
       {
         opacity: 0,
         transform: `translate(${x * (phase === 3 ? 48 : 30)}px,${y * (phase === 3 ? 48 : 30)}px)`,
       },
     ]);
-  revealTimer = setTimeout(show, Math.max(0, plan.revealAt - plan.elapsed));
-  finishTimer = setTimeout(stop, plan.duration - plan.elapsed);
+  revealTimer = setTimeout(show, plan.delay + Math.max(0, plan.revealAt - plan.elapsed));
+  finishTimer = setTimeout(stop, plan.delay + plan.duration - plan.elapsed);
   release = watchMotionCancellation(stop);
   if (!live) release();
   return stop;

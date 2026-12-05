@@ -14,6 +14,7 @@ export interface SceneSpeed {
   slowMs?: number;
   hasteMs?: number;
   bossSlowMs?: number;
+  mineSlowMs?: number;
   bossSlowMultiplier?: number;
 }
 export function sceneWalk(

@@ -15,9 +15,10 @@ function fixture(
     { id: 'c', x: 50, y: 50 },
   ],
   random = () => 0.5,
+  walls = null,
 ) {
   const combat = createSceneCombat(random),
-    timeline = createAttackTimeline(combat);
+    timeline = createAttackTimeline(combat, undefined, () => walls);
   points.forEach((a) => combat.advance(a, 0));
   const event = {
     id: 'cast',
@@ -32,7 +33,14 @@ function fixture(
     aspectRatio: 1,
   };
   const targets = selectAttackTargets(points[0], points, effect, 1);
-  timeline.prepare(event, points[0], targets);
+  timeline.prepare(
+    event,
+    points[0],
+    targets,
+    ['zero_equation', 'grappling_hook', 'orbiting_tops'].includes(attackKind(effect))
+      ? points
+      : targets,
+  );
   const advance = (t) =>
     timeline.advance([event], points, t, (actor, time) => combat.advance(actor, time));
   return { points, event, advance, fastUpdates: (t) => timeline.needsFastUpdates([event], t) };
@@ -41,9 +49,14 @@ test('every current offensive attack has a bounded authoritative arrival, no eag
   for (const definition of definitions.filter(
     (e) =>
       e.damageMultiplier !== 0 &&
-      !['gate_of_heroes', 'shaohua_devour', 'susanoo'].includes(
-        e.behaviorOf || e.variantOf || e.id,
-      ),
+      ![
+        'gate_of_heroes',
+        'shaohua_devour',
+        'susanoo',
+        'grappling_hook',
+        'orbiting_tops',
+        'green_fur_mines',
+      ].includes(e.behaviorOf || e.variantOf || e.id),
   )) {
     const f = fixture(definition.id);
     const first = Math.min(
@@ -65,6 +78,61 @@ test('every current offensive attack has a bounded authoritative arrival, no eag
       .map((e) => e.id)
       .sort(),
   );
+});
+test('the first hit of each direct attack misses after the target escapes its existing range', () => {
+  const separateTimelines = new Set([
+    'susanoo',
+    'shaohua_devour',
+    'grappling_hook',
+    'orbiting_tops',
+    'green_fur_mines',
+  ]);
+  for (const spec of definitions) {
+    if (spec.damageMultiplier === 0 || separateTimelines.has(attackKind(spec.id))) continue;
+    const f = fixture(spec.id);
+    const target = f.points[1];
+    f.advance(1);
+    target.x = 96;
+    target.y = 94;
+    f.advance(4300);
+    assert.equal(target.health, target.maxHealth, spec.id);
+    assert.equal(target.immobileUntil || 0, 0, spec.id);
+    assert.ok(!target.equation, spec.id);
+  }
+  const controlled = fixture('hostile_takeover_alt');
+  controlled.points[1].x = 96;
+  controlled.points[1].y = 94;
+  controlled.advance(850);
+  assert.ok(!controlled.points[1].frenzy);
+});
+test('a reflected hit can be outrun while staying in the match', () => {
+  const combat = createSceneCombat(() => 0.5);
+  const timeline = createAttackTimeline(combat);
+  const [a, b] = [
+    { id: 'attacker', x: 45, y: 50 },
+    { id: 'reflector', x: 5, y: 50 },
+  ];
+  [a, b].forEach((actor) => combat.advance(actor, 0));
+  const cast = {
+    effect: 'beam',
+    at: 0,
+    fromId: a.id,
+    fromX: a.x,
+    fromY: a.y,
+    toX: b.x,
+    toY: b.y,
+    aspectRatio: 1,
+  };
+  const guard = { effect: 'crystal_reflection', at: 0, fromId: b.id, aspectRatio: 1 };
+  timeline.prepare(cast, a, [b]);
+  timeline.armReflection(guard, b);
+  const advance = (time) => timeline.advance([cast, guard], [a, b], time, combat.advance);
+  advance(450);
+  assert.equal(guard.hits[0].pending, true);
+  a.x = 61;
+  advance(1950);
+  assert.equal(guard.hits[0].missed, true);
+  assert.equal(a.health, a.maxHealth);
 });
 test('Susanoo follows the caster for five seconds, rechecking nearby opponents for every sweep', () => {
   const combat = createSceneCombat(() => 0.5);
@@ -242,7 +310,7 @@ test('crystal reflects each ordinary attack and variant, while ultimate attacks 
   for (const definition of definitions.filter((e) => e.damageMultiplier !== 0)) {
     const ordinary = fitsSlot('q', definition.id);
     assert.equal(isReflectableAttack(definition.id), ordinary, definition.id);
-    if (!ordinary) continue;
+    if (!ordinary || attackKind(definition.id) === 'green_fur_mines') continue;
     const combat = createSceneCombat(() => 0.5);
     const timeline = createAttackTimeline(combat);
     const a = { id: 'a', x: 20, y: 50 },
@@ -262,11 +330,16 @@ test('crystal reflects each ordinary attack and variant, while ultimate attacks 
       aspectRatio: 1,
     };
     timeline.prepare(event, a, [b]);
-    const first = event.hits[0].delayMs;
-    timeline.advance([event], actors, first - 100, combat.advance);
+    const utility = ['grappling_hook', 'orbiting_tops'].includes(attackKind(definition.id));
+    if (attackKind(definition.id) === 'orbiting_tops') {
+      b.x = a.x;
+      b.y = a.y - 8;
+    }
+    const first = utility ? 400 : event.hits[0].delayMs;
+    if (!utility) timeline.advance([event], actors, first - 100, combat.advance);
     const guard = {
       effect: 'crystal_reflection_alt',
-      at: first - 100,
+      at: utility ? 0 : first - 100,
       fromId: 'b',
       toId: 'b',
       fromX: b.x,
@@ -531,7 +604,11 @@ test('new attack palettes use identical slots, targets, timing and settlement as
     { id: 'b', x: 40, y: 50, health: 1 },
   ];
   const snapshot = ({ effect, ...event }) => event;
-  const gameplay = ({ summon, ...actor }) => ({ ...actor, summon: summon?.until });
+  const gameplay = ({ summon, mineGroups, ...actor }) => ({
+    ...actor,
+    summon: summon?.until,
+    mines: (mineGroups || []).map(({ effect, actor, source, ...group }) => group),
+  });
   const random = () => 0.1;
   for (const { id, variantOf } of definitions.filter((e) => 'paletteHue' in e || e.rewardOf)) {
     assert.equal(attackKind(id), variantOf);
@@ -724,6 +801,24 @@ test('Zero Equation is nonlethal, accepts only the current correct answer, and h
   assert.equal(caster.health, 1200000);
 });
 
+test('Zero Equation checks the fixed ground area at 900ms, letting a target leave and a new target walk in', () => {
+  const f = fixture('zero_equation', [
+    { id: 'a', x: 20, y: 50 },
+    { id: 'b', x: 40, y: 50 },
+    { id: 'c', x: 46, y: 50 },
+  ]);
+  const [, target, entrant] = f.points;
+  f.advance(899);
+  assert.equal(target.health, 1200000);
+  target.x = 60;
+  entrant.x = 42;
+  f.advance(900);
+  assert.equal(target.health, 1200000);
+  assert.equal(target.equation, null);
+  assert.ok(entrant.equation);
+  assert.equal(f.event.toX, 40);
+});
+
 test('Zero Equation uses multiplication and division precedence and reduced impact damage', () => {
   const combat = createSceneCombat(() => 0.25);
   const attacker = { id: 'caster' },
@@ -737,4 +832,127 @@ test('Zero Equation uses multiplication and division precedence and reduced impa
   assert.ok(options.includes(9));
   combat.solveEquation(target, 'precedence', 9, 0);
   assert.equal(combat.hit(attacker, target, 0, 'zero_equation').damage, 304000);
+});
+
+test('hook pulls only its first hit and respects solid cover', () => {
+  const hit = fixture('grappling_hook');
+  hit.advance(149);
+  assert.equal(hit.points[1].health, 1200000);
+  hit.advance(450);
+  assert.equal(hit.event.hits.filter((stage) => stage.damage > 0).length, 1);
+  assert.equal(hit.points[1].x, 25);
+  assert.equal(hit.points[2].health, 1200000);
+  const blocked = fixture('grappling_hook_alt', undefined, undefined, {
+    clear: (_, to) => to.x < 33,
+  });
+  blocked.advance(450);
+  assert.equal(blocked.event.hits[0].phase, 'hook-wall');
+  assert.equal(blocked.event.hits[0].pending, false);
+  assert.equal(blocked.points[1].health, 1200000);
+});
+
+test('five tops stay at the cast center and can hit once per movement phase', () => {
+  const f = fixture('orbiting_tops', [
+    { id: 'a', x: 20, y: 50 },
+    { id: 'b', x: 20, y: 32 },
+  ]);
+  const caster = f.points[0];
+  f.advance(300);
+  assert.equal(f.event.hits.length, 0);
+  caster.x = 85;
+  f.advance(450);
+  assert.deepEqual(
+    f.event.hits.map((hit) => hit.phase),
+    ['outbound'],
+  );
+  f.advance(1800);
+  assert.deepEqual(
+    f.event.hits.map((hit) => hit.phase),
+    ['outbound', 'orbit'],
+  );
+  assert.equal(caster.energy, 18);
+  const health = f.points[1].health;
+  f.advance(1900);
+  assert.equal(f.points[1].health, health);
+});
+
+test('fur mines hide their armed positions and give a 450ms real dodge window', () => {
+  const { mineProjection } = require('../src/rooms/fur-mines');
+  const create = () =>
+    fixture('green_fur_mines', [
+      { id: 'a', x: 20, y: 50 },
+      { id: 'b', x: 40, y: 47.2 },
+    ]);
+  const f = create();
+  assert.equal(mineProjection(f.points, 'a', 0).length, 3);
+  assert.deepEqual(mineProjection(f.points, 'b', 0), []);
+  f.advance(50);
+  assert.deepEqual(
+    mineProjection(f.points, 'b', 50).map((mine) => mine.phase),
+    ['warning'],
+  );
+  f.advance(499);
+  assert.equal(f.points[1].health, 1200000);
+  f.points[1].x = 55;
+  f.advance(500);
+  assert.equal(f.points[1].health, 1200000);
+  assert.equal(mineProjection(f.points, 'b', 500)[0].phase, 'burst');
+
+  const hit = create();
+  hit.advance(500);
+  assert.equal(hit.points[1].mineSlowUntil, 1500);
+  const hp = hit.points[1].health;
+  assert.ok(hp < 1200000);
+  hit.points[1].x = 42.5;
+  hit.points[1].y = 51.5;
+  hit.advance(1100);
+  assert.equal(hit.points[1].health, hp);
+  assert.equal(hit.points[1].mineSlowUntil, 1500);
+});
+
+test('Crystal can return a triggered mine without damaging the protected victim', () => {
+  const caster = { id: 'a', x: 20, y: 50 };
+  const victim = { id: 'b', x: 40, y: 47.2 };
+  const actors = [caster, victim];
+  const combat = createSceneCombat(() => 0.5);
+  const timeline = createAttackTimeline(combat);
+  for (const actor of actors) combat.advance(actor, 0);
+  const event = {
+    id: 'mine',
+    effect: 'green_fur_mines_alt',
+    fromId: 'a',
+    fromX: 20,
+    fromY: 50,
+    toId: 'a',
+    toX: 40,
+    toY: 50,
+    aspectRatio: 1,
+    at: 0,
+  };
+  timeline.prepare(event, caster, [caster], actors);
+  const reflection = { effect: 'crystal_reflection', at: 0, fromId: 'b' };
+  timeline.armReflection(reflection, victim);
+  timeline.advance([event, reflection], actors, 500, combat.advance);
+  assert.equal(victim.health, 1200000);
+  assert.equal(reflection.hits[0].reflectedEffect, 'green_fur_mines_alt');
+  timeline.advance([reflection], actors, 2000, combat.advance);
+  assert.ok(caster.health < 1200000);
+});
+
+test('Starburst and Rainbow Bear allow a sidestep from the first locked position', () => {
+  for (const effect of ['starburst_stream', 'rainbow_bear']) {
+    const f = fixture(effect);
+    const [, target] = f.points;
+    const first = timing[effect][0][0];
+    f.advance(first - 1);
+    target.y += 12;
+    f.advance(first);
+    target.y -= 12;
+    f.advance(timing[effect].at(-1)[0]);
+    assert.ok(
+      f.event.hits.every((hit) => hit.missed),
+      effect,
+    );
+    assert.equal(target.health, 1200000, effect);
+  }
 });

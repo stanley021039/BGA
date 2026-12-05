@@ -57,7 +57,7 @@ test('Boss code is one-time, protected from profile edits and independent of tra
   assert.deepEqual(grants.map((x) => x.redemption.alreadyRedeemed).sort(), [false, true]);
   assert.equal(grants[0].redemption.redeemedAt, grants[1].redemption.redeemedAt);
   assert.equal((await call('gacha')).rewardTickets, 0);
-  assert.equal((await call('lobby/self-boss')).catalog.length, 13);
+  assert.equal((await call('lobby/self-boss')).catalog.length, 16);
   await call('lobby/self-boss', { action: 'select', bossId: 'colossal' });
   let snapshot = await call('lobby');
   let self = snapshot.visitors.find((v) => v.id === snapshot.selfId);

@@ -56,6 +56,19 @@ body.scene-ui-hidden .lobby-scene-stats,
 body.scene-ui-hidden .lobby-scene-npc {
   display: block;
 }
+body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
+  inset-block-end: calc(
+    max(var(--stitch-space-16), env(safe-area-inset-bottom)) + 6rem + var(--stitch-space-16)
+  );
+}
+@media (orientation: landscape) {
+  body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
+    inset-inline-end: calc(
+      max(var(--stitch-space-16), env(safe-area-inset-right)) + 6rem + var(--stitch-space-16)
+    );
+    inset-block-end: max(var(--stitch-space-16), env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 1100px) {
   .lobby-scene-stats {
     max-block-size: 150px;
@@ -69,6 +82,16 @@ body.scene-ui-hidden .lobby-scene-npc {
   body.scene-ui-hidden:has(.lobby-scene-npc) .mobile-scene-controls {
     inset-inline-start: var(--stitch-space-16);
     inset-inline-end: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-stats {
+    max-block-size: 4rem;
+  }
+  body.scene-ui-hidden:has(.arena-touch-skills) .boss-health-hud {
+    inset-block-start: calc(
+      var(--scene-stats-top, var(--stitch-space-16)) + 4rem + var(--stitch-space-8)
+    );
   }
 }
 :root

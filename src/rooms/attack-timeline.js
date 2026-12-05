@@ -2,9 +2,11 @@ const { attackKind, isReflectableAttack } = require('./attack-kind');
 const { rules: pickupRules } = require('./lobby-pickups');
 const timing = require('../../public/shared/attack-timing.json');
 const rules = require('../../public/shared/scene-rules.json');
-const { inAttackArea, selectBijuuDirections } = require('./attack-targets');
+const { equationArea, inAttackArea, selectBijuuDirections } = require('./attack-targets');
 const { sceneDistance } = require('./scene-combat');
 const { drainBossCharge } = require('./boss-interactions');
+const { prepareUtility, utilityContacts, pullHookTarget } = require('./utility-attacks');
+const { placeMines, queueMineChecks, checkMines, pruneMines } = require('./fur-mines');
 const {
   prepareSpecial,
   advanceSpecial,
@@ -77,6 +79,10 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       at: job.at + reflectionTravelMs,
       actor: attacker,
       lifeId: source.energyLifeId,
+      range: Math.max(
+        rules.attackRange,
+        sceneDistance(actor, attacker, guard.event.aspectRatio || 1.6),
+      ),
       hit,
       effect,
       weight: job.weight,
@@ -113,7 +119,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
     }
     return { ...guard, job: returned };
   }
-  function prepare(event, self, targets, actors = targets) {
+  function prepare(event, self, targets, actors = targets, frenzyBy, onHit) {
     const effect = attackKind(event.effect);
     if (effect === 'rainbow_bear') event.bearIndex = combat.rollInteger(0, 4);
     if (effect === 'bijuu_beam')
@@ -128,6 +134,8 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       combatEpoch: self.combatEpoch || 0,
       matchId: self.matchId || null,
       castId: event.id,
+      frenzyBy,
+      onHit,
       bossBarBudget: {},
       slot: event.slot,
       originX: event.fromX,
@@ -140,13 +148,42 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       kda: self.kda,
       ...(effect === 'gate_of_babylon' ? { comboDamage: combat.rollBabylonDamage(self) } : {}),
     };
-    const special = prepareSpecial(event, self, targets[0], source);
+    if (effect === 'green_fur_mines') {
+      placeMines(self, source, event, wallsFor(source));
+      event.toX = event.fromX;
+      event.toY = event.fromY;
+      return;
+    }
+    if (effect === 'shadow_clones') {
+      runtime.set(event, {
+        source,
+        jobs: [
+          {
+            at: event.at + rules.utilitySkills.shadow_clones.smokeMs,
+            shadowSpawn: true,
+            done: false,
+          },
+        ],
+      });
+      return;
+    }
+    const utility = prepareUtility(effect, event, self, actors, wallsFor(source));
+    if (utility) {
+      runtime.set(event, { source, ...utility });
+      return;
+    }
+    const special = prepareSpecial(
+      event,
+      self,
+      targets[0] || { x: event.toX, y: event.toY, health: 0 },
+      source,
+    );
     if (special) {
       if (event.head) {
         const previous = homingByCaster.get(self);
         if (previous?.head && !previous.head.finished && !previous.head.cancelled) {
           const previousLife = runtime.get(previous)?.special.lifeId;
-          failHoming(previous, previousLife === self.lifeId ? self : null, event.at);
+          failHoming(previous, previousLife === self.lifeId ? self : null, event.at, combat);
         }
         homingByCaster.set(self, event);
       }
@@ -154,7 +191,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       return;
     }
     const jobs = [];
-    const targetLimit = ['starburst_stream', 'rainbow_bear', 'zero_equation'].includes(effect)
+    const targetLimit = ['starburst_stream', 'rainbow_bear'].includes(effect)
       ? 1
       : rules.maximumAreaTargets;
     event.hits = [];
@@ -176,7 +213,27 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         jobs.push({ at: event.at + delay, phase, weight, burn: true, done: false });
         continue;
       }
-      for (const actor of targets.slice(0, targetLimit)) {
+      const candidates =
+        effect === 'zero_equation' || effect === 'hostile_takeover'
+          ? actors
+              .filter(
+                (actor) =>
+                  actor !== self &&
+                  actor.kind !== 'fragment' &&
+                  (effect !== 'hostile_takeover' || actor.kind !== 'seal-part') &&
+                  actor.ownerId !== self.id &&
+                  actor.health > 0,
+              )
+              .sort((a, b) => {
+                const aim = { x: event.toX, y: event.toY };
+                return (
+                  sceneDistance(aim, a, event.aspectRatio) -
+                  sceneDistance(aim, b, event.aspectRatio)
+                );
+              })
+              .slice(0, rules.maximumAreaTargets)
+          : targets.slice(0, targetLimit);
+      for (const actor of candidates) {
         const delayMs =
           effect === 'solar_phoenix'
             ? Math.round(
@@ -290,7 +347,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
   }
   function advance(events, actors, time, moveActor) {
     const bodies = [...actors];
-    const due = [];
+    const due = queueMineChecks(bodies, time);
     const returning = [];
     for (const event of events) {
       const state = runtime.get(event);
@@ -306,7 +363,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
     let advancedAt;
     for (let index = 0; index < due.length; index++) {
       const { event, state, job } = due[index];
-      const effect = attackKind(event.effect);
+      const effect = event ? attackKind(event.effect) : '';
       job.done = true;
       if (advancedAt !== job.at) {
         for (const actor of bodies) moveActor(actor, job.at);
@@ -314,6 +371,79 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         advancedAt = job.at;
       }
       const map = new Map(combat.targets(bodies).map((actor) => [actor.id, actor]));
+      const enqueueReflection = (reflection) => {
+        if (!reflection?.job || reflection.job.done) return;
+        if (reflection.job.at > time) {
+          returning.push(reflection.job);
+          return;
+        }
+        const next = due.findIndex(
+          (entry, position) => position > index && entry.job.at > reflection.job.at,
+        );
+        due.splice(next < 0 ? due.length : next, 0, reflection);
+      };
+      if (job.mineGroup) {
+        checkMines(
+          job.mineGroup,
+          map,
+          job.at,
+          combat,
+          wallsFor(job.mineGroup.source),
+          (source, victim, effect, mine, aspect) => {
+            const reflection = intercept(
+              effect,
+              source,
+              victim,
+              { at: job.at, weight: 1, phase: 'mine' },
+              map,
+            );
+            if (reflection) {
+              enqueueReflection(reflection);
+              return;
+            }
+            const hit = combat.hit(source, victim, job.at, effect, 1, 'mine');
+            if (hit.damage > 0) {
+              victim.dotPulse = { id: mine.id + ':' + victim.lifeId, at: job.at, ...hit };
+              combat.applyEffect(source, victim, job.at, effect, mine, aspect, 'mine');
+            }
+          },
+        );
+        continue;
+      }
+      if (job.shadowSpawn) {
+        const actor = state.source.energyActor;
+        if (
+          map.get(actor.id) === actor &&
+          actor.health > 0 &&
+          actor.lifeId === state.source.energyLifeId &&
+          combat.canContinueCast(state.source, actor, job.at)
+        )
+          combat.spawnClones(actor, job.at);
+        continue;
+      }
+      if (job.utility) {
+        const contacts = utilityContacts(event, state, job, map, combat, wallsFor(state.source));
+        const jobs = contacts.map(({ actor, phase, weight }) => {
+          const hit = {
+            toId: actor.id,
+            toX: actor.x,
+            toY: actor.y,
+            delayMs: job.at - event.at,
+            damage: 0,
+            critical: false,
+            pending: true,
+            phase,
+          };
+          event.hits.push(hit);
+          return {
+            event,
+            state,
+            job: { at: job.at, actor, lifeId: actor.lifeId, phase, weight, hit, forceArea: true },
+          };
+        });
+        due.splice(index + 1, 0, ...jobs);
+        continue;
+      }
       if (job.casterBurstRadius) {
         settleCasterBurst(event, state.source, job, map, effect);
         continue;
@@ -323,7 +453,13 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         hit.pending = false;
         hit.toX = actor.x;
         hit.toY = actor.y;
-        if (map.get(actor.id) !== actor || actor.health <= 0 || actor.lifeId !== job.lifeId) {
+        const origin = { x: hit.aimX, y: hit.aimY };
+        if (
+          map.get(actor.id) !== actor ||
+          actor.health <= 0 ||
+          actor.lifeId !== job.lifeId ||
+          sceneDistance(origin, actor, event.aspectRatio || 1.6) > job.range + 1e-8
+        ) {
           hit.missed = true;
         } else {
           // A reflected hit settles here and never re-enters intercept().
@@ -406,27 +542,33 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         const attached = state.lockedTarget === actor;
         const inRange =
           job.burn ||
+          job.forceArea ||
           attached ||
-          inAttackArea(
-            origin,
-            aim,
-            actor,
-            effect,
-            event.aspectRatio,
-            effect === 'bijuu_beam'
-              ? {
-                  shape: 'rectangle',
-                  width: 7,
-                  range: rules.areaAttackRange,
-                }
-              : undefined,
-          );
+          (effect === 'zero_equation'
+            ? inAttackArea(aim, aim, actor, effect, event.aspectRatio, equationArea)
+            : ['starburst_stream', 'rainbow_bear'].includes(effect)
+              ? sceneDistance(aim, actor, event.aspectRatio) <= rules.singleUltimateContactRadius
+              : inAttackArea(
+                  origin,
+                  aim,
+                  actor,
+                  effect,
+                  event.aspectRatio,
+                  effect === 'bijuu_beam'
+                    ? {
+                        shape: 'rectangle',
+                        width: 7,
+                        range: rules.areaAttackRange,
+                      }
+                    : undefined,
+                ));
         if (
           !present ||
           !sameLife ||
           !inRange ||
           !wasFrozen ||
           (effect === 'zero_equation' && actor.equation) ||
+          (effect === 'starburst_stream' && job.phase !== 'slash1' && !attached) ||
           (effect === 'rainbow_bear' && job.phase !== 'hug' && !attached)
         ) {
           hit.missed = true;
@@ -436,7 +578,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
           const duration = timing.world_stasis[1][0] - timing.world_stasis[0][0];
           hit.toX = actor.x;
           hit.toY = actor.y;
-          if (actor.kind !== 'fragment') {
+          if (actor.kind !== 'fragment' && actor.kind !== 'seal-part') {
             const effective = combat.freeze(actor, job.at, duration);
             if (effective) {
               actor.stasisUntil = job.at + effective;
@@ -445,23 +587,31 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
           }
           continue;
         }
+        if (effect === 'hostile_takeover') {
+          if (combat.canHit(state.source, actor, job.at, effect))
+            combat.applyEffect(
+              state.source,
+              actor,
+              job.at,
+              effect,
+              origin,
+              event.aspectRatio,
+              job.phase,
+            );
+          else hit.missed = true;
+          continue;
+        }
         const reflection = intercept(event.effect, state.source, actor, job, map);
         if (reflection) {
           hit.toX = actor.x;
           hit.toY = actor.y;
-          if (reflection.job && !reflection.job.done && reflection.job.at <= time) {
-            const next = due.findIndex(
-              (entry, position) => position > index && entry.job.at > reflection.job.at,
-            );
-            due.splice(next < 0 ? due.length : next, 0, reflection);
-          } else if (reflection.job && !reflection.job.done) {
-            returning.push(reflection.job);
-          }
+          enqueueReflection(reflection);
           continue;
         }
         const energyBefore = actor.energy || 0;
         Object.assign(hit, combat.hit(state.source, actor, job.at, effect, job.weight, job.phase));
-        if (actor.health > 0 && actor.kind !== 'fragment') {
+        if (hit.damage > 0) state.source.onHit?.(state.source, effect, job.at);
+        if (actor.health > 0 && actor.kind !== 'fragment' && actor.kind !== 'seal-part') {
           if (effect === 'starburst_stream' && !attached && hit.damage > 0) {
             state.lockedTarget = actor;
             if (actor.bossId) drainBossCharge(actor, (actor.bossCharge || 0) / 2);
@@ -478,7 +628,8 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
               combat.attachBear(state.source, actor, job.at, event.bearIndex);
             }
           }
-          if (effect === 'zero_equation') combat.trapEquation(actor, event.id, job.at);
+          if (effect === 'zero_equation' && !hit.blocked)
+            combat.trapEquation(actor, event.id, job.at);
         }
         if (
           effect === 'black_coffin' &&
@@ -488,7 +639,13 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         )
           actor.blackoutUntil = Math.max(actor.blackoutUntil || 0, job.at + 2000);
         const movement = state.movement;
-        if (movement && !movement.applied && hit.damage > 0 && actor.kind !== 'fragment') {
+        if (
+          movement &&
+          !movement.applied &&
+          hit.damage > 0 &&
+          actor.kind !== 'fragment' &&
+          actor.kind !== 'seal-part'
+        ) {
           movement.applied = true;
           movement.updateUntil =
             job.at + (movement.frost ? rules.frost.durationMs : rules.bladeHaste.durationMs);
@@ -503,6 +660,15 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
         }
         hit.toX = actor.x;
         hit.toY = actor.y;
+        if (effect === 'grappling_hook' && hit.damage > 0)
+          pullHookTarget(
+            state.source.energyActor,
+            actor,
+            job.at,
+            event.aspectRatio,
+            combat,
+            wallsFor(state.source),
+          );
         if (hit.blocked) {
           hit.missed = true;
           continue;
@@ -542,6 +708,7 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       hit.toY = actor.y;
     }
     afterAdvance(bodies, time);
+    pruneMines(bodies, time);
   }
   function needsFastUpdates(events, time) {
     return events.some((event) => {
@@ -564,6 +731,11 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
           'starburst_stream',
           'rainbow_bear',
           'zero_equation',
+          'archangel_breath',
+          'grappling_hook',
+          'orbiting_tops',
+          'shadow_clones',
+          'hostile_takeover',
         ].includes(effect)
       )
         return time <= event.until + statusSettleMs;
