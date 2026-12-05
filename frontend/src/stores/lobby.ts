@@ -34,7 +34,8 @@ import { useLobbyBackgroundStore } from './lobby-background';
 // safety check while it is live and takes over whenever it is not.
 const STREAM_POLL_MS = 10000,
   STREAM_RETRY_MS = 5000,
-  STREAM_FRESH_MS = 1500;
+  STREAM_FRESH_MS = 1500,
+  STREAM_STALL_MS = 3500;
 
 export const useLobbyStore = defineStore('lobby', () => {
   const session = useSessionStore();
@@ -73,6 +74,7 @@ export const useLobbyStore = defineStore('lobby', () => {
   let stream: EventSource | null = null,
     streamLive = false,
     streamTried = 0;
+  let streamWatchdog: ReturnType<typeof setTimeout> | null = null;
   let presenceRead: AbortController | null = null,
     snapshotRevision = 0,
     receivedAt = 0;
@@ -210,6 +212,8 @@ export const useLobbyStore = defineStore('lobby', () => {
     return false;
   }
   function closeStream() {
+    if (streamWatchdog) clearTimeout(streamWatchdog);
+    streamWatchdog = null;
     stream?.close();
     stream = null;
     streamLive = false;
@@ -224,13 +228,41 @@ export const useLobbyStore = defineStore('lobby', () => {
         sceneApiPath('/api/lobby/events?entrance=' + encodeURIComponent(entranceEffect.value)),
       );
     stream = source;
+    let hasState = false,
+      heartbeatCapable = false;
+    function received(state: boolean) {
+      if (stream !== source || !current(epoch, account)) return;
+      if (state) hasState = true;
+      else heartbeatCapable = true;
+      if (!hasState) return;
+      const wasLive = streamLive;
+      streamLive = true;
+      // Old servers have no observable heartbeat. Keep their normal polling
+      // contract; only a heartbeat-capable stream gets the stall watchdog.
+      if (heartbeatCapable) {
+        if (streamWatchdog) clearTimeout(streamWatchdog);
+        streamWatchdog = setTimeout(() => {
+          streamWatchdog = null;
+          if (stream !== source || !current(epoch, account) || document.hidden) return;
+          streamLive = false;
+          if (!presenceJob) schedulePresence(0);
+        }, STREAM_STALL_MS);
+      }
+      if (!wasLive && !presenceJob && !queued) schedulePresence(STREAM_POLL_MS);
+    }
     source.addEventListener('open', () => {
       if (stream !== source) return;
-      streamLive = true;
-      if (!presenceJob) schedulePresence(STREAM_POLL_MS);
+      if (streamWatchdog) clearTimeout(streamWatchdog);
+      streamWatchdog = null;
+      hasState = heartbeatCapable = streamLive = false;
+      // Headers alone do not prove delivery through a proxy. Keep the fast
+      // fallback until an actual, validated state frame has reached this tab.
+      if (!presenceJob && !queued) schedulePresence(backoff);
     });
     source.addEventListener('error', () => {
       if (stream !== source) return;
+      if (streamWatchdog) clearTimeout(streamWatchdog);
+      streamWatchdog = null;
       streamLive = false;
       // A refused stream (signed out, too many tabs) stays closed and polling carries on.
       if (source.readyState === EventSource.CLOSED) stream = null;
@@ -242,10 +274,12 @@ export const useLobbyStore = defineStore('lobby', () => {
       if (stream !== source || !current(epoch, account)) return;
       try {
         consume(JSON.parse((event as MessageEvent<string>).data));
+        received(true);
       } catch {
         /* A malformed frame is skipped; the next push or poll replaces it. */
       }
     });
+    source.addEventListener('heartbeat', () => received(false));
   }
   function clearTimers() {
     if (presenceTimer) clearTimeout(presenceTimer);

@@ -1340,6 +1340,8 @@ function initializeApp(config, dataLock, acquired) {
     valid: (entry) => !!auth.sessionFrom(entry.req),
     sweepMs: 250,
     minGapMs: 400,
+    heartbeatMs: 1000,
+    heartbeatEvents: true,
     roomLimit: 500,
   });
   const lobbyChanged = (view) => {
