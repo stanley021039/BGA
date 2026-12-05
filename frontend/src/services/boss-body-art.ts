@@ -1,6 +1,18 @@
 // Literal paths receive content hashes from Vite. Warm only bosses present in the scene.
 import { sizedImage } from './image-size';
 export const bossPhaseArt: Record<string, Record<number, string>> = {
+  'all-for-one': {
+    2: '/assets/characters/boss-all-for-one-phase-2.webp',
+    3: '/assets/characters/boss-all-for-one-phase-3.webp',
+  },
+  'orbital-mech': {
+    2: '/assets/characters/boss-orbital-mech-phase-2.webp',
+    3: '/assets/characters/boss-orbital-mech-phase-3.webp',
+  },
+  'sealed-titan': {
+    2: '/assets/characters/boss-sealed-titan-phase-2.webp',
+    3: '/assets/characters/boss-sealed-titan-phase-3.webp',
+  },
   'dark-zagi': {
     2: '/assets/characters/boss-dark-zagi-phase-2.webp',
     3: '/assets/characters/boss-dark-zagi-phase-3.webp',

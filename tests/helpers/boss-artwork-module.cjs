@@ -22,7 +22,12 @@ module.exports = () =>
     '../engines/boss-geometry.js',
     'boss-warning-visibility.js',
     'boss-mouths.js',
+    'boss-w-art.js',
+    'boss-orbital-art.js',
     'boss-strike-art.js',
+    'boss-ultimate-paint.js',
+    'boss-ultimate-blast.js',
+    'boss-ultimate-art.js',
     'boss-artwork.js',
   ]
     .map((p) =>

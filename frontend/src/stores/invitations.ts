@@ -6,6 +6,7 @@ import { gamePath, readSeat, sessionKey } from '../contracts/room';
 import { readInvitations, readInviteCandidates } from '../contracts/invitations';
 import type { InviteCandidate, RoomInvitation } from '../contracts/invitations';
 import { createInvitationSound } from '../services/invitation-sound';
+import { record } from '../services/validation';
 
 export const useInvitationsStore = defineStore('invitations', () => {
   const session = useSessionStore(),
@@ -19,6 +20,7 @@ export const useInvitationsStore = defineStore('invitations', () => {
     responseFailed = ref(false),
     senderOpen = ref(false),
     senderCode = ref(''),
+    senderKind = ref<'room' | 'arena'>('room'),
     candidateLoading = ref(false),
     candidateMessage = ref(''),
     candidateFailed = ref(false),
@@ -129,9 +131,10 @@ export const useInvitationsStore = defineStore('invitations', () => {
     candidateLoading.value = false;
     sending.value = new Set();
   }
-  function openSender(code: string) {
+  function openSender(code: string, kind: 'room' | 'arena' = 'room') {
     closeSender();
     senderCode.value = code;
+    senderKind.value = kind;
     senderOpen.value = true;
     users.value = [];
     candidateMessage.value = '';
@@ -146,11 +149,16 @@ export const useInvitationsStore = defineStore('invitations', () => {
     candidateController = controller;
     const epoch = generation,
       version = senderVersion,
-      code = senderCode.value;
+      code = senderCode.value,
+      kind = senderKind.value;
     candidateLoading.value = true;
     try {
       const data = readInviteCandidates(
-        await request('/online?code=' + encodeURIComponent(code), undefined, controller.signal),
+        await request(
+          '/online?code=' + encodeURIComponent(code) + (kind === 'arena' ? '&kind=arena' : ''),
+          undefined,
+          controller.signal,
+        ),
       );
       if (!current(epoch) || version !== senderVersion || candidateController !== controller)
         return false;
@@ -160,8 +168,12 @@ export const useInvitationsStore = defineStore('invitations', () => {
       candidateMessage.value =
         data.reason ||
         (!data.users.length
-          ? '目前沒有可邀請的線上朋友。'
-          : '選擇朋友送出邀請；對方確認後才會入座。');
+          ? kind === 'arena'
+            ? '目前沒有可邀請的線上玩家。'
+            : '目前沒有可邀請的線上朋友。'
+          : kind === 'arena'
+            ? '選擇玩家送出邀請；對方確認後才會加入競技場。'
+            : '選擇朋友送出邀請；對方確認後才會入座。');
       return true;
     } catch (cause) {
       if (
@@ -193,14 +205,15 @@ export const useInvitationsStore = defineStore('invitations', () => {
       return false;
     const epoch = generation,
       version = senderVersion,
-      code = senderCode.value;
+      code = senderCode.value,
+      kind = senderKind.value;
     sending.value = new Set([...sending.value, user.id]);
     candidateMessage.value = '正在送出邀請…';
     candidateFailed.value = false;
     let message = '',
       failed = false;
     try {
-      await request('', { code, targetId: user.id });
+      await request('', { code, targetId: user.id, ...(kind === 'arena' ? { kind } : {}) });
       message = '已邀請 ' + user.name + '，等待對方確認。';
       return true;
     } catch (cause) {
@@ -236,6 +249,13 @@ export const useInvitationsStore = defineStore('invitations', () => {
       const value = await request('/respond', { id: invite.id, action });
       if (!current(epoch)) return false;
       if (action === 'accept') {
+        if (invite.type === 'arena') {
+          const data = record(value);
+          if (data.type !== 'arena' || data.roomId !== invite.code)
+            throw Error('競技場邀請回應不正確。');
+          location.assign('/arena?room=' + encodeURIComponent(invite.code));
+          return true;
+        }
         const seat = readSeat(value);
         try {
           const key = sessionKey(seat.type);
@@ -315,6 +335,7 @@ export const useInvitationsStore = defineStore('invitations', () => {
     responseFailed,
     senderOpen,
     senderCode,
+    senderKind,
     candidateLoading,
     candidateMessage,
     candidateFailed,

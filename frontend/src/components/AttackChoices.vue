@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RandomLoadoutField from './RandomLoadoutField.vue';
+import { useRandomLockStore } from '../stores/random-locks';
 import AttackChoiceTools from './AttackChoiceTools.vue';
 import sceneRules from '../../../public/shared/scene-rules.json';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
@@ -8,6 +10,8 @@ import { randomAttacks } from '../services/random-effects';
 import { useSessionStore } from '../stores/session';
 import {
   attackEffects,
+  attackAlreadyEquipped,
+  attackSlots,
   fitsAttackSlot,
   useAttackLoadoutStore,
   type AttackSlot,
@@ -17,7 +21,6 @@ import EffectVariantGroup from './EffectVariantGroup.vue';
 import StatusSlot from './StatusSlot.vue';
 import UiButton from './UiButton.vue';
 import UiChoiceCard from './UiChoiceCard.vue';
-import UiField from './UiField.vue';
 import UiPanel from './UiPanel.vue';
 import UiTabs from './UiTabs.vue';
 withDefaults(
@@ -32,7 +35,8 @@ withDefaults(
     showTools: true,
   },
 );
-const currentRevision = ref({ q: 0, e: 0, r: 0 });
+const locks = useRandomLockStore();
+const currentRevision = ref({ q: 0, w: 0, e: 0, r: 0 });
 const previewTabs: { id: 'normal' | 'ultimate'; label: string }[] = [
   { id: 'normal', label: '一般招式' },
   { id: 'ultimate', label: '大招' },
@@ -122,7 +126,7 @@ function play(id: string) {
 }
 async function randomize() {
   noticeKey.value++;
-  await store.chooseAll(randomAttacks(store.loadout, allowed));
+  await store.chooseAll(randomAttacks(store.loadout, allowed, locks.personal));
   noticeKey.value++;
 }
 </script>
@@ -135,26 +139,26 @@ async function randomize() {
       aria-label="目前攻擊特效預覽"
     >
       <UiPanel
-        v-for="slot in ['q', 'e', 'r'] as const"
+        v-for="slot in attackSlots"
         :key="slot"
         :title="slot.toUpperCase() + ' 鍵目前特效'"
         :description="
           store.ready
-            ? attackEffects.find((effect) => effect.id === store.loadout[slot])?.label
+            ? attackEffects.find((effect) => effect.id === store.loadout[slot])?.label || '尚未配裝'
             : '正在讀取攻擊設定…'
         "
       >
-        <div class="attack-preview" :aria-label="slot.toUpperCase() + ' 鍵目前特效預覽'">
-          <AttackArtwork
-            v-if="store.ready && store.loadout[slot]"
-            :effect="store.loadout[slot]"
-            :play-key="currentRevision[slot]"
-          />
+        <div
+          v-if="store.ready && store.loadout[slot]"
+          class="attack-preview"
+          :aria-label="slot.toUpperCase() + ' 鍵目前特效預覽'"
+        >
+          <AttackArtwork :effect="store.loadout[slot]" :play-key="currentRevision[slot]" />
         </div>
         <UiButton
+          v-if="store.ready && store.loadout[slot]"
           icon="play"
           :label="'重播 ' + slot.toUpperCase() + ' 鍵目前特效'"
-          :disabled="!store.ready || !store.loadout[slot]"
           @click="currentRevision[slot]++"
         />
       </UiPanel> </div
@@ -162,9 +166,8 @@ async function randomize() {
       <p
         ><strong>操作</strong
         ><span
-          >Q／E 普通招式，R 大招（大廳與競技場消耗 {{ sceneRules.energy.lobbyMaximum }} 能量）<span
-            v-if="!disableTeleport"
-            >，C 瞬移</span
+          >Q／W／E 普通招式，R 大招（大廳與競技場消耗
+          {{ sceneRules.energy.lobbyMaximum }} 能量）<span v-if="!disableTeleport">，C 瞬移</span
           >。</span
         ></p
       >
@@ -180,20 +183,27 @@ async function randomize() {
       > </div
     ><UiButton
       label="隨機配招"
-      :disabled="!store.ready || store.pending || ownershipPending || !!ownershipError"
+      :disabled="
+        !store.ready ||
+        store.pending ||
+        ownershipPending ||
+        !!ownershipError ||
+        attackSlots.every((slot) => locks.personal.includes(slot))
+      "
       @click="randomize"
     />
     <div class="attack-loadout" :class="{ 'has-confirm': $slots.confirm }"
-      ><UiField
-        v-for="slot in ['q', 'e', 'r'] as const"
+      ><RandomLoadoutField
+        v-for="slot in attackSlots"
         :key="slot"
         :class="{ 'attack-normal-slot': slot !== 'r' }"
-        control="select"
         :label="slot.toUpperCase() + (slot === 'r' ? ' 鍵大招' : ' 鍵普通招式')"
         :model-value="selection[slot]"
+        :locked="locks.personal.includes(slot)"
+        @toggle-lock="locks.toggle(slot)"
         :disabled="!store.ready || store.pending"
         @update:model-value="change(slot, $event)"
-        ><option v-if="slot === 'r'" value="">尚未配裝大招</option
+        ><option v-if="slot === 'w' || slot === 'r'" value="">尚未配裝</option
         ><optgroup
           v-for="group in attackEffectGroups.filter((group) =>
             fitsAttackSlot(slot, group.original.id),
@@ -204,13 +214,17 @@ async function randomize() {
             v-for="effect in group.versions"
             :key="effect.id"
             :value="effect.id"
-            :disabled="!allowed(effect.id)"
+            :disabled="!allowed(effect.id) || attackAlreadyEquipped(selection, slot, effect.id)"
             >{{
               (('styleLabel' in effect && effect.styleLabel) || effect.label) +
-              (allowed(effect.id) ? '' : '（未解鎖）')
+              (!allowed(effect.id)
+                ? '（未解鎖）'
+                : attackAlreadyEquipped(selection, slot, effect.id)
+                  ? '（已配裝）'
+                  : '')
             }}</option
           ></optgroup
-        ></UiField
+        ></RandomLoadoutField
       ><div v-if="$slots.confirm" class="attack-confirm"><slot name="confirm" /></div></div
     ><div class="attack-feedback"
       ><StatusSlot
@@ -303,8 +317,8 @@ async function randomize() {
   margin: 0;
 }
 .attack-preview-section {
-  grid-template-rows: auto minmax(0, 1fr);
-  block-size: max(24rem, calc(100dvh - var(--stitch-space-48) * 2));
+  grid-template-rows: auto auto;
+  align-content: start;
 }
 .attack-current-previews {
   display: grid;
@@ -321,7 +335,7 @@ async function randomize() {
 }
 .attack-loadout {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--stitch-gap-controls);
 }
 .attack-guide {
@@ -385,6 +399,7 @@ async function randomize() {
   gap: var(--stitch-gap-controls);
   padding: var(--stitch-space-8);
   min-block-size: 0;
+  max-block-size: max(18rem, 60dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -412,7 +427,7 @@ async function randomize() {
 }
 @media (max-width: 600px) {
   .attack-loadout.has-confirm {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .attack-loadout.has-confirm .attack-normal-slot {
     grid-column: 1 / -1;

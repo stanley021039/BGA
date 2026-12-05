@@ -97,7 +97,7 @@ onBeforeUnmount(() => controller.abort());
           item.name
         }}</option>
       </UiField>
-      <p>方向鍵／WASD 或搖桿移動，Q／E 施放專屬普通招式，蓄力滿 100 後按 R。Boss 不使用 C 瞬移。</p>
+      <p>點地面或用搖桿移動，Q／W／E 施放普通招式，蓄力滿 100 後按 R。</p>
       <UiList v-if="boss">
         <UiListRow v-for="ability in boss.abilities" :key="ability.id"
           >{{ ability.slot.toUpperCase() }} · {{ ability.name }}</UiListRow
@@ -127,7 +127,7 @@ onBeforeUnmount(() => controller.abort());
       <p>Boss 專屬招式依目前階段變化；下方招式與進場設定保留給普通角色使用。</p>
     </template>
     <template v-else-if="state && !state.unlocked">
-      <UiNotice message="兌換「野獸前輩」後，即可選擇現有 Boss 親自操控。" persistent />
+      <UiNotice message="取得 Boss 操控資格後，即可選擇現有 Boss 親自操控。" persistent />
       <UiLink href="/achievements" label="前往兌換碼" />
     </template>
     <StatusSlot

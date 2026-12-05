@@ -689,7 +689,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
         ><UiPanel
           class="settings-attack-panel"
           title="攻擊特效"
-          description="Q／E 普通招式，R 大招。"
+          description="Q／W／E 普通招式，R 大招。"
           ><template #actions
             ><AttackChoiceTools
               ><UiLink

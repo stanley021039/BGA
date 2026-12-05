@@ -1,0 +1,77 @@
+[
+  {
+    "boss": "mutalith",
+    "name": "裂界蓄勢",
+    "description": "累積受到最大生命12%的傷害後，移速提升18%持續2秒；冷卻8秒。"
+  },
+  {
+    "boss": "cthulhu",
+    "name": "深淵壓迫",
+    "description": "距離8內的對手恢復量降低15%，離開後1.5秒解除。"
+  },
+  {
+    "boss": "gatanozoa",
+    "name": "暗影砲台",
+    "description": "AI出招間隙瞬移換點，間隔9／7／5.5秒；禁瞬移時延後。"
+  },
+  {
+    "boss": "arkveld",
+    "name": "展翼蓄勢",
+    "description": "靜止3秒後再次移動，移速提升20%持續1.5秒；冷卻7秒。"
+  },
+  {
+    "boss": "greeza",
+    "name": "虛無外殼",
+    "description": "每10秒獲得一次減傷25%的外殼，最多維持3秒；有效受擊後消耗。"
+  },
+  {
+    "boss": "hyper-zetton",
+    "name": "疾行屏障",
+    "description": "累積移動20距離後，減傷15%持續2秒；冷卻8秒，瞬移不計步。"
+  },
+  {
+    "boss": "colossal",
+    "name": "蒸汽過熱",
+    "description": "靜止4秒後過熱，接觸傷害提升15%、移速降低15%；移動後解除。"
+  },
+  {
+    "boss": "steel-behemoth",
+    "name": "散熱破口",
+    "description": "3秒內受到3次不同施放命中，散熱口開啟3秒，承傷提升15%；冷卻10秒。"
+  },
+  {
+    "boss": "prismatic-void",
+    "name": "異頻失衡",
+    "description": "3秒內交替受到近距與遠距攻擊，承傷提升15%持續2秒；冷卻8秒。"
+  },
+  {
+    "boss": "gyo",
+    "name": "腐敗足跡",
+    "description": "移動留下最多2塊1.8秒污染；接觸的對手回能量降低10%，離開後1秒解除。"
+  },
+  {
+    "boss": "ghidorah-turtle",
+    "name": "三首蓄雷",
+    "description": "Q／E每次施放首次命中蓄一首，12秒未蓄雷清空。蓄滿三首後R首次命中消耗蓄雷，該次R使對手回能量−40%持續2秒；觸發後冷卻8秒。"
+  },
+  {
+    "boss": "gleam-eyes",
+    "name": "揮空破綻",
+    "description": "整次施放未造成傷害，破綻2秒、承傷提升15%；冷卻6秒。"
+  },
+  {
+    "boss": "dark-zagi",
+    "name": "暗翼追獵",
+    "description": "有對手但6秒未命中時，移速提升15%持續2秒；命中解除，冷卻8秒。"
+  },
+  {
+    "boss": "orbital-mech",
+    "name": "浮砲接力",
+    "description": "5秒內以浮遊砲Q及E各命中一次，移速提升15%持續2秒，冷卻7秒。"
+  },
+  {
+    "boss": "sealed-titan",
+    "name": "雙印護甲",
+    "description": "合體後5秒內以兩種不同普通招式命中，承傷降低12%持續2.5秒，冷卻8秒。"
+  }
+]

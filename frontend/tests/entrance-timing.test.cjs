@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { entrancePlaybackDuration } = require('./helpers/entrance-timing.cjs');
 test('long entrances and their alternates use the same shortened complete choreography', () => {
   for (const [id, before, after] of [
-    ['stitch-stand-time', 12120, 1000],
+    ['stitch-stand-time', 12120, 1250],
     ['stitch-gilgamesh', 7120, 1000],
     ['stitch-hyorinmaru', 6120, 1000],
   ]) {
@@ -15,7 +15,7 @@ test('long entrances and their alternates use the same shortened complete choreo
   assert.equal(entrancePlaybackDuration('future-entrance', 8000), 1000);
 });
 
-test('every catalog entrance and alternate stays within 1 second without lengthening shorter ones', () => {
+test('time-domain and its alternate use 1.25 seconds; other entrances retain their one-second ceiling', () => {
   const palette = require('../../public/shared/entrance-palette.json');
   const imported = require('../../public/shared/entrance-stitch.json');
   const durations = {
@@ -39,6 +39,11 @@ test('every catalog entrance and alternate stays within 1 second without lengthe
   for (const entry of entries) {
     const authored = durations[entry.variantOf || entry.id];
     assert.ok(Number.isFinite(authored), entry.id);
-    assert.equal(entrancePlaybackDuration(entry.id, authored), Math.min(authored, 1000), entry.id);
+    const ceiling = (entry.variantOf || entry.id) === 'stitch-stand-time' ? 1250 : 1000;
+    assert.equal(
+      entrancePlaybackDuration(entry.id, authored),
+      Math.min(authored, ceiling),
+      entry.id,
+    );
   }
 });

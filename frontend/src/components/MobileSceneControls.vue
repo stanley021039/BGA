@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import UiButton from './UiButton.vue';
 import UiPanel from './UiPanel.vue';
 import StatusSlot from './StatusSlot.vue';
-import { attackEffects, useAttackLoadoutStore } from '../stores/attack-loadout';
+import { attackEffects, attackSlots, useAttackLoadoutStore } from '../stores/attack-loadout';
 import bossAbilities from '../../../public/shared/boss-abilities.json';
 import {
   sceneInputBlocked,
@@ -19,7 +19,7 @@ const props = defineProps<{
   message?: string;
   battle?: boolean;
   disableTeleport?: boolean;
-  lockedLoadout?: { q: string; e: string; r?: string } | null;
+  lockedLoadout?: { q: string; w?: string; e: string; r?: string } | null;
 }>();
 const loadout = useAttackLoadoutStore();
 const expanded = ref(false),
@@ -31,6 +31,7 @@ const media = window.matchMedia('(max-width: 1180px), (any-pointer: coarse)');
 
 const visible = computed(() => touch.value && props.enabled && !blocked.value);
 const battleHud = computed(() => props.battle && visible.value);
+const showStick = computed(() => visible.value && (props.battle || expanded.value));
 
 const thumb = ref<SceneDirection>([0, 0]);
 let pointer: number | undefined;
@@ -68,24 +69,23 @@ function endMovement(event: PointerEvent) {
   if (event.pointerId === pointer) stopMovement();
 }
 watch(
-  battleHud,
+  showStick,
   (active) => {
     if (!active) stopMovement();
   },
   { flush: 'sync' },
 );
-const directions = [
-  { action: 'up', label: '向上移動', caption: '上' },
-  { action: 'left', label: '向左移動', caption: '左' },
-  { action: 'down', label: '向下移動', caption: '下' },
-  { action: 'right', label: '向右移動', caption: '右' },
-] as const;
-const activeLoadout = computed(() => props.lockedLoadout || loadout.loadout);
+const activeLoadout = computed(() => ({ w: '', ...(props.lockedLoadout || loadout.loadout) }));
 const loadoutReady = computed(() => !!props.lockedLoadout || loadout.ready);
-function effect(slot: 'q' | 'e' | 'r') {
+function effect(slot: 'q' | 'w' | 'e' | 'r') {
   return (
     attackEffects.find((effect) => effect.id === activeLoadout.value[slot])?.label ||
     bossAbilities.find((effect) => effect.id === activeLoadout.value[slot])?.name ||
+    (activeLoadout.value[slot] === 'copy_' + slot
+      ? slot === 'r'
+        ? '隨機大招'
+        : '隨機普通招式'
+      : '') ||
     (loadoutReady.value ? '尚未配裝' : '載入配裝中')
   );
 }
@@ -150,20 +150,21 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Teleport to="body">
+    <div
+      v-if="showStick"
+      class="arena-touch-stick"
+      role="group"
+      aria-label="拖曳搖桿移動角色"
+      @pointerdown.stop="startMovement"
+      @pointermove.stop="moveThumb"
+      @pointerup.stop="endMovement"
+      @pointercancel.stop="endMovement"
+      @lostpointercapture="endMovement"
+      @click.stop
+    >
+      <span :style="{ translate: `${thumb[0] * 65}% ${thumb[1] * 65}%` }" aria-hidden="true" />
+    </div>
     <template v-if="battleHud">
-      <div
-        class="arena-touch-stick"
-        role="group"
-        aria-label="拖曳搖桿移動角色"
-        @pointerdown.stop="startMovement"
-        @pointermove.stop="moveThumb"
-        @pointerup.stop="endMovement"
-        @pointercancel.stop="endMovement"
-        @lostpointercapture="endMovement"
-        @click.stop
-      >
-        <span :style="{ translate: `${thumb[0] * 65}% ${thumb[1] * 65}%` }" aria-hidden="true" />
-      </div>
       <div
         class="arena-touch-skills"
         role="group"
@@ -172,9 +173,7 @@ onBeforeUnmount(() => {
         @click.stop
       >
         <UiButton
-          v-for="slot in disableTeleport
-            ? (['q', 'e', 'r'] as const)
-            : (['c', 'q', 'e', 'r'] as const)"
+          v-for="slot in disableTeleport ? attackSlots : (['c', ...attackSlots] as const)"
           :key="slot"
           :label="slot === 'c' ? 'C 瞬移' : slot.toUpperCase() + ' ' + effect(slot)"
           :caption="slot.toUpperCase()"
@@ -200,7 +199,7 @@ onBeforeUnmount(() => {
         /></template>
         <div class="mobile-scene-actions">
           <UiButton
-            v-for="slot in ['q', 'e', 'r'] as const"
+            v-for="slot in attackSlots"
             :key="slot"
             :label="`${slot === 'r' ? '大招 R' : '普通攻擊 ' + slot.toUpperCase()}：${effect(slot)}`"
             :caption="slot === 'r' ? '大招 R' : '普通 ' + slot.toUpperCase()"
@@ -218,9 +217,7 @@ onBeforeUnmount(() => {
             @click="controls.run('c')"
           />
           <span
-            v-for="action in disableTeleport
-              ? (['q', 'e', 'r'] as const)
-              : (['q', 'e', 'r', 'c'] as const)"
+            v-for="action in disableTeleport ? attackSlots : ([...attackSlots, 'c'] as const)"
             :key="action"
             class="mobile-scene-cooldown"
           >
@@ -234,18 +231,10 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <p class="mobile-scene-loadout"
-          >Q：{{ effect('q') }}<br />E：{{ effect('e') }}<br />R：{{ effect('r') }}</p
+          >Q：{{ effect('q') }}<br />W：{{ effect('w') }} ><br />E：{{ effect('e') }}<br />R：{{
+            effect('r')
+          }}</p
         >
-        <div class="mobile-scene-directions" role="group" aria-label="角色移動">
-          <UiButton
-            v-for="direction in directions"
-            :key="direction.action"
-            :label="direction.label"
-            :caption="direction.caption"
-            :disabled="controls.disabled(direction.action)"
-            @click="controls.run(direction.action)"
-          />
-        </div>
         <p class="mobile-scene-hint">點空白處也能移動，點自己的角色發表情。</p>
         <StatusSlot
           :message="controls.knockedOut.value ? '角色倒地，等待重生。' : message || loadout.message"

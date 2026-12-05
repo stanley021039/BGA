@@ -3,26 +3,50 @@ import { ref, shallowRef, computed, watch, onBeforeUnmount, onMounted } from 'vu
 import type { LobbyVisitor } from '../contracts/lobby';
 import BossPhaseDetails from './BossPhaseDetails.vue';
 import BossMouths from './BossMouths.vue';
+import BossPassiveAtmosphere from './BossPassiveAtmosphere.vue';
+import BossChargedScales from './BossChargedScales.vue';
 import abilities from '../../../public/shared/boss-abilities.json';
+import playerAbilities from '../../../public/shared/attack-effects.json';
 import { bossStageSpec, bossAttackPlan } from '../engines/boss-geometry.js';
-import { ghidorahMouthOpenings } from '../services/boss-mouths.js';
+import { ghidorahMouthOpenings, ghidorahStrikeHeads } from '../services/boss-mouths.js';
 import { createBossPuppet } from '../services/boss-puppet.js';
 import { bossPhaseArt, bossPhaseImage } from '../services/boss-body-art';
 import { warm } from '../services/preload';
 import { sizedImage } from '../services/image-size';
 import { playBossTransformation, bossTransformPlan } from '../services/boss-transformation.js';
-import AudioSettings from '../engines/audio-settings.js';
-const props = defineProps<{
-  visitor: LobbyVisitor;
-  src: string;
-  active: boolean;
-  connected?: boolean;
-  serverNow: number;
-}>();
+import { playBossTransformationSounds } from '../services/boss-transformation-sounds.js';
+const props = withDefaults(
+  defineProps<{
+    visitor: LobbyVisitor;
+    src: string;
+    active: boolean;
+    connected?: boolean;
+    poseEnabled?: boolean;
+    serverNow: number;
+  }>(),
+  { poseEnabled: true },
+);
 const phase = computed(() => props.visitor.bossPhase || 1);
 const displayPhase = ref(phase.value);
+const copyCharge = computed(() => {
+  const intent = props.visitor.bossIntent;
+  if (
+    props.visitor.bossId !== 'all-for-one' ||
+    !intent ||
+    !props.visitor.health ||
+    props.serverNow > intent.until
+  )
+    return null;
+  const ability = playerAbilities.find((entry) => entry.id === intent.effect);
+  const hand = [
+    [94, 91],
+    [93, 101],
+    [78, 117],
+  ][displayPhase.value - 1] || [94, 91];
+  return ability ? { color: ability.color, size: intent.ultimate ? 13 : 8, hand } : null;
+});
 let stopTransformation: (() => void) | null = null;
-let transformSound: HTMLAudioElement | undefined;
+let stopTransformSounds: (() => void) | undefined;
 watch(
   [
     () => props.visitor.bossId,
@@ -33,8 +57,8 @@ watch(
   ([id, next, active, dead], previous) => {
     stopTransformation?.();
     stopTransformation = null;
-    if (transformSound) AudioSettings?.stopEffect?.(transformSound);
-    transformSound = undefined;
+    stopTransformSounds?.();
+    stopTransformSounds = undefined;
     const reveal = () => {
       displayPhase.value = Number(next);
     };
@@ -53,8 +77,10 @@ watch(
       return;
     }
     beamIntent.value = null;
-    transformSound = AudioSettings?.playEffect?.(
-      Number(next) === 3 ? 'combat-critical' : 'combat-block',
+    stopTransformSounds = playBossTransformationSounds(
+      String(id),
+      Number(next),
+      props.visitor.bossPhaseLockMs || 0,
     );
     stopTransformation = playBossTransformation(
       node.value,
@@ -119,7 +145,7 @@ const beamPose = computed(() => {
   const plan = bossAttackPlan(spec, { x: 20, y: 65 }, { x: 55, y: 65 });
   const strikes = plan.map((s) => ({
     at: s.at,
-    heads: s.spec.head !== undefined ? [s.spec.head] : s.zones.length >= 3 ? [0, 1, 2] : [1],
+    heads: ghidorahStrikeHeads(s.spec, s.zones.length),
   }));
   const hold = spec.slot === 'q' && plan.length === 1 ? Math.min(700, spec.duration) : 350;
   const start = intent.until - spec.windup / rate;
@@ -149,6 +175,7 @@ function refresh() {
   if (!node.value) return;
   if (
     !props.active ||
+    props.poseEnabled === false ||
     !props.visitor.health ||
     (props.visitor.immobileUntil || 0) > props.serverNow
   ) {
@@ -166,17 +193,20 @@ function refresh() {
       facing: props.visitor.facing,
       intent: props.visitor.bossIntent,
       health: props.visitor.health,
+      passive: props.visitor.bossPassive,
       connected: props.active,
     },
     props.serverNow,
   );
 }
 onMounted(refresh);
-watch(() => [props.visitor, props.active, props.serverNow], refresh, { flush: 'post' });
+watch(() => [props.visitor, props.active, props.poseEnabled, props.serverNow], refresh, {
+  flush: 'post',
+});
 function visibility() {
-  if (document.hidden && transformSound) {
-    AudioSettings?.stopEffect?.(transformSound);
-    transformSound = undefined;
+  if (document.hidden) {
+    stopTransformSounds?.();
+    stopTransformSounds = undefined;
   }
   if (document.hidden) {
     stopTransformation?.();
@@ -189,7 +219,7 @@ function visibility() {
 }
 onMounted(() => document.addEventListener('visibilitychange', visibility));
 onBeforeUnmount(() => {
-  if (transformSound) AudioSettings?.stopEffect?.(transformSound);
+  stopTransformSounds?.();
   stopTransformation?.();
   sizeObserver?.disconnect();
   beamIntent.value = null;
@@ -214,31 +244,53 @@ onBeforeUnmount(() => {
       />
       <image v-else :href="body" width="256" height="256" />
     </svg>
-    <div class="boss-action" data-boss-action>
-      <div
-        v-for="part in ['lower', 'torso', 'head']"
-        :key="part"
-        class="boss-part"
-        :data-boss-part="part"
-      >
-        <svg viewBox="0 0 256 256">
-          <BossMouths
-            v-if="visitor.bossId === 'ghidorah-turtle' && part === 'head'"
-            :src="body"
-            :phase="displayPhase"
-            :openings="mouthOpenings"
-            :energy="beamPose?.energy || ''"
-          />
-          <image v-else :href="body" width="256" height="256" />
-        </svg>
-      </div>
-    </div>
+    <div class="boss-passive-motion" data-boss-passive-motion
+      ><div v-if="poseEnabled !== false" class="boss-action" data-boss-action>
+        <div
+          v-for="part in ['lower', 'torso', 'head']"
+          :key="part"
+          class="boss-part"
+          :data-boss-part="part"
+        >
+          <svg viewBox="0 0 256 256">
+            <BossMouths
+              v-if="visitor.bossId === 'ghidorah-turtle' && part === 'head'"
+              :src="body"
+              :phase="displayPhase"
+              :openings="mouthOpenings"
+              :energy="beamPose?.energy || ''"
+            />
+            <image v-else :href="body" width="256" height="256" />
+            <BossChargedScales
+              v-if="visitor.bossId === 'ghidorah-turtle' && part === 'head'"
+              :src="body"
+              :phase="displayPhase"
+              :charges="visitor.bossPassive?.charges || 0"
+              :resonating="visitor.bossPassive?.active || false"
+            />
+          </svg>
+        </div> </div
+      ><BossPassiveAtmosphere
+        v-if="active && visitor.bossPassive?.active"
+        :boss="visitor.bossId || ''"
+    /></div>
     <BossPhaseDetails
       v-if="visitor.health && phase > 1 && !bossPhaseArt[visitor.bossId || '']"
       :boss="visitor.bossId || ''"
       :phase="visitor.bossPhase || 1"
       :src="src"
     />
+    <svg v-if="copyCharge" class="boss-copy-charge" viewBox="0 0 256 256">
+      <g
+        :fill="copyCharge.color"
+        :stroke="copyCharge.color"
+        :transform="'translate(' + copyCharge.hand.join(' ') + ')'"
+      >
+        <circle :r="copyCharge.size * 1.35" fill-opacity=".22" stroke="none" />
+        <circle :r="copyCharge.size * 0.42" fill-opacity=".84" />
+        <path d="M-15 2L-6 -3L3 2L11 -4M-3 -13L0 -5L8 -6" fill="none" />
+      </g>
+    </svg>
   </div>
 </template>
 <style scoped>
@@ -263,14 +315,24 @@ onBeforeUnmount(() => {
 .boss-puppet.is-facing-left svg {
   transform: scaleX(-1);
 }
+.boss-passive-motion,
 .boss-action,
 .boss-part {
   position: absolute;
   inset: 0;
   transform-origin: 50% 85%;
 }
+.boss-copy-charge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .boss-action {
   visibility: hidden;
+}
+.boss-puppet[data-seal-assembling] .boss-still,
+.boss-puppet[data-seal-assembling] .boss-passive-motion {
+  opacity: 0;
 }
 .boss-puppet[data-animated] .boss-still {
   visibility: hidden;

@@ -1,7 +1,14 @@
+import combatRules from '../../../public/shared/scene-rules.json';
 import timing from '../../../public/shared/attack-timing.json';
 import { drawUltimateTitle } from './attack-revision.js';
 
-const kinds = new Set(['starburst_stream', 'rainbow_bear', 'zero_equation']);
+const kinds = new Set([
+  'starburst_stream',
+  'rainbow_bear',
+  'zero_equation',
+  'archangel_breath',
+  'hostile_takeover',
+]);
 const singleProgress = (n) => Math.max(0, Math.min(1, n));
 const bladePaints = {
   original: [
@@ -78,7 +85,7 @@ export function createSingleUltimate(ctx, options, picture) {
   const blades =
     options.alternatePalette === 'starburst_stream_alt' ? bladePaints.violet : bladePaints.original;
   const slashPaint = (count) => blades[(count - 1) % 2];
-  const first = stages[0][0];
+  const first = stages[0]?.[0] ?? 0;
   const bearUrl = effect === 'rainbow_bear' ? bearPortrait(width, height) : '';
   const squadUrl = bearUrl ? bearSquad(width, height) : '';
   if (bearUrl) {
@@ -475,14 +482,31 @@ export function createSingleUltimate(ctx, options, picture) {
     ctx.restore();
   }
   function equation(elapsed, target, caster, hits) {
-    if (elapsed < 230 || elapsed > first + 850) return;
+    if (elapsed > first + 850) return;
+    const aspect = options.aspectRatio || width / height;
+    const extent = (Math.max(1, aspect) * combatRules.zeroEquation.radius) / 100;
+    ctx.save();
+    const warning = elapsed < first;
+    const progress = singleProgress(elapsed / first);
+    const after = singleProgress((elapsed - first) / 420);
+    ctx.globalAlpha = warning ? 0.72 : 1 - after;
+    ctx.fillStyle = options.color;
+    ctx.globalAlpha *= warning ? 0.13 + 0.13 * progress : 0.32;
+    ctx.beginPath();
+    ctx.ellipse(target.x, target.y, (width * extent) / aspect, height * extent, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = warning ? 0.58 + progress * 0.3 : 1 - after;
+    ctx.strokeStyle = options.color;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.stroke();
+    ctx.restore();
     const connected = hits.some((hit) => hit.phase === 'equation');
     const columnWidth = Math.min(width * 0.45, 194 * scale);
     const anchorX = Math.max(columnWidth, Math.min(width - columnWidth, caster.x));
     const rowStep = Math.min(height * 0.12, 36 * scale);
     const anchorY = Math.max(rowStep * 2.5, Math.min(height - rowStep * 2.5, caster.y));
     for (const [index, [formula, paint]] of formulas.entries()) {
-      const revealAt = 230 + index * 132;
+      const revealAt = 50 + index * 58;
       const reveal = singleProgress((elapsed - revealAt) / 122);
       if (reveal === 0) continue;
       const arrival = first + ((index * 3) % formulas.length) * 77;
@@ -530,15 +554,147 @@ export function createSingleUltimate(ctx, options, picture) {
       ctx.restore();
     }
   }
+  function archangel(elapsed, point) {
+    const duration = combatRules.archangelBreath.seconds * 1000;
+    const fade = 1 - singleProgress((elapsed - duration) / 300);
+    if (!fade) return;
+    const appear = singleProgress(elapsed / 250);
+    const platinum = options.alternatePalette === 'archangel_breath_alt';
+    const bright = platinum ? '#dcfff2' : '#fff0ba';
+    ctx.save();
+    ctx.translate(point.x, point.y - 16 * scale);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = fade * appear;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      for (let index = 2; index >= 0; index--) {
+        const open = singleProgress((elapsed - index * 65) / 440);
+        const span = (68 + index * 25) * (0.35 + open * 0.65);
+        const lift = 40 + index * 17;
+        const tilt = Math.sin(elapsed / 1350 + index * 0.3) * 0.06;
+        ctx.save();
+        ctx.rotate((1 - open) * -0.8 + tilt);
+        const steel = ctx.createLinearGradient(12, 16, span, -lift);
+        steel.addColorStop(0, '#202027');
+        steel.addColorStop(0.44, platinum ? '#2e4652' : '#535260');
+        steel.addColorStop(0.54, platinum ? '#b8eed8' : '#d7c583');
+        steel.addColorStop(1, platinum ? '#43596e' : '#574625');
+        ctx.fillStyle = steel;
+        ctx.strokeStyle = options.color;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(12, 4 + index * 7);
+        ctx.lineTo(span * 0.52, -lift * 0.84);
+        ctx.lineTo(span, -lift);
+        ctx.lineTo(span * 0.82, -lift * 0.51);
+        ctx.lineTo(span * 0.48, 7 + index * 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        segment(span * 0.32, -lift * 0.28, span * 0.82, -lift * 0.86, bright, 1.6);
+        if (platinum)
+          for (let notch = 1; notch <= 3; notch++) {
+            const x = span * (0.46 + notch * 0.08);
+            const y = -lift * (0.45 + notch * 0.09);
+            segment(x, y, x + 8, y + 4, '#96aef7', 1.15);
+          }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    const lastHeal = Math.min(duration, Math.floor(elapsed / 1000) * 1000);
+    const pulse = singleProgress((elapsed - lastHeal) / 420);
+    if (lastHeal && pulse < 1) {
+      ctx.globalAlpha = (1 - pulse) * 0.66;
+      ctx.strokeStyle = options.color;
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      ctx.ellipse(0, 48, 22 + pulse * 46, 8 + pulse * 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let index = 0; index < 8; index++) {
+        const x = (index - 3.5) * (10 + pulse * 3);
+        const y = 27 - pulse * (25 + (index % 3) * 7);
+        segment(x, y, x, y + 5, '#fff4ca', 1.3);
+      }
+    }
+    ctx.restore();
+  }
+  function hostileWave(elapsed) {
+    const end = first + 430;
+    if (elapsed > end) return;
+    const aspect = options.aspectRatio || width / height;
+    const unitX = (width * Math.max(1, aspect)) / (100 * aspect);
+    const unitY = (height * Math.max(1, aspect)) / 100;
+    const angle = Math.atan2((to.y - from.y) / unitY, (to.x - from.x) / unitX);
+    const spread = (Math.PI * (options.area?.angle || 44)) / 360;
+    const limit = combatRules.areaAttackRange;
+    const warning = elapsed < first;
+    const fade = 1 - singleProgress((elapsed - first) / (end - first));
+    ctx.save();
+    ctx.translate(from.x, from.y);
+    ctx.scale(unitX, unitY);
+    ctx.rotate(angle);
+    ctx.globalAlpha = 0.18 * fade;
+    ctx.fillStyle = options.color;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, limit, -spread, spread);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.43 * fade;
+    ctx.strokeStyle = options.color;
+    ctx.lineWidth = 0.24;
+    ctx.stroke();
+    const surge = warning ? limit * singleProgress(elapsed / first) : limit;
+    for (let index = 0; index < 8; index++) {
+      const progress = index / 8;
+      const left = -spread + 2 * spread * progress;
+      const right = left + spread / 7;
+      const radius = Math.max(1, surge * (0.78 + 0.18 * Math.sin(index * 2.5)));
+      ctx.globalAlpha = fade * (0.24 + (index % 3) * 0.16);
+      ctx.fillStyle = index % 3 ? options.color : '#f7edf6';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(left) * radius * 0.54, Math.sin(left) * radius * 0.54);
+      ctx.lineTo(Math.cos(left) * radius, Math.sin(left) * radius);
+      ctx.lineTo(
+        Math.cos(right) * (radius + limit * 0.04),
+        Math.sin(right) * (radius + limit * 0.04),
+      );
+      ctx.lineTo(Math.cos(right) * radius * 0.66, Math.sin(right) * radius * 0.66);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   return (elapsed) => {
+    if (effect === 'hostile_takeover') hostileWave(elapsed);
+    if (effect === 'archangel_breath') {
+      const caster = options.readCaster?.();
+      if (options.preview || caster || !options.readCaster) archangel(elapsed, caster || from);
+      return;
+    }
     if (elapsed < 620) drawUltimateTitle(ctx, options.label, (elapsed * 0.12) / 620, width, height);
     const hits = (options.readHits?.() ?? []).filter(
       (hit) => !hit.pending && !hit.missed && hit.delayMs <= elapsed,
     );
-    const target = options.readTarget?.() ?? hits.at(-1) ?? to;
+    const target = hits.length ? (options.readTarget?.() ?? hits.at(-1) ?? to) : to;
     const caster = options.readCaster?.() ?? from;
+    if ((effect === 'starburst_stream' || effect === 'rainbow_bear') && elapsed < first) {
+      const aspect = options.aspectRatio || width / height;
+      const radius = (combatRules.singleUltimateContactRadius * Math.max(1, aspect)) / 100;
+      ctx.save();
+      ctx.globalAlpha = 0.34 + 0.22 * (elapsed / first);
+      ctx.strokeStyle = options.color;
+      ctx.lineWidth = 1.5 * scale;
+      ctx.beginPath();
+      ctx.ellipse(to.x, to.y, (width * radius) / aspect, height * radius, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (effect === 'starburst_stream' && elapsed >= 600) starburst(elapsed, target, hits);
     if (effect === 'rainbow_bear') bear(elapsed, target, caster, hits);
-    if (effect === 'zero_equation') equation(elapsed, target, caster, hits);
+    if (effect === 'zero_equation') equation(elapsed, to, caster, hits);
   };
 }

@@ -81,7 +81,20 @@ function createArenaRooms(makeLobby, makeHandlers, now = Date.now) {
   function botRooms(id) {
     return [...rooms.values()].filter((room) => room.lobby.hasActiveArenaPlayer(id));
   }
-  return { handlers, view, command, botRooms };
+  const invitations = {
+    sweep,
+    get: (id) => rooms.get(id),
+    member: (room, id) => members.get(id)?.room === room,
+    available: (room, id) =>
+      rooms.get(room.id) === room && !invitations.member(room, id) && room.count < 16,
+  };
+  function mediaAudience(viewerId) {
+    const entry = members.get(viewerId);
+    if (!entry || entry.seenAt < now() - idleMs) return null;
+    const audience = entry.room.lobby.mediaAudience(viewerId);
+    return audience ? { ...audience, id: 'arena:' + entry.room.id } : null;
+  }
+  return { handlers, view, command, botRooms, invitations, mediaAudience };
 }
 
 module.exports = { createArenaRooms };

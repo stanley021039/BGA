@@ -53,8 +53,25 @@ const phaseLabel = (boss: LobbyVisitor) =>
       >
         <div class="boss-health-caption">
           <strong
-            >{{ boss.name
-            }}<small class="boss-phase-label"> · {{ phaseLabel(boss) }}</small></strong
+            >{{ boss.name }}<small class="boss-phase-label"> · {{ phaseLabel(boss) }}</small>
+            <small
+              v-if="boss.bossPassive"
+              class="boss-passive-label"
+              :title="boss.bossPassive.description"
+            >
+              · {{ boss.bossPassive.name
+              }}{{
+                boss.bossPassive.charges !== undefined
+                  ? boss.bossPassive.active
+                    ? '・共鳴'
+                    : '・' + boss.bossPassive.charges + '/3'
+                  : boss.bossPassive.head !== undefined
+                    ? '・' + ['左首', '中首', '右首'][boss.bossPassive.head]
+                    : boss.bossPassive.active
+                      ? '・生效'
+                      : ''
+              }}
+            </small></strong
           >
           <span>總生命 {{ hp(health(boss)) }} / {{ hp(boss.maxHealth!) }} HP</span>
         </div>
@@ -177,6 +194,12 @@ const phaseLabel = (boss: LobbyVisitor) =>
 .boss-phase-label {
   font-size: inherit;
   color: var(--stitch-boss-health-fill);
+}
+.boss-passive-label {
+  display: block;
+  font-size: var(--stitch-text-label);
+  line-height: var(--stitch-line-height-heading);
+  color: var(--stitch-ink);
 }
 .boss-health-defeated {
   color: var(--stitch-ink);

@@ -1,10 +1,12 @@
 const { HttpError } = require('../http/errors');
 const { fitsSlot } = require('./scene-energy');
+const { attackFamily } = require('./attack-kind');
 const attacks = new Set(require('../../public/shared/attack-effects.json').map((e) => e.id));
 const palette = require('../../public/shared/entrance-palette.json');
 const { driveBoss } = require('./scene-bosses');
 const { sceneDistance } = require('./scene-combat');
 const { contact } = require('../../public/shared/boss-rules.json');
+const { isSealed, partsFor, activePart } = require('./boss-seals');
 const entrances = new Set(
   [
     ...palette.starters,
@@ -13,6 +15,8 @@ const entrances = new Set(
   ].map((e) => e.id),
 );
 
+const lockableFields = ['q', 'w', 'e', 'r', 'entrance'];
+
 function botSettings(input, characters) {
   if (
     !input ||
@@ -20,7 +24,19 @@ function botSettings(input, characters) {
     Array.isArray(input) ||
     Object.keys(input).some(
       (k) =>
-        !['action', 'id', 'characterId', 'entrance', 'q', 'e', 'r', 'mode', 'team'].includes(k),
+        ![
+          'action',
+          'id',
+          'characterId',
+          'entrance',
+          'q',
+          'w',
+          'e',
+          'r',
+          'mode',
+          'team',
+          'randomLocks',
+        ].includes(k),
     )
   )
     throw new HttpError(400, 'INVALID_SCENE_BOT', '機器人設定不正確');
@@ -28,20 +44,35 @@ function botSettings(input, characters) {
   const entrance = input.entrance ?? 'classic';
   const mode = input.mode ?? 'attack';
   const team = input.team ?? 'blue';
+  const locks = input.randomLocks ?? [];
+  if (!Array.isArray(locks) || locks.some((field) => !lockableFields.includes(field)))
+    throw new HttpError(400, 'INVALID_SCENE_BOT', '隨機鎖定設定不正確');
   const loadout = {
     q: input.q ?? 'barrage',
+    w: input.w ?? '',
     e: input.e ?? 'beam',
     r: input.r ?? 'guanyin_barrage',
   };
+  const ordinary = [loadout.q, loadout.w, loadout.e].filter(Boolean).map(attackFamily);
   if (
+    new Set(ordinary).size !== ordinary.length ||
     !characters.some((c) => c.id === characterId) ||
     !entrances.has(entrance) ||
     !['idle', 'attack'].includes(mode) ||
     !['red', 'blue'].includes(team) ||
-    Object.entries(loadout).some(([slot, id]) => !attacks.has(id) || !fitsSlot(slot, id))
+    Object.entries(loadout).some(([slot, id]) =>
+      slot === 'w' && id === '' ? false : !attacks.has(id) || !fitsSlot(slot, id),
+    )
   )
     throw new HttpError(400, 'INVALID_SCENE_BOT', '請選擇有效角色、招式與行為');
-  return { characterId, entrance, mode, team, ...loadout };
+  return {
+    characterId,
+    entrance,
+    mode,
+    team,
+    ...loadout,
+    randomLocks: lockableFields.filter((field) => locks.includes(field)),
+  };
 }
 
 // Uses the existing scene projection clock; no extra timers or per-bot loops.
@@ -93,18 +124,17 @@ function createBotDriver(random = Math.random) {
             Math.hypot(a.x - actor.x, a.y - actor.y) - Math.hypot(b.x - actor.x, b.y - actor.y),
         )[0];
         if (bot.bossId) {
+          const contactBodies = isSealed(actor) ? partsFor(actor).filter(activePart) : [actor];
           for (const victim of candidates) {
-            if (
-              bossIds.has(victim.id) ||
-              contacts.has(victim.id) ||
-              sceneDistance(actor, victim, 1.6) > contact.radius
-            )
-              continue;
-            if (touchBoss(bot, victim, time) !== false)
+            if (bossIds.has(victim.id) || contacts.has(victim.id)) continue;
+            const origin = contactBodies.find(
+              (body) => sceneDistance(body, victim, 1.6) <= contact.radius,
+            );
+            if (origin && touchBoss(bot, victim, time, origin) !== false)
               contacts.set(victim.id, { lifeId: victim.lifeId, until: time + contact.intervalMs });
           }
           if (bot.manual || casts >= 1) continue;
-          const effect = driveBoss(bot, actor, target, time, state);
+          const effect = driveBoss(bot, actor, target, time, state, random);
           if (effect) {
             try {
               castBoss(bot, effect, target, time);
@@ -135,8 +165,11 @@ function createBotDriver(random = Math.random) {
         }
         if (!attacking || !target || time < state.attackAt || casts >= 1) continue;
         state.attackAt = time + 3200 + random() * 1600;
+        const slots = ['q', 'w', 'e'].filter((slot) => bot[slot]);
         const slot =
-          actor.energy >= (actor.energyMaximum || 150) && bot.r ? 'r' : random() < 0.5 ? 'q' : 'e';
+          actor.energy >= (actor.energyMaximum || 150) && bot.r
+            ? 'r'
+            : slots[Math.floor(random() * slots.length)];
         try {
           cast(bot, slot);
           casts++;

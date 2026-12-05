@@ -7,7 +7,7 @@ import UiField from './UiField.vue';
 import UiPanel from './UiPanel.vue';
 import { sizedImage } from '../services/image-size';
 import StatusSlot from './StatusSlot.vue';
-import bossRules from '../../../public/shared/boss-rules.json';
+import bossPassives from '../../../public/shared/boss-passives.json';
 type Entry = {
   id: string;
   name: string;
@@ -22,6 +22,7 @@ const state = ref<State | null>(null),
   pending = ref(false),
   error = ref('');
 const selected = computed(() => state.value?.catalog.find((b) => b.id === bossId.value));
+const passive = computed(() => bossPassives.find((entry) => entry.boss === bossId.value));
 async function command(action = 'list', id?: string) {
   if (pending.value) return;
   pending.value = true;
@@ -62,12 +63,8 @@ onMounted(() => {
       :src="sizedImage(selected.image, 256)"
       :alt="selected.name"
     />
-    <p
-      >{{ selected?.description }}。生命為一般角色的{{
-        bossRules.strength.healthMultiplier
-      }}倍，擊倒後會重生。</p
-    >
     <UiPanel v-if="selected" title="專屬招式" density="compact">
+      <p v-if="passive">被動・{{ passive.name }}：{{ passive.description }}</p>
       <p v-for="skill in selected.abilities" :key="skill.id"
         >{{ skill.slot === 'r' ? '蓄力大招' : '普通招式' }}：{{ skill.name
         }}{{ skill.slot === 'r' ? '（蓄力2.6秒）' : '' }}</p

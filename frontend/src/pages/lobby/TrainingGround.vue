@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import RandomLoadoutField from '../../components/RandomLoadoutField.vue';
+import { useRandomLockStore } from '../../stores/random-locks';
 import { computed, ref, useId, onMounted, onBeforeUnmount } from 'vue';
 import { useLobbyStore } from '../../stores/lobby';
-import { attackEffects, fitsAttackSlot } from '../../stores/attack-loadout';
-import { entranceEffectGroups } from '../../services/effect-variants';
+import { attackAlreadyEquipped, attackSlots, fitsAttackSlot } from '../../stores/attack-loadout';
+import { entranceEffectGroups, orderedAttackEffects } from '../../services/effect-variants';
 import { randomAttacks, randomEntrance } from '../../services/random-effects';
 import { requestJson } from '../../services/http';
 import { sceneApiPath } from '../../services/scene-scope';
@@ -11,15 +13,16 @@ import SceneNpcControls from '../../components/SceneNpcControls.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiLink from '../../components/UiLink.vue';
 import UiPanel from '../../components/UiPanel.vue';
-import UiField from '../../components/UiField.vue';
 import UiDialog from '../../components/UiDialog.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import SceneEnergy from '../../components/SceneEnergy.vue';
 import { createPanelDrag } from '../../services/panel-drag.js';
 import sceneRules from '../../../../public/shared/scene-rules.json';
+const locks = useRandomLockStore();
 const lobby = useLobbyStore(),
   dialog = ref<InstanceType<typeof UiDialog> | null>(null);
-const expanded = ref(!window.matchMedia('(any-pointer: coarse)').matches),
+const compact = window.matchMedia('(any-pointer: coarse), (max-height: 440px)');
+const expanded = ref(!compact.matches),
   controlsId = useId();
 const surface = ref<HTMLElement | null>(null),
   position = ref<Record<string, string>>({});
@@ -30,11 +33,15 @@ const energy = computed(() => self.value?.energy || 0);
 const energyFull = computed(() => energy.value >= maximum.value);
 const actionStatus = ref(''),
   activeAction = ref('');
+function fitTrainingWindow(event: MediaQueryListEvent) {
+  if (event.matches) expanded.value = false;
+}
 onMounted(() => {
+  compact.addEventListener('change', fitTrainingWindow);
   if (surface.value)
     drag = createPanelDrag(surface.value, window, (value) => (position.value = value));
 });
-const settings = ref({ q: 'barrage', e: 'beam', r: 'guanyin_barrage', entrance: 'classic' }),
+const settings = ref({ q: 'barrage', w: '', e: 'beam', r: 'guanyin_barrage', entrance: 'classic' }),
   pending = ref(false),
   error = ref('');
 const loading = new AbortController();
@@ -47,6 +54,7 @@ onMounted(async () => {
     if (!loading.signal.aborted)
       settings.value = {
         q: value.settings.q,
+        w: value.settings.w ?? '',
         e: value.settings.e,
         r: value.settings.r,
         entrance: value.settings.entrance,
@@ -59,6 +67,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   loading.abort();
+  compact.removeEventListener('change', fitTrainingWindow);
   drag?.dispose();
 });
 async function command(action: string) {
@@ -85,8 +94,12 @@ async function command(action: string) {
 function randomize() {
   if (pending.value || loadingSettings.value) return;
   settings.value = {
-    ...randomAttacks(settings.value),
-    entrance: randomEntrance(settings.value.entrance),
+    ...randomAttacks(settings.value, undefined, locks.training),
+    entrance: randomEntrance(
+      settings.value.entrance,
+      undefined,
+      locks.training.includes('entrance'),
+    ),
   };
 }
 </script>
@@ -155,7 +168,7 @@ function randomize() {
   </div>
   <UiDialog ref="dialog" title="訓練設定">
     <div class="training-settings">
-      <p>Q／E 普通招式、R 大招、C 瞬移。機器人設為「主動攻擊」可測試受擊效果。</p>
+      <p>Q／W／E 普通招式、R 大招、C 瞬移。機器人設為「主動攻擊」可測試受擊效果。</p>
       <div class="training-quick-actions" role="group" aria-label="訓練快捷操作">
         <UiButton
           label="隨機配招與進場"
@@ -176,25 +189,31 @@ function randomize() {
         />
       </div>
       <div class="training-loadout-grid">
-        <UiField
-          v-for="slot in ['q', 'e', 'r'] as const"
+        <RandomLoadoutField
+          v-for="slot in attackSlots"
           :key="slot"
           :class="{ 'training-wide-field': slot === 'r' }"
           :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-          control="select"
           v-model="settings[slot]"
+          :disabled="pending || loadingSettings"
+          :locked="locks.training.includes(slot)"
+          @toggle-lock="locks.toggle(slot, true)"
+          ><option v-if="slot === 'w'" value="">未裝備</option
           ><option
-            v-for="effect in attackEffects.filter((e) => fitsAttackSlot(slot, e.id))"
+            v-for="effect in orderedAttackEffects.filter((e) => fitsAttackSlot(slot, e.id))"
             :key="effect.id"
             :value="effect.id"
+            :disabled="attackAlreadyEquipped(settings, slot, effect.id)"
             >{{ effect.label }}</option
-          ></UiField
+          ></RandomLoadoutField
         >
-        <UiField
+        <RandomLoadoutField
           class="training-wide-field"
           label="進場特效"
-          control="select"
           v-model="settings.entrance"
+          :disabled="pending || loadingSettings"
+          :locked="locks.training.includes('entrance')"
+          @toggle-lock="locks.toggle('entrance', true)"
           ><optgroup
             v-for="group in entranceEffectGroups"
             :key="group.original.id"
@@ -202,7 +221,7 @@ function randomize() {
             ><option v-for="effect in group.versions" :key="effect.id" :value="effect.id">{{
               effect.label
             }}</option></optgroup
-          ></UiField
+          ></RandomLoadoutField
         >
       </div>
       <UiButton
@@ -294,7 +313,16 @@ function randomize() {
     left: calc(var(--stitch-space-20) * 7);
     bottom: var(--stitch-space-16);
     width: min(440px, calc(100dvw - var(--stitch-space-20) * 14));
-    max-height: calc(100dvh - var(--stitch-space-16) * 10);
+    max-height: calc(100dvh - var(--stitch-space-32));
+  }
+  .training-window.is-collapsed {
+    width: min(320px, calc(100dvw - var(--stitch-space-20) * 14));
+  }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .training-quick-actions,
+  .training-energy {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

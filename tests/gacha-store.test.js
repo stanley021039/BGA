@@ -62,7 +62,12 @@ test('owned devour Q/E selections migrate to R and cannot bypass its energy cate
     user,
   );
   const { getAttackSettings, setAttackSettings } = require('../src/profiles/settings');
-  assert.deepEqual(getAttackSettings(db, user), { q: 'barrage', e: 'beam', r: 'shaohua_devour' });
+  assert.deepEqual(getAttackSettings(db, user), {
+    q: 'barrage',
+    w: '',
+    e: 'beam',
+    r: 'shaohua_devour',
+  });
   assert.throws(() => setAttackSettings(db, user, { q: 'shaohua_devour', e: 'beam', r: '' }), {
     code: 'INVALID_ATTACK_LOADOUT',
   });
@@ -319,7 +324,7 @@ for (const saved of [
       JSON.stringify({ ...saved, attackLoadout: { q: 'shield', e: 'beam', r: 'bijuu_beam' } }),
       user,
     );
-    assert.deepEqual(getAttackSettings(db, user), { q: 'barrage', e: 'beam', r: '' });
+    assert.deepEqual(getAttackSettings(db, user), { q: 'barrage', w: '', e: 'beam', r: '' });
     assert.throws(() => setAttackSettings(db, user, { q: 'shield', e: 'beam', r: 'bijuu_beam' }), {
       code: 'ATTACK_REWARD_LOCKED',
     });
@@ -332,7 +337,7 @@ for (const saved of [
     assert.equal(drawn.duplicate, false);
     assert.ok(store.owned(user).attacks.has(drawn.id));
     store.exchange(user, { key: 'attacks:bijuu_beam', requestId: randomUUID() });
-    const loadout = { q: drawn.id, e: 'beam', r: 'bijuu_beam' };
+    const loadout = { q: drawn.id, w: '', e: 'beam', r: 'bijuu_beam' };
     assert.deepEqual(setAttackSettings(db, user, loadout), loadout);
     assert.throws(() => achievements.redeem(user, '我愛作者'), { code: 'INVALID_REWARD_CODE' });
     assert.deepEqual(getAttackSettings(db, user), loadout);
@@ -490,7 +495,7 @@ test('every new palette is an independent draw and exchange reward with the orig
   const entrances = require('../public/shared/entrance-requirements.json');
   const attacks = require('../public/shared/attack-effects.json');
   const palettes = attacks.filter((e) => 'paletteHue' in e);
-  assert.equal(palettes.length, 39);
+  assert.equal(palettes.length, 46);
   for (const id of [
     'crystal_reflection',
     'crystal_reflection_alt',
@@ -550,7 +555,7 @@ test('every new palette is an independent draw and exchange reward with the orig
   assert.ok(!store.owned(other).attacks.has(attack.id));
   assert.ok(!store.owned(other).entrances.has(entrance.id));
   const { setAttackSettings, getAttackSettings } = require('../src/profiles/settings');
-  const loadout = { q: attack.id, e: 'beam', r: '' };
+  const loadout = { q: attack.id, w: '', e: 'beam', r: '' };
   assert.throws(() => setAttackSettings(db, other, loadout));
   setAttackSettings(db, user, loadout);
   assert.deepEqual(getAttackSettings(db, user), loadout);

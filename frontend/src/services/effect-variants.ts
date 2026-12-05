@@ -28,9 +28,16 @@ function groupEffectVariants<T extends EffectVersion>(
   return [...groups.values()];
 }
 
+const nameOrder = new Intl.Collator('zh-Hant-TW-u-co-stroke', { numeric: true });
+const starters = new Set(['barrage', 'beam']);
 export const attackEffectGroups = groupEffectVariants(attackEffects, {
   blade_aura_crimson: 'blade_aura',
-});
+}).sort(
+  (a, b) =>
+    Number(starters.has(b.original.id)) - Number(starters.has(a.original.id)) ||
+    nameOrder.compare(a.original.label, b.original.label),
+);
+export const orderedAttackEffects = attackEffectGroups.flatMap(({ versions }) => versions);
 export const entranceEffectGroups = groupEffectVariants(entranceEffects);
 
 const gachaEffectParents = new Map<string, string>();

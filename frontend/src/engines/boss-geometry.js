@@ -5,7 +5,7 @@ export function bossStageSpec(spec, phase = 1) {
   if (spec.phase === phase) return spec;
   const stage = spec.stages?.[phase];
   const windup = Math.max(
-    spec.windup * 0.85,
+    spec.windup * (spec.slot === 'w' ? 1 : 0.85),
     (spec.slot === 'r' ? 1400 : 550) * [1, 1.15, 1.3][phase - 1],
   );
   return {
@@ -46,6 +46,32 @@ export function bossAttackPlan(spec, from, aim, aspect = 1.6) {
     };
   });
 }
+export function bossSweepZones(strike, elapsed) {
+  const progress = Math.max(0, Math.min(1, elapsed / strike.spec.sweepMs));
+  const rotation = (progress * strike.spec.sweepDegrees * Math.PI) / 180;
+  return strike.zones.map((zone) => {
+    const dx = zone.x2 - zone.x;
+    const dy = zone.y2 - zone.y;
+    return {
+      ...zone,
+      x2: zone.x + dx * Math.cos(rotation) - dy * Math.sin(rotation),
+      y2: zone.y + dx * Math.sin(rotation) + dy * Math.cos(rotation),
+    };
+  });
+}
+export function bossSweepWarning(strike) {
+  return strike.zones.map((zone) => {
+    const span = (strike.spec.sweepDegrees * Math.PI) / 180;
+    return {
+      shape: 'sector',
+      x: zone.x,
+      y: zone.y,
+      r: Math.hypot(zone.x2 - zone.x, zone.y2 - zone.y),
+      direction: Math.atan2(zone.y2 - zone.y, zone.x2 - zone.x) + span / 2,
+      angle: Math.abs(span),
+    };
+  });
+}
 export function bossZones(spec, from, aim, aspect = 1.6) {
   return spec.steps
     ? bossAttackPlan(spec, from, aim, aspect).flatMap((s) => s.zones)
@@ -80,10 +106,19 @@ function baseBossZones(spec, from, aim, aspect) {
   if (spec.geometry === 'line') return [line(p.x, p.y, angle)];
   if (spec.geometry === 'fan')
     return [-0.48, 0, 0.48].map((offset) => line(p.x, p.y, angle + offset));
+  if (spec.geometry === 'crossfire') {
+    const radius = spec.spacing || 15;
+    return [-1, 1].map((side) => {
+      const direction = angle + side * 1.12;
+      const x = end.x - Math.cos(direction) * radius;
+      const y = end.y - Math.sin(direction) * radius;
+      return line(x, y, direction, Math.min(spec.range, radius * 2.15));
+    });
+  }
   if (spec.geometry === 'fork')
     return [-0.38, 0.38].map((offset) => line(p.x, p.y, angle + offset));
-  if (spec.geometry === 'lanes')
-    return [-1, 0, 1].map((n) =>
+  if (spec.geometry === 'lanes' || spec.geometry === 'sides')
+    return (spec.geometry === 'sides' ? [-1, 1] : [-1, 0, 1]).map((n) =>
       line(
         p.x - Math.sin(angle) * n * (spec.spacing || 9),
         p.y + Math.cos(angle) * n * (spec.spacing || 9),
@@ -124,14 +159,48 @@ function baseBossZones(spec, from, aim, aspect) {
         angle: ((spec.coneDegrees || 90) * Math.PI) / 180,
       },
     ];
-  if (spec.geometry === 'spots')
-    return [-1, 0, 1].map((n) =>
+  if (spec.geometry === 'spots') {
+    const formations = {
+      center: [[0, 0]],
+      flanks: [
+        [-0.25, -1],
+        [-0.25, 1],
+      ],
+      triangle: [
+        [-0.7, -1],
+        [-0.7, 1],
+        [0.8, 0],
+      ],
+      trail: [
+        [-1.2, 0],
+        [0, 0],
+        [1.2, 0],
+      ],
+      stagger: [
+        [-0.8, -1],
+        [0, 0],
+        [0.8, 1],
+      ],
+    };
+    const offsets = formations[spec.spotPattern] || [
+      [0, -1],
+      [0, 0],
+      [0, 1],
+    ];
+    const spacing = spec.spotSpacing || 9;
+    const formationAngle = a + ((spec.spotRotation || 0) * Math.PI) / 180;
+    return offsets.map(([forward, lateral]) =>
       circle(
-        end.x + Math.cos(a + Math.PI / 2) * n * 9,
-        end.y + Math.sin(a + Math.PI / 2) * n * 9,
+        end.x + (Math.cos(formationAngle) * forward - Math.sin(formationAngle) * lateral) * spacing,
+        end.y + (Math.sin(formationAngle) * forward + Math.cos(formationAngle) * lateral) * spacing,
         spec.spotRadius || 5.5,
       ),
     );
+  }
+  if (spec.slot === 'w') {
+    const reach = Math.max(0, Math.min(spec.range, L + (spec.advance || 0)));
+    return [circle(p.x + Math.cos(a) * reach, p.y + Math.sin(a) * reach)];
+  }
   return [circle(centered ? p.x : t.x, centered ? p.y : t.y)];
 }
 const angleDistance = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));

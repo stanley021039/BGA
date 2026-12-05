@@ -4,7 +4,7 @@ import type { GameType } from './room';
 export interface RoomInvitation {
   id: string;
   code: string;
-  type: GameType;
+  type: GameType | 'arena';
   roomName: string;
   fromName: string;
   expiresAt: number;
@@ -21,8 +21,12 @@ export function readInvitations(value: unknown): RoomInvitation[] {
     const row = record(value);
     if (
       !text(row.id) ||
-      !/^[a-f0-9]{6}$/i.test(text(row.code)) ||
-      !isGameType(row.type) ||
+      !(row.type === 'arena'
+        ? /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+            text(row.code),
+          )
+        : /^[a-f0-9]{6}$/i.test(text(row.code))) ||
+      !(row.type === 'arena' || isGameType(row.type)) ||
       typeof row.expiresAt !== 'number' ||
       !Number.isFinite(row.expiresAt) ||
       typeof row.canJoin !== 'boolean'
@@ -30,7 +34,7 @@ export function readInvitations(value: unknown): RoomInvitation[] {
       throw Error('房間邀請資料格式不正確。');
     return {
       id: text(row.id),
-      code: text(row.code).toUpperCase(),
+      code: row.type === 'arena' ? text(row.code).toLowerCase() : text(row.code).toUpperCase(),
       type: row.type,
       roomName: text(row.roomName),
       fromName: text(row.fromName),
@@ -55,7 +59,8 @@ export function readInviteCandidates(value: unknown) {
   });
   return { canInvite: row.canInvite, reason: text(row.reason), users };
 }
-export const gameTitles: Record<GameType, string> = {
+export const gameTitles: Record<GameType | 'arena', string> = {
+  arena: '戰鬥競技場',
   poker: '德州撲克',
   thunder: '雷霆之路',
   majority: '同頻俱樂部',

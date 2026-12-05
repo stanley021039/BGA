@@ -1,4 +1,5 @@
 import { readPickupEffects, type PickupEffects } from './lobby-pickups';
+import { readBossPassive, type BossPassive } from './boss-passives';
 import {
   readArenaRooms,
   readArchetype,
@@ -8,6 +9,59 @@ import {
 } from './lobby-arena';
 import sceneRules from '../../../public/shared/scene-rules.json';
 import bossAbilities from '../../../public/shared/boss-abilities.json';
+import sealParts from '../../../public/shared/boss-seal-parts.json';
+
+export type SceneBossPart = {
+  id: string;
+  part: string;
+  x: number;
+  y: number;
+  health: number;
+  maxHealth: number;
+  lifeId: number;
+  blinkId: number;
+};
+
+function readBossParts(value: unknown, bossId: string): SceneBossPart[] {
+  const entries = array(value)
+    .slice(0, sealParts.length)
+    .map((entry) => record(entry));
+  return sealParts.flatMap(({ id }) => {
+    const part = entries.find((candidate) => candidate.part === id);
+    return part &&
+      part.id === bossId + ':seal:' + id &&
+      finite(part.x) &&
+      part.x >= 0 &&
+      part.x <= 100 &&
+      finite(part.y) &&
+      part.y >= 0 &&
+      part.y <= 100 &&
+      finite(part.maxHealth) &&
+      part.maxHealth >= 1 &&
+      finite(part.lifeId) &&
+      Number.isSafeInteger(part.lifeId) &&
+      part.lifeId > 0 &&
+      finite(part.health) &&
+      part.health >= 1 &&
+      part.health <= part.maxHealth
+      ? [
+          {
+            id: part.id,
+            part: id,
+            x: part.x,
+            y: part.y,
+            health: part.health,
+            maxHealth: part.maxHealth,
+            lifeId: part.lifeId,
+            blinkId:
+              finite(part.blinkId) && Number.isSafeInteger(part.blinkId) && part.blinkId > 0
+                ? part.blinkId
+                : 0,
+          },
+        ]
+      : [];
+  });
+}
 import attackEffects from '../../../public/shared/attack-effects.json';
 
 import { attackArtworkKind, isReflectableAttack } from '../services/attack-variants.js';
@@ -70,16 +124,20 @@ export interface SceneEquationPuzzle {
   rejectedOptions: number[];
 }
 export interface LobbyVisitor {
+  bossPassive?: BossPassive;
   bossArrivalAt?: number;
   bossBlessingMs?: number;
+  frenzyMs?: number;
   teleportCost?: number;
   bossId?: string;
   controlledBoss?: boolean;
   bossCastUntil?: number;
   bossReadyAt?: number;
   bossRReadyAt?: number;
-  bossLoadout?: { q: string; e: string; r: string };
+  bossLoadout?: { q: string; w: string; e: string; r: string };
+  bossDisguised?: boolean;
   bossPhase?: number;
+  bossParts?: SceneBossPart[];
   bossPhaseLockMs?: number;
   bossControlImmuneMs?: number;
   bossAilments?: {
@@ -88,7 +146,7 @@ export interface LobbyVisitor {
     remainingMs: number;
   }[];
   bearCompanion?: { index: number; remainingMs: number; lastDrain: number };
-  bossIntent?: { effect: string; until: number; attackRate?: number } | null;
+  bossIntent?: { effect: string; until: number; ultimate?: boolean; attackRate?: number } | null;
   concealed?: boolean;
   heroFlightUntil?: number;
   sealedUntil?: number;
@@ -193,7 +251,7 @@ export interface LobbyAttack {
   critical?: boolean;
   weakened?: boolean;
   effect: string;
-  slot: 'q' | 'e' | 'r';
+  slot: 'q' | 'w' | 'e' | 'r';
   id: string;
   fromId: string;
   toId: string;
@@ -218,7 +276,17 @@ export interface AttackHead {
   cancelled: boolean;
   exploded?: boolean;
 }
+export type SceneMine = {
+  id: string;
+  x: number;
+  y: number;
+  aspectRatio: number;
+  effect: 'green_fur_mines' | 'green_fur_mines_alt';
+  phase: 'armed' | 'warning' | 'burst';
+  elapsedMs: number;
+};
 export interface LobbySnapshot {
+  mines?: SceneMine[];
   botArrivals?: { id: string; name: string; at: number; spawnAt: number }[];
   bossArrivals?: { id: string; name: string; at: number; spawnAt: number; x: number; y: number }[];
   arena?: LobbyArena | null;
@@ -274,6 +342,36 @@ export function readPublicRooms(value: unknown): PublicRoom[] {
 }
 function readEnergyMaximum(value: unknown) {
   return value === sceneRules.energy.lobbyMaximum ? value : sceneRules.energy.maximum;
+}
+function readMines(value: unknown): SceneMine[] {
+  return array(value).flatMap((entry) => {
+    const mine = record(entry);
+    if (
+      !text(mine.id) ||
+      !coordinate(mine.x) ||
+      !coordinate(mine.y) ||
+      !finite(mine.aspectRatio) ||
+      mine.aspectRatio < 0.2 ||
+      mine.aspectRatio > 5 ||
+      (mine.effect !== 'green_fur_mines' && mine.effect !== 'green_fur_mines_alt') ||
+      (mine.phase !== 'armed' && mine.phase !== 'warning' && mine.phase !== 'burst') ||
+      !finite(mine.elapsedMs) ||
+      mine.elapsedMs < 0 ||
+      mine.elapsedMs > 1000
+    )
+      return [];
+    return [
+      {
+        id: text(mine.id),
+        x: mine.x,
+        y: mine.y,
+        aspectRatio: mine.aspectRatio,
+        effect: mine.effect,
+        phase: mine.phase,
+        elapsedMs: mine.elapsedMs,
+      },
+    ];
+  });
 }
 export function readLobbySnapshot(value: unknown): LobbySnapshot {
   const row = record(value);
@@ -343,7 +441,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
         deaths: counter(item.kda && record(item.kda).deaths),
         assists: counter(item.kda && record(item.kda).assists),
       },
-      slowMultiplier: [0.5, 0.6, 0.7, 0.8].includes(Number(item.slowMultiplier))
+      slowMultiplier: [0.5, 0.6, 0.7, 0.75, 0.8].includes(Number(item.slowMultiplier))
         ? Number(item.slowMultiplier)
         : 0.8,
       immobileUntil: finite(item.immobileUntil) ? item.immobileUntil : 0,
@@ -468,6 +566,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
       teleportCost: finite(item.teleportCost)
         ? Math.max(0, Math.min(combatRules.energy.lobbyTeleportCost, item.teleportCost))
         : combatRules.energy.lobbyTeleportCost,
+      frenzyMs: Math.min(2000, counter(item.frenzyMs)),
       bossBlessingMs: finite(item.bossBlessingMs)
         ? Math.max(0, Math.min(15000, item.bossBlessingMs))
         : 0,
@@ -533,12 +632,26 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
                   bossRReadyAt: finite(item.bossRReadyAt) ? item.bossRReadyAt : 0,
                   bossLoadout: {
                     q: text(record(item.bossLoadout).q),
+                    w: text(record(item.bossLoadout).w),
                     e: text(record(item.bossLoadout).e),
                     r: text(record(item.bossLoadout).r),
                   },
                 }
               : {}),
             bossPhase: [1, 2, 3].includes(Number(item.bossPhase)) ? Number(item.bossPhase) : 1,
+            ...(item.bossDisguised === true ? { bossDisguised: true } : {}),
+            ...(item.bossId === 'sealed-titan' && item.bossPhase === 1
+              ? { bossParts: readBossParts(item.bossParts, text(item.id)) }
+              : {}),
+            ...(item.bossPassive !== undefined
+              ? {
+                  bossPassive: readBossPassive(
+                    item.bossPassive,
+                    item.bossId,
+                    Number(row.serverNow),
+                  ),
+                }
+              : {}),
             bossPhaseLockMs: finite(item.bossPhaseLockMs)
               ? Math.max(0, Math.min(2000, item.bossPhaseLockMs))
               : 0,
@@ -600,6 +713,9 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
           ? {
               effect: text((item.bossIntent as Record<string, unknown>).effect),
               until: Number((item.bossIntent as Record<string, unknown>).until),
+              ...((item.bossIntent as Record<string, unknown>).ultimate === true
+                ? { ultimate: true }
+                : {}),
               ...([1.15, 1.3].includes(
                 Number((item.bossIntent as Record<string, unknown>).attackRate),
               )
@@ -632,6 +748,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
     throw Error('大廳角色身分不一致。');
   return {
     arena: readLobbyArena(row.arena),
+    ...(row.mines !== undefined ? { mines: readMines(row.mines) } : {}),
     botArrivals: array(row.botArrivals || [])
       .slice(0, 5)
       .map((value) => {
@@ -697,7 +814,11 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
               : kind === 'susanoo'
                 ? a.until - a.at === 5000
                 : [1800, 4400].includes(a.until - a.at) ||
-                  (kind === 'crystal_reflection' && a.until - a.at === reflectionLifetime))
+                  (kind === 'crystal_reflection' && a.until - a.at === reflectionLifetime) ||
+                  (kind === 'archangel_breath' &&
+                    a.until - a.at === combatRules.archangelBreath.seconds * 1000 + 300) ||
+                  (kind === 'grappling_hook' &&
+                    a.until - a.at === combatRules.utilitySkills.grappling_hook.travelMs + 450))
         )
           throw Error('大廳攻擊資料格式不正確。');
         return {
@@ -759,9 +880,14 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
                   const reflectedBossEffect = text(hit.reflectedBossEffect);
                   const reflectedPhase = text(hit.reflectedPhase);
                   const reflectedKind = attackArtworkKind(reflectedEffect);
+                  const hookWall =
+                    kind === 'grappling_hook' &&
+                    hit.phase === 'hook-wall' &&
+                    hit.damage === 0 &&
+                    hit.toId === a.fromId;
                   if (
                     !text(hit.toId) ||
-                    hit.toId === a.fromId ||
+                    (hit.toId === a.fromId && !hookWall) ||
                     ![hit.toX, hit.toY].every(coordinate) ||
                     !Number.isSafeInteger(hit.damage) ||
                     Number(hit.damage) < 0 ||
@@ -825,7 +951,9 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
                       : {}),
                     ...(hit.phase !== undefined
                       ? (() => {
-                          const stage = stages.find((stage) => stage[2] === hit.phase);
+                          const stage = hookWall
+                            ? stages[0]
+                            : stages.find((stage) => stage[2] === hit.phase);
                           if (
                             !stage ||
                             !finite(hit.delayMs) ||
@@ -892,7 +1020,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
           effect: [...attackEffects, ...bossAbilities].some((e) => e.id === a.effect)
             ? String(a.effect)
             : 'barrage',
-          slot: a.slot === 'r' ? 'r' : a.slot === 'e' ? 'e' : 'q',
+          slot: a.slot === 'r' ? 'r' : a.slot === 'w' ? 'w' : a.slot === 'e' ? 'e' : 'q',
           id: text(a.id),
           fromId: text(a.fromId),
           toId: text(a.toId),

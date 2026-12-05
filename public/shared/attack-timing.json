@@ -192,5 +192,15 @@
     [3180, 0.24, "kiss2"],
     [4180, 0.24, "kiss3"]
   ],
-  "zero_equation": [[1960, 1, "equation"]]
+  "hostile_takeover": [[850, 0, "frenzy"]],
+  "green_fur_mines": [[450, 1, "mine"]],
+  "shadow_clones": [],
+  "nicoco_mimic": [],
+  "grappling_hook": [[450, 1, "hook"]],
+  "orbiting_tops": [
+    [450, 0.5, "outbound"],
+    [1550, 0.5, "orbit"]
+  ],
+  "archangel_breath": [],
+  "zero_equation": [[900, 1, "equation"]]
 }

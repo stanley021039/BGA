@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { createSceneCombat, authorSpeed } = require('../src/rooms/scene-combat');
 const { createBotDriver } = require('../src/rooms/scene-bots');
 const { createBossCombat, abilityFor } = require('../src/rooms/boss-combat');
-const { bossPhase, phaseStats } = require('../src/rooms/boss-phases');
-const { bossStageSpec } = require('../frontend/src/engines/boss-geometry.js');
+const { bossPhase, phaseStats, phaseLockDuration } = require('../src/rooms/boss-phases');
+const { bossStageSpec, bossAttackPlan } = require('../frontend/src/engines/boss-geometry.js');
 const { createLobby } = require('../src/rooms/lobby');
 const { createAttackTimeline } = require('../src/rooms/attack-timeline');
 const actor = (id, x = 50) => ({
@@ -19,7 +19,7 @@ const actor = (id, x = 50) => ({
   moveId: 0,
 });
 
-test('one cast cannot damage the next bar after the two-second lock, while a new cast can', () => {
+test('one cast cannot damage the next bar after the cocoon lock, while a new cast can', () => {
   const combat = createSceneCombat(() => 0.99),
     boss = actor('boss'),
     player = actor('player');
@@ -34,12 +34,13 @@ test('one cast cannot damage the next bar after the two-second lock, while a new
     bossBarBudget: new WeakMap(),
   };
   assert.equal(combat.hit(cast, boss, 2000, 'beam', 1000).damage, 300);
-  assert.equal(boss.bossPhaseLockUntil, 4000);
+  const unlock = 2000 + phaseLockDuration(2);
+  assert.equal(boss.bossPhaseLockUntil, unlock);
   const next = { ...cast, bossBarBudget: new WeakMap() };
-  assert.equal(combat.hit(next, boss, 3999, 'beam', 1000).damage, 0);
-  assert.equal(combat.hit(cast, boss, 4000, 'beam', 1000).damage, 0);
-  assert.equal(combat.hit(next, boss, 4000, 'beam', 1000).damage, 300);
-  assert.equal(boss.bossPhaseLockUntil, 6000);
+  assert.equal(combat.hit(next, boss, unlock - 1, 'beam', 1000).damage, 0);
+  assert.equal(combat.hit(cast, boss, unlock, 'beam', 1000).damage, 0);
+  assert.equal(combat.hit(next, boss, unlock, 'beam', 1000).damage, 300);
+  assert.equal(boss.bossPhaseLockUntil, unlock + phaseLockDuration(3));
   combat.reset(boss, 7000);
   boss.baseMaxHealth = boss.maxHealth = boss.health = 900;
   assert.equal(boss.bossPhaseLockUntil, 0);
@@ -230,6 +231,9 @@ test('enraged authoritative windup and hit times use the rate fixed at cast crea
   const event = runtime.prepare({ bossId: 'gatanozoa' }, boss, 'boss_gatanozoa_q', player, 2000),
     spec = bossStageSpec(abilityFor(event.effect), 2);
   assert.equal(event.bossAttackRate, 1.15);
+  const zone = bossAttackPlan(spec, boss, player)[0].zones[0];
+  player.x = (zone.x + zone.x2) / 2;
+  player.y = (zone.y + zone.y2) * 0.8;
   const positions = new Map([
     [boss.id, boss],
     [player.id, player],

@@ -1,16 +1,26 @@
 # 共用 UI 元件與 token
 
+2026-12-01／#452被動美術續修：本體反應使用原貼圖的姿態層，局部蒸汽／機械火花／污染滴落只放在適合的Boss；基多龜以同一張鱗片貼圖局部提亮。不得回加通用圓框、硬亮紋、光圈或平面裝甲圖案。沿BossPuppet既有owner與motion取消，發射位置讀包含姿態層的SVG矩陣；狀態不變不重播，結束／卸載即釋放，動態關閉時保留HUD提示。詳[#452](specs/LOBBY-PICKUPS-BOSS-IDENTITY-452.md)。
+
+2026-12-01／#452補充：scenePortrait也用於SiteHeader帳號按鈕／選單及共用PlayerAvatar，透明內容置中需扣除圖片padding，依實際object-fit尺寸計算。Boss特效的地面材質、爆炸與安全區沿權威幾何裁切；空中的嘴部發射段、飛行物及伸出的武器另層繪製，不能套同一個地面clip，避免招式被截斷。發射點讀實際SVG動作矩陣，曲線尾跡與飛行物共用方程。基多龜HUD顯示三首蓄雷0–3／共鳴；依使用者最終回饋，不在本體額外疊被動圓框、亮紋或光圈。Boss操控解鎖提示不得顯示兌換碼的實際名稱。
+
+2026-12-01／#452：場上普通角色透過 scenePortrait directive，沿收藏庫相同的透明留白中心對齊。帳號圖片的同源縮圖最多讀取128px alpha，128筆快取上限；load、ResizeObserver及朝向變更刷新，卸載清除。左右朝向反向補償，不移動名字牌、權威座標或Boss口部定位。AttackChoices預覽區依內容排列，不強制占滿一個視窗高度；選單清單保留上限捲動。SceneBotPanel隨機按鈕同時更新角色、Q/E/R及進場，沿原儲存流程；競技場新增時由服務端依人數分隊，加入後才顯示手動換隊。詳[#452規格](specs/LOBBY-PICKUPS-BOSS-IDENTITY-452.md)。
+
 操控自己的 Boss 時，BossHealthHud 將本人排在最前，生命條下方重用 SceneEnergy 的 panel 尺寸，顯示 R 大招能量、目前／上限及蓄力狀態；僅對 selfId 且 controlledBoss 顯示。三階段共用同一條權威蓄力，滿值稱「蓄力已滿」，不誤稱冷卻已結束。死亡、斷線、恢復普通角色時移除。
 
 SceneNpcControls 的自己分頁，在大廳與訓練場沿 SceneBossControl 的共用表單選擇已解鎖 Boss，使用 UiPanel／UiField／UiButton／UiList／StatusSlot；普通角色配裝保持獨立。SceneKda 的增益列採單列，桌機最多48rem且受安全區限制，窄螢幕局部橫向捲動，分組、說明與鍵盤焦點保留。玩家Boss仍用共用Boss血條，自己保留能量條；規格見[Boss操控](specs/PLAYER-BOSS-CONTROL-447.md)及[增益列](specs/SCENE-STATUS-ROW-448.md)。
 
 CollectionCard 的圖片框、名稱、來源與操作群組置中；內建圖片透明留白在框內補正，不移動圓形頭像外框。手機與桌機的圖示操作均以44px格置中。FrameChoices 的未取得提示按 achievementId 區分成就與抽卡／碎片兌換，兩種風格共用；兌換碼結果沿 GachaRewardCard，compact 模式一次只啟用一套特效，關閉 dialog／離頁停止預覽及語音。
 
-BossPuppet 的換階包覆共用 boss-transformation，依十三種 Boss 材質畫程序 SVG；二階 660ms、最終 780ms，揭示前保留舊造型。connected 與 active 分開，音效保留獨立偏好；取消後必須揭示最新造型，不留下舊身形。規格與資源上限見 [Boss 短換階](specs/BOSS-TRANSFORMATION-442.md)。
+BossPuppet 的換階包覆共用 boss-transformation，依十三種 Boss 材質畫程序 SVG；2026-12-01依最新指示預設三倍：二階1980ms、最終2340ms。球體到60%爆散並揭示（1188／1404ms），只在包覆期間鎖血，取代原固定2秒。爆散沿權威近距離一次傷害，不畫地面範圍；退場碎片不延長鎖血。connected 與 active 分開，音效保留獨立偏好；取消後必須揭示最新造型，不留下舊身形。規格與資源上限見 [Boss 短換階](specs/BOSS-TRANSFORMATION-442.md)。
 
-SceneNpcControls 的「自己」分頁沿 SceneSelfPanel 共用表單：UiPanel、UiField、UiButton 與 StatusSlot，Q／E 同列、R 通欄，窄容器改單欄，長選項沿 selectedLabel 完整換行。只有選取自己分頁時載入，對戰中鎖定；訓練場使用獨立設定，不改永久配裝。此分頁不掛載卡片預覽或特效動畫。
+UiField外層保留相對定位，讓label-hidden的絕對定位無障礙標籤留在欄位內；不得讓捲動選項的隱藏標籤逃出捲動容器、撐高整頁。進場預設上限仍1秒；「替身・時之領域」原版／異色依2026-12-01指示改1.25秒，仍守全局1.5秒上限，整段時間軸與角色一起調速。
 
-攻擊設定的 Q／E／R 目前特效卡共用三列 subgrid（名稱、預覽、重播），同列名稱區依最長內容自然增高，預覽與按鈕對齊。窄畫面按原欄寬重排，長名稱完整換行，不以截斷文字換取等高。
+BossPassiveDetails沿權威被動active／主導頭狀態，用各Boss專屬靜態向量與本體alpha遮罩呈現材質改變，每體少於30節點；不得加逐Boss計時器、rAF、無限動畫或整張重下載貼圖。斷線／死亡／解除不留舊狀態，關閉動態仍可看見靜態提示；新增Boss需補對應被動材質與後階段錨點。
+
+SceneNpcControls 的「自己」分頁沿 SceneSelfPanel 共用表單：UiPanel、UiField、UiButton 與 StatusSlot，Q／W／E 依欄寬換行、R 通欄，窄容器改單欄，長選項沿 selectedLabel 完整換行。只有選取自己分頁時載入，對戰中鎖定；訓練場使用獨立設定，不改永久配裝。此分頁不掛載卡片預覽或特效動畫。
+
+攻擊設定的 Q／W／E／R 目前特效卡共用三列 subgrid（名稱、預覽、重播），同列名稱區依最長內容自然增高，預覽與按鈕對齊。窄畫面按原欄寬重排，長名稱完整換行，不以截斷文字換取等高。
 
 手機等待室的開局／就緒／藥材書捷徑共用RoomWaitingAction，放在等待內容最前方；1180px以下包含短橫向，使用UiLink及sticky布局，不能藏在高插畫之後。錨點預留44px操作與捲動邊距；捷徑只導向既有操作，依原權限及準備狀態提供，不繞過房主權限或郎中藥材書流程。桌機不額外增加捷徑。
 
@@ -26,13 +36,13 @@ UiField原生下拉選單可傳selectedLabel顯示可換行的完整目前選項
 
 只顯示背景模式的KDA固定在頂端16px或瀏海安全區，以較大者為準；不再沿主大廳原本較低的位置。與左側Esc保留寬度並允許狀態換行，窄螢幕不重疊；一般介面戰績位置不變。右側仍沿大廳對齊，旋轉時重算水平位置，Boss血條的窄螢幕避讓沿同一個頂端基準。
 
-機器人管理沿SceneBotPanel共用：UiChoiceCard與PlayerAvatar顯示緊湊角色格，auto-fill保留空欄，避免只有一兩隻時卡片撐滿寬度；格內短名、可及名稱保留全名，選取沿共用aria-pressed與外框。選擇區留8px內距，避免外框／焦點被彈窗捲動區裁切。數量用UiBadge，角色／行為與Q／E／R用UiPanel／UiField分區；大招、進場通欄，窄螢幕改縱排，使用共用UiDialog原有捲動，不固定裁切內容高度。其他玩家的機器人可檢視但不可改動。
+機器人管理沿SceneBotPanel共用：UiChoiceCard與PlayerAvatar顯示緊湊角色格，auto-fill保留空欄，避免只有一兩隻時卡片撐滿寬度；格內短名、可及名稱保留全名，選取沿共用aria-pressed與外框。選擇區留8px內距，避免外框／焦點被彈窗捲動區裁切。數量用UiBadge，角色／行為與Q／W／E／R用UiPanel／UiField分區；大招、進場通欄，窄螢幕改縱排，使用共用UiDialog原有捲動，不固定裁切內容高度。其他玩家的機器人可檢視但不可改動。
 
-訓練場浮動工具列使用UiPanel的hud密度與translucent外觀，管理入口以等寬兩欄排列，「補滿能量」與SceneEnergy的panel尺寸能量條獨立成列；連線中且未滿才可補能，送出沿UiButton pending回饋，滿能顯示「能量已滿」。設定彈窗的重播／重置等寬，Q／E雙欄、R與進場通欄，窄螢幕自然換單欄，不縮小文字或裁切按鈕。
+訓練場浮動工具列使用UiPanel的hud密度與translucent外觀，管理入口以等寬兩欄排列，「補滿能量」與SceneEnergy的panel尺寸能量條獨立成列；連線中且未滿才可補能，送出沿UiButton pending回饋，滿能顯示「能量已滿」。設定彈窗的重播／重置等寬，Q／W／E依欄寬換行、R與進場通欄，窄螢幕自然換單欄，不縮小文字或裁切按鈕。
 
 可拖曳浮動工具視窗共用createPanelDrag：標題空白區或UiButton拖曳把手啟動，展開／最小化共用同一位置；其他按鈕與輸入不啟動拖曳。容器攔截click，避免pointer capture放開後的點擊穿透成場地移動。拖曳把手可用方向鍵、Shift方向鍵及Home還原；pointer capture在放開／取消／卸載清理。視窗大小改變、旋轉或visualViewport改變時限制在可視區，不寫入伺服器偏好，不新增每幀計時器。手機短橫向預設放在左右戰鬥按鍵之間，展開仍完整露出補能操作，可局部捲動較長的狀態訊息。
 
-2026-11-24：MobileLandscape由mount-page共用入口掛載，涵蓋主大廳、arena（含training）、所有isGameType路徑與觀戰，不影響設定／登入等管理頁。手機首次可信任觸控嘗試全螢幕與landscape方向鎖定，輸入框／彈窗／隱藏頁不自動觸發；不支援時保留共用UiButton轉橫提示，可手動重試，不用CSS旋轉整頁或裁切遊戲。離頁／BFCache卸載移除監聽並釋放自己取得的方向鎖與全螢幕，未取得的狀態不擅自退出。訓練場沿MobileSceneControls戰鬥搖桿與C／Q／E／R，觸控裝置預設收合半透明訓練工具列，保留搖桿區。
+2026-11-24：MobileLandscape由mount-page共用入口掛載，涵蓋主大廳、arena（含training）、所有isGameType路徑與觀戰，不影響設定／登入等管理頁。手機首次可信任觸控嘗試全螢幕與landscape方向鎖定，輸入框／彈窗／隱藏頁不自動觸發；不支援時保留共用UiButton轉橫提示，可手動重試，不用CSS旋轉整頁或裁切遊戲。離頁／BFCache卸載移除監聽並釋放自己取得的方向鎖與全螢幕，未取得的狀態不擅自退出。訓練場沿MobileSceneControls戰鬥搖桿與C／Q／W／E／R，觸控裝置與短視窗預設收合半透明訓練工具列，保留搖桿區。
 
 BossPuppet依bossPhase切換boss-body-art的實際本體圖，十三款各有二階／最終兩張，不用舊身形上的紋路冒充換形。26張WebP走驗權、內容版本與128／256／512縮圖，ResizeObserver依實際顯示寬度取尺寸並卸載清理；只暖載場上Boss的後續階段，仍服從Save-Data／慢速網路偏好。基多龜嘴部遮罩與光束共用各階段座標。
 
@@ -60,7 +70,7 @@ BossHealthHud共用於大廳與競技場，透過body層固定生命長條，獨
 
 BossArrivalNotice的WARNING每次新預告播放一次共用音效服務中的boss-warning警笛；同批多隻只播一次。跟隨effects音量／開關，預告取消、到期、斷線、離頁、隱藏或卸載即停止，不在恢復可見時重播舊預告。目前使用使用者提供的megaman-x4-warning-sound.mp3（原檔5.642秒、91,262 bytes），交付版轉為24kHz單聲道96kbps，保留原音調與速度；共用音效鍵對應boss-warning-megaman-x4.mp3。只在預告存續時播放，五秒到期即停止，不循環；舊合成音檔與生成工具已移除，舊WAV網址相容轉接這份MP3。
 
-設定與收藏的 `AttackChoices` 以 `UiTabs` 區分一般招式與大招，沿用 Q／E 與 R 的配裝分類。兩個分頁分別保留最後選取的招式，僅目前分頁播放。大招使用更高的預覽舞台，其他動態展示共用相同的取景。
+設定與收藏的 `AttackChoices` 以 `UiTabs` 區分一般招式與大招，沿用 Q／W／E 與 R 的配裝分類。兩個分頁分別保留最後選取的招式，僅目前分頁播放。大招使用更高的預覽舞台，其他動態展示共用相同的取景。
 
 ## 股票抽卡演出（#341）
 
@@ -473,6 +483,10 @@ EntranceChoices 的 image／name 由設定或收藏父頁帶入目前選用角�
 特效簡述統一使用短句。進場描述主要畫面與動作，不寫「重現原版」「原版與異色分開持有」或實作方式；招式先寫觸發條件，再寫效果與時間，保留每段／首次、當前／最大生命、機率、百分點、回能上限等必要差異。設定區塊不重複顯示「立即套用」與本機儲存補充。新增異色應同時核對簡述、版本名稱、局部素材配色與縮圖。
 
 新增傳說獎品須接入GachaSpotlight兩句吟唱詞；進場異色沿原款繼承，不漏掉新登錄的gacha-only獎品。完整獎池覆蓋由gacha-chants回歸檢查；預覽沿既有行為直接展示特效，實際抽取才播放前段吟唱。
+
+傳說吟唱開始前透過silence事件釋放本頁翻卡音；配樂沿共用音量、靜音與有界聲道，冷載入最多等三秒，不能套普通短音的一秒期限而漏掉尚在載入的配樂。所有傳說需同時驗證吟唱文字與實際掛載的playEffect呼叫，原版／異色皆涵蓋；收藏預覽與遲到觀戰不補播前段。
+
+RoomInvite支援一般房間與競技場兩種scope，沿同一名單、通知、接受／婉拒及複製連結元件；切換目標或卸載時取消舊請求，舊回應不能覆蓋新房間。競技場收到邀請時不提前加入，不建立普通遊戲seat。私有角色圖的顯示須沿實際所在audience授權；結算保留本場參與者的已選角色，不能用公開所有角色檔案來修補缺圖。
 
 場景角色的分層美術不可使用會命中舊版 `.lobby-avatar span` 名牌或 `.lobby-avatar img` 頭像尺寸的結構。BossPuppet 採專用 div 容器與 SVG image 圖層，名牌保持獨立；新增部位須驗證透明底、無框線、左右朝向、手機尺寸與減少動態模式，並保留實際元件渲染的回歸測試，避免黑框或縮圖尺寸污染。
 

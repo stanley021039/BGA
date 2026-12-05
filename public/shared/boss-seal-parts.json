@@ -1,0 +1,7 @@
+[
+  { "id": "head", "name": "封印的頭部" },
+  { "id": "left-arm", "name": "封印的左臂" },
+  { "id": "right-arm", "name": "封印的右臂" },
+  { "id": "left-leg", "name": "封印的左腿" },
+  { "id": "right-leg", "name": "封印的右腿" }
+]

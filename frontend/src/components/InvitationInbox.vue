@@ -40,7 +40,7 @@ function open(source: HTMLElement) {
     :dismissible="!invites.responding"
   >
     <div>
-      <p class="vue-inbox-intro">好友邀請進桌通知</p>
+      <p class="vue-inbox-intro">好友的遊戲邀請通知</p>
       <div v-if="invites.soundBlocked" class="vue-inbox-sound-help">
         <StatusSlot
           persistent
@@ -69,18 +69,20 @@ function open(source: HTMLElement) {
         ><p>{{
           invites.error
             ? '請重新取得邀請，稍後仍可繼續處理。'
-            : '當好友向你發送遊戲入座邀請時，將會即時顯示在此處。'
+            : '當好友向你發送遊戲邀請時，將會顯示在此處。'
         }}</p></div
       >
       <article v-for="item in invites.items" :key="item.id"
         ><h3>{{ item.fromName }} 邀請你一起玩</h3
-        ><p>{{ gameTitles[item.type] }} · {{ item.roomName }} · 房號 {{ item.code }}</p
+        ><p
+          >{{ gameTitles[item.type] }} · {{ item.roomName
+          }}<template v-if="item.type !== 'arena'"> · 房號 {{ item.code }}</template></p
         ><p v-if="!item.canJoin">房間已滿或目前無法加入。</p
         ><div class="vue-invitation-actions"
           ><UiButton
             variant="primary"
             icon="check"
-            label="加入房間"
+            :label="item.type === 'arena' ? '加入競技場' : '加入房間'"
             :disabled="!item.canJoin || !!invites.responding"
             @click="invites.respond(item, 'accept')" /><UiButton
             variant="secondary"

@@ -1,14 +1,21 @@
 {
   "lobbyLimits": { "bots": 5, "bosses": 5 },
   "strength": {
-    "healthMultiplier": 12,
+    "healthMultiplier": 10,
     "damageMultiplier": 1.65,
     "speedMultiplier": 1.65,
     "cooldownMultiplier": 0.55,
     "finalCooldownMultiplier": 0.38
   },
   "contact": { "radius": 5, "intervalMs": 800, "damageWeight": 0.3 },
-  "phaseLockMs": 2000,
+  "transformation": {
+    "durationMultiplier": 3,
+    "baseDurationMs": [0, 660, 780],
+    "burstFraction": 0.6,
+    "sealAssemblyMs": 800,
+    "shardRadius": 10,
+    "shardDamageWeight": 0.3
+  },
   "playerInteractions": {
     "devourCurrentHealthFraction": 0.5,
     "secondPhaseControlImmunityMs": 3000,

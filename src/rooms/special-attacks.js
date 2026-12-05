@@ -49,14 +49,11 @@ function queueHomingSteps(event, state, time) {
   for (; s.nextAt <= end; s.nextAt += rules.shaohua.stepMs)
     state.jobs.push({ at: s.nextAt, special: true, done: false });
 }
-function failHoming(event, caster, time) {
+function failHoming(event, caster, time, combat) {
   event.head.cancelled = true;
   event.head.at = time - event.at;
   event.until = time;
-  if (caster?.health > 0) {
-    caster.health = Math.ceil(caster.health / 2);
-    caster.lastHitAt = caster.regenAt = time;
-  }
+  if (caster?.health > 0) combat.spendHealth(caster, time, Math.floor(caster.health / 2));
 }
 function advanceSpecial(combat, event, state, job, bodies, map, walls) {
   const s = state.special,
@@ -152,7 +149,7 @@ function advanceSpecial(combat, event, state, job, bodies, map, walls) {
   if (h.contactAt && !clearPath) h.contactAt = h.biteAt = 0;
   const biting = target && h.contactAt && elapsed >= h.biteAt;
   if (elapsed >= rules.shaohua.lifetimeMs && !biting) {
-    failHoming(event, origin, job.at);
+    failHoming(event, origin, job.at, combat);
     h.exploded = true;
     event.until += rules.shaohua.burstMs;
     return;

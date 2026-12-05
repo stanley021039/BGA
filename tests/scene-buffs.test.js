@@ -100,13 +100,20 @@ test('Explosion recovery starts after VFX and never carries over to a respawned 
   }
 });
 test('staged attacks divide a fixed total, with explicit Ea and phoenix extra phases and bounded payloads', () => {
+  const utility = new Set([
+    'hostile_takeover',
+    'shadow_clones',
+    'nicoco_mimic',
+    'archangel_breath',
+  ]);
   for (const [effect, phases] of Object.entries(timing)) {
     if (effect === 'starburst_stream') assert.equal(phases.length, 16);
     else assert.ok(phases.length <= 5);
     assert.equal(new Set(phases.map((p) => p[2])).size, phases.length);
     assert.ok(
       phases.every(
-        ([at, w, phase]) => at >= 0 && at <= 4200 && (phase === 'stasis' ? w === 0 : w > 0),
+        ([at, w, phase]) =>
+          at >= 0 && at <= 4200 && (['stasis', 'frenzy'].includes(phase) ? w === 0 : w > 0),
       ),
     );
     const total = phases.reduce((sum, p) => sum + p[1], 0);
@@ -119,7 +126,9 @@ test('staged attacks divide a fixed total, with explicit Ea and phoenix extra ph
               ? 1.2
               : effect === 'returning_moon'
                 ? 1.5
-                : 1),
+                : utility.has(effect)
+                  ? 0
+                  : 1),
       ) < 1e-9,
       effect,
     );

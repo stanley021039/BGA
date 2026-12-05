@@ -5,7 +5,7 @@
   z-index: 1900;
   max-inline-size: calc(100dvw - var(--stitch-space-32));
   .ui-panel {
-    inline-size: min(22rem, calc(100dvw - var(--stitch-space-32)));
+    inline-size: min(22rem, calc(100dvw - var(--stitch-space-32) - 7rem));
     max-block-size: calc(
       100dvh - var(--stitch-space-32) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );
@@ -13,8 +13,7 @@
     overscroll-behavior: contain;
   }
 }
-.mobile-scene-actions,
-.mobile-scene-directions {
+.mobile-scene-actions {
   display: grid;
   gap: var(--stitch-space-16);
   row-gap: var(--stitch-space-8);
@@ -29,9 +28,6 @@
   font-size: var(--stitch-text-label);
   text-align: center;
   white-space: nowrap;
-}
-.mobile-scene-directions {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .mobile-scene-loadout,
 .mobile-scene-hint {

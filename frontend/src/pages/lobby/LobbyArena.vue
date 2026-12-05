@@ -30,6 +30,7 @@ import UiList from '../../components/UiList.vue';
 import UiListRow from '../../components/UiListRow.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import ArenaRoomPicker from './ArenaRoomPicker.vue';
+import RoomInvite from '../../components/RoomInvite.vue';
 import LobbyArenaPractice from './LobbyArenaPractice.vue';
 import LobbyBackdrop from './LobbyBackdrop.vue';
 import UiLink from '../../components/UiLink.vue';
@@ -65,7 +66,6 @@ const currentRoom = computed(() => roomList.value.find((room) => room.id === roo
 watch(roomId, () => {
   clean.value = false;
   showBattleStats.value = false;
-  inviteStatus.value = '';
   createRoomDialog.value?.close();
   roomDialog.value?.close();
 });
@@ -131,6 +131,13 @@ const playing = computed(
   () => match.value?.phase === 'running' && !!self.value && !self.value.forfeited,
 );
 const cleanView = computed(() => clean.value && !!self.value && !self.value.forfeited);
+watch(
+  [roomId, () => match.value?.id, () => match.value?.phase],
+  ([id, , phase]) => {
+    if (id && phase === 'finished') clean.value = true;
+  },
+  { immediate: true },
+);
 watch(
   playing,
   async (active) => {
@@ -323,17 +330,40 @@ const rankedPlayers = computed(() =>
     .filter((p) => !p.forfeited)
     .sort((a, b) => b.score - a.score || (b.damageDealt || 0) - (a.damageDealt || 0)),
 );
+const matchPortraits = ref(new Map<string, string>());
+let portraitMatch = '';
+watch(
+  () => lobby.snapshot,
+  (snapshot) => {
+    const current = snapshot?.arena?.match;
+    if ((current?.id || '') !== portraitMatch) {
+      portraitMatch = current?.id || '';
+      matchPortraits.value = new Map();
+    }
+    const participants = new Set(current?.players.map((p) => p.id) || []);
+    for (const visitor of snapshot?.visitors || [])
+      if (participants.has(visitor.id)) matchPortraits.value.set(visitor.id, visitor.image);
+  },
+  { immediate: true },
+);
 const podium = computed(() =>
   [2, 0, 1].flatMap((index) => {
     const player = rankedPlayers.value[index];
     if (!player) return [];
     const image =
       lobby.snapshot?.visitors.find((v) => v.id === player.id)?.image ||
+      matchPortraits.value.get(player.id) ||
       '/characters/' + encodeURIComponent(player.id) + '?size=256';
     return [{ ...player, rank: index + 1, image }];
   }),
 );
 const brokenPortraits = ref(new Set<string>());
+watch(
+  () => match.value?.id,
+  () => {
+    brokenPortraits.value = new Set();
+  },
+);
 function alignPodiumPortrait(event: Event) {
   const image = event.currentTarget;
   if (!(image instanceof HTMLImageElement)) return;
@@ -415,20 +445,6 @@ watch(
   },
   { immediate: true },
 );
-const inviteStatus = ref('');
-const inviteLink = computed(() => {
-  const url = new URL('/arena', location.origin);
-  if (roomId.value) url.searchParams.set('room', roomId.value);
-  return url.href;
-});
-async function invitePlayers() {
-  try {
-    await navigator.clipboard.writeText(inviteLink.value);
-    inviteStatus.value = '邀請連結已複製。傳給想一起玩的玩家。';
-  } catch {
-    inviteStatus.value = inviteLink.value;
-  }
-}
 const command = (action: string, rest: Record<string, unknown> = {}) =>
   lobby.arenaCommand({ action, ...rest });
 function start(mode: string) {
@@ -588,10 +604,9 @@ function start(mode: string) {
         </figure>
         <UiButton label="設定招式" icon="settings" @click="editLoadout" />
         <div class="lobby-arena-actions">
-          <UiButton label="邀請玩家" icon="users" @click="invitePlayers" />
+          <RoomInvite :arena-room-id="roomId || ''" :arena-room-name="currentRoom?.name" />
           <UiButton label="切換房間" @click="roomDialog?.open()" />
         </div>
-        <StatusSlot :message="inviteStatus" persistent />
         <UiList aria-label="報名玩家">
           <UiListRow v-for="p in roster" :key="p.id"
             ><UiBadge :tone="p.team === 'red' ? 'success' : 'info'">{{ teamName(p.team) }}</UiBadge>
@@ -683,11 +698,11 @@ function start(mode: string) {
             <div :key="player.image" class="arena-podium-figure">
               <canvas aria-hidden="true"></canvas>
               <img
-                v-if="!brokenPortraits.has(player.id)"
+                v-if="!brokenPortraits.has(player.image)"
                 :src="player.image"
                 alt=""
                 @load="alignPodiumPortrait"
-                @error="brokenPortraits.add(player.id)"
+                @error="brokenPortraits.add(player.image)"
               />
               <UiIcon v-else name="users" />
             </div>
@@ -706,6 +721,7 @@ function start(mode: string) {
         <UiList v-if="match.mode === 'brawl' && self" aria-label="本局隨機配裝">
           <UiListRow>型態：{{ self.archetype ? archetypeNames[self.archetype] : '' }}</UiListRow>
           <UiListRow>Q：{{ attackName(self.loadout?.q) }}</UiListRow>
+          <UiListRow>W：{{ attackName(self.loadout?.w) }}</UiListRow>
           <UiListRow>E：{{ attackName(self.loadout?.e) }}</UiListRow>
           <UiListRow>R：{{ attackName(self.loadout?.r) }}</UiListRow>
           <UiListRow
@@ -870,7 +886,7 @@ function start(mode: string) {
           <UiListRow>泥沼：移動速度降低 50%。</UiListRow>
           <UiListRow>餘燼：停留 1 秒後，每秒扣 5% 最大血量。</UiListRow>
           <UiListRow
-            >WASD／方向鍵移動 · Q／E 普通招式 · R 大招 · C 瞬移（{{
+            >點地面／搖桿移動 · Q／W／E 普通招式 · R 大招 · C 瞬移（{{
               lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.teleportCost ??
               sceneRules.energy.lobbyTeleportCost
             }}

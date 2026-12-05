@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { sizedImage } from '../services/image-size';
+import { scenePortrait as vScenePortrait } from '../services/scene-portrait';
 const props = defineProps<{ name: string; avatar?: string | null; bot?: boolean }>();
 const failed = ref(false),
   // Avatars render at 68 CSS px or less, so the smallest thumbnail suffices.
@@ -40,6 +41,6 @@ watch(source, () => {
 <template>
   <span class="vue-player-avatar" aria-hidden="true"
     ><span>{{ [...name][0] || '？' }}</span
-    ><img v-if="!failed" :src="source" alt="" @error="failed = true"
+    ><img v-if="!failed" v-scene-portrait="false" :src="source" alt="" @error="failed = true"
   /></span>
 </template>

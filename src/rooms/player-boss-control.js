@@ -1,8 +1,15 @@
 const { HttpError } = require('../http/errors');
-const { bosses, bossFor } = require('./scene-bosses');
+const { bosses, bossFor, sealedAbilities } = require('./scene-bosses');
 const { bossPhase, phaseStats } = require('./boss-phases');
 const { bossStageSpec } = require('../../frontend/src/engines/boss-geometry.js');
 const { strength } = require('../../public/shared/boss-rules.json');
+const { sealBoss, isSealed } = require('./boss-seals');
+const {
+  copiedBossId,
+  copiedCharge,
+  copyUltimateRecovery,
+  drawCopiedAbility,
+} = require('./copied-boss');
 
 // Uses the scene clock and existing boss combat; no AI, extra timer or avatar is spawned.
 function createPlayerBossControl({
@@ -16,6 +23,8 @@ function createPlayerBossControl({
   events,
   receipts,
   canTarget,
+  random = Math.random,
+  queueCopiedCast,
   bossCount = () => [...actors.values()].filter((a) => a.bossId).length,
 }) {
   function apply(actor, id) {
@@ -91,18 +100,17 @@ function createPlayerBossControl({
     if (!actor.health || cast.event.cancelled || cast.life !== actor.lifeId) return;
     if (cast.slot !== 'r') {
       const suppressed = time < (actor.energyDebuffUntil || 0);
-      actor.bossCharge = Math.min(100, (actor.bossCharge || 0) + (suppressed ? 45 : 50));
+      const charge = cast.event.copied ? copiedCharge(actor) : 50;
+      actor.bossCharge = Math.min(100, (actor.bossCharge || 0) + charge * (suppressed ? 0.9 : 1));
     }
   }
   function attack(actor, input) {
     const time = now(),
       spec = bossFor(actor.bossId),
       slot = input.slot || 'q';
-    const ability = bossStageSpec(
-      spec?.abilities.find((a) => a.slot === slot),
-      bossPhase(actor),
-    );
-    if (!ability) throw new HttpError(400, 'INVALID_ATTACK_SLOT', '請使用 Boss 的 Q、E、R 招式');
+    const equipped = spec?.abilities.find((a) => a.slot === slot);
+    if (!equipped)
+      throw new HttpError(400, 'INVALID_ATTACK_SLOT', '請使用 Boss 的 Q、W、E、R 招式');
     const key = 'attack:' + actor.id + ':' + input.requestId;
     const fingerprint = JSON.stringify(['controlled-boss', actor.bossId, slot, input.aspectRatio]);
     const prior = receipts.get(key);
@@ -113,6 +121,14 @@ function createPlayerBossControl({
     }
     combat.alive(actor);
     combat.canCast(actor, time);
+    const copied = actor.bossId === copiedBossId;
+    if ((actor.bossId === sealBoss || copied) && time < (actor.bossPhaseLockUntil || 0))
+      throw new HttpError(409, 'SCENE_IMMOBILIZED', 'Boss 正在切換階段');
+    const selected =
+      isSealed(actor) && slot !== 'r'
+        ? sealedAbilities(actor).find((a) => a.slot === slot)
+        : equipped;
+    if (!selected) throw new HttpError(409, 'BOSS_PART_SEALED', '這個部位已鎖血，請使用其他部位');
     const readyAt = (actor.bossReadyAt || 0) + (slot === 'r' ? actor.bossRDelayMs || 0 : 0);
     if (time < readyAt) throw new HttpError(429, 'ATTACK_COOLDOWN', 'Boss 招式冷卻中，請稍候');
     if (slot === 'r' && (actor.bossCharge || 0) < 100)
@@ -126,22 +142,28 @@ function createPlayerBossControl({
           Math.hypot(a.x - actor.x, a.y - actor.y) - Math.hypot(b.x - actor.x, b.y - actor.y),
       )[0];
     if (!target) throw new HttpError(409, 'NO_ATTACK_TARGET', '目前沒有其他玩家可以互動');
-    const event = bossCombat.prepare({ bossId: actor.bossId }, actor, ability.id, target, time);
+    const ability = copied
+      ? drawCopiedAbility(actor, target, slot, time, random)
+      : bossStageSpec(selected, bossPhase(actor));
+    if (!ability) throw new HttpError(429, 'ATTACK_COOLDOWN', 'Boss 招式冷卻中，請稍候');
+    const event = copied
+      ? ability
+      : bossCombat.prepare({ bossId: actor.bossId }, actor, ability.id, target, time);
     if (!event) throw new HttpError(400, 'INVALID_ATTACK_SLOT', 'Boss 招式不正確');
     const rate = phaseStats(actor).attackRate;
-    const until = time + (ability.windup + ability.duration) / rate;
+    const until = time + (ability.windup + ability.duration) / (copied ? 1 : rate);
     actor.bossCastUntil = until;
-    actor.bossReadyAt =
-      until +
+    const recovery =
       ((slot === 'r' ? 4200 : 2600) *
         (bossPhase(actor) === 3 ? strength.finalCooldownMultiplier : strength.cooldownMultiplier)) /
-        rate;
+      rate;
+    actor.bossReadyAt = until + ((copied && copyUltimateRecovery(actor, slot === 'r')) || recovery);
     actor.manualBossCast = { event, slot, until, life: actor.lifeId };
     actor.bossIntent = {
       effect: ability.id,
       name: ability.name,
       ultimate: slot === 'r',
-      until: time + ability.windup / rate,
+      until: time + ability.windup / (copied ? 1 : rate),
       attackRate: rate,
     };
     actor.facing = target.x < actor.x ? 'left' : 'right';
@@ -153,7 +175,8 @@ function createPlayerBossControl({
       actor.bossCharge = 0;
       actor.bossRDelayMs = 0;
     }
-    events.push(event);
+    if (copied) queueCopiedCast(actor, ability, target, time, input.aspectRatio);
+    else events.push(event);
     receipts.set(key, { at: time, fingerprint });
   }
   return {

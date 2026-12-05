@@ -1,4 +1,31 @@
 const { test } = require('node:test');
+test('Gatanozoa relocates between casts, never through immobilization or an active cast', () => {
+  const { driveBoss } = require('../src/rooms/scene-bosses');
+  const { createSceneCombat } = require('../src/rooms/scene-combat');
+  const combat = createSceneCombat(() => 0.9);
+  const actor = { id: 'boss', bossId: 'gatanozoa', x: 50, y: 75, teleportId: 0, moveId: 0 };
+  combat.reset(actor, 0);
+  const target = { x: 50, y: 75 };
+  const state = {};
+  driveBoss({ bossId: 'gatanozoa' }, actor, target, 1000, state);
+  const initial = { x: actor.x, y: actor.y };
+  state.attackAt = 999999;
+  state.pending = { until: 13000 };
+  driveBoss({ bossId: 'gatanozoa' }, actor, target, 10000, state);
+  assert.deepEqual({ x: actor.x, y: actor.y }, initial);
+  state.pending = null;
+  actor.teleportBlockedUntil = 12000;
+  driveBoss({ bossId: 'gatanozoa' }, actor, target, 11000, state);
+  assert.deepEqual({ x: actor.x, y: actor.y }, initial);
+  driveBoss({ bossId: 'gatanozoa' }, actor, target, 13000, state);
+  assert.notDeepEqual({ x: actor.x, y: actor.y }, initial);
+  assert.ok(Math.hypot(actor.x - target.x, actor.y - target.y) >= 14);
+  assert.equal(actor.teleportId, 1);
+  assert.equal(actor.targetX, actor.x);
+  assert.equal(actor.targetY, actor.y);
+  driveBoss({ bossId: 'gatanozoa' }, actor, target, 14000, state);
+  assert.equal(actor.teleportId, 1);
+});
 const { bossStageSpec } = require('../frontend/src/engines/boss-geometry.js');
 const assert = require('node:assert/strict');
 const { createLobby } = require('../src/rooms/lobby');
@@ -58,7 +85,7 @@ test('boss capacity is global and independent of five bots; ownership, input and
   assert.ok(actor.bossId);
   assert.equal(
     actor.maxHealth,
-    lobby.view(alice).visitors.find((v) => v.id === alice.id).maxHealth * 12,
+    lobby.view(alice).visitors.find((v) => v.id === alice.id).maxHealth * 10,
   );
   assert.ok(actor.maxHealth >= 8000000);
   assert.match(actor.image, /\?v=/);
@@ -110,11 +137,11 @@ test('training boss uses the real combat engine, five-second arrival, one-boss l
   lobby.bosses(alice, { action: 'remove', id: boss.id });
   assert.ok(!lobby.view(alice).visitors.some((v) => v.id === boss.id));
 });
-test('all thirteen boss patterns wind up before casting, cycle their attacks and stay in bounds', () => {
+test('all boss patterns wind up before casting, cycle their attacks and stay in bounds', () => {
   const definitions = require('../public/shared/boss-abilities.json');
   const valid = new Set(definitions.map((e) => e.id));
-  assert.equal(valid.size, 39);
-  assert.equal(new Set(bosses.map((b) => b.movement)).size, 13);
+  assert.equal(valid.size, 65);
+  assert.equal(new Set(bosses.map((b) => b.movement)).size, bosses.length);
   for (const spec of bosses) {
     assert.ok(
       spec.sequence.every((e) => valid.has(e)),
@@ -125,17 +152,18 @@ test('all thirteen boss patterns wind up before casting, cycle their attacks and
       target = { x: 60, y: 65 };
     const state = { moveAt: 0, attackAt: 0 };
     const bot = { bossId: spec.id };
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < spec.sequence.length; n++) {
       const at = state.attackAt;
       const ability = bossStageSpec(definitions.find((a) => a.id === spec.sequence[n]));
       assert.equal(driveBoss(bot, actor, target, at, state), ability.id);
       assert.equal(actor.bossIntent.until, at + ability.windup);
-      assert.equal(actor.bossIntent.ultimate, n === 2);
+      assert.equal(actor.bossIntent.ultimate, ability.slot === 'r');
       assert.equal(driveBoss(bot, actor, target, at + ability.windup - 1, state), null);
       assert.equal(
         driveBoss(bot, actor, target, at + ability.windup + ability.duration, state),
         null,
       );
+      assert.equal(actor.bossCharge, ability.slot === 'r' ? 0 : Math.min((n + 1) * 50, 100));
       assert.equal(actor.bossIntent, null);
     }
     assert.ok(actor.targetX >= 12 && actor.targetX <= 88);

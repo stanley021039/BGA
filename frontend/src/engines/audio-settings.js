@@ -5,6 +5,7 @@ let AudioSettings;
   const key = 'ah-audio-settings',
     listeners = new Set(),
     effects = new Map(),
+    effectVolumes = new WeakMap(),
     gameEffects = new Set(),
     priorityEffects = new Set();
   let teleportContext, teleportBuffer, teleportVoice;
@@ -95,7 +96,9 @@ let AudioSettings;
   function notify(gesture = false) {
     const settings = get();
     if (!settings.effects.enabled || !settings.effects.volume) stopEffects();
-    else for (const clip of effects.keys()) clip.volume = settings.effects.volume;
+    else
+      for (const clip of effects.keys())
+        clip.volume = settings.effects.volume * (effectVolumes.get(clip) ?? 1);
     for (const listener of listeners) listener(settings, { gesture });
   }
   function set(kind, patch, { gesture = false } = {}) {
@@ -184,7 +187,14 @@ let AudioSettings;
   function playClip(
     url,
     durationMs,
-    { onError, onStop, game = false, maxStartDelayMs = 10000, priority = false } = {},
+    {
+      onError,
+      onStop,
+      game = false,
+      maxStartDelayMs = 10000,
+      priority = false,
+      volumeScale = 1,
+    } = {},
   ) {
     const settings = preferences.effects;
     if (
@@ -198,7 +208,9 @@ let AudioSettings;
     let clip;
     try {
       clip = new Audio(url);
-      clip.volume = settings.volume;
+      const scale = validVolume(volumeScale) ? volumeScale : 1;
+      effectVolumes.set(clip, scale);
+      clip.volume = settings.volume * scale;
       let playing = false,
         deadline = setTimeout(() => {
           if (stopEffect(clip)) onError?.();
@@ -459,6 +471,8 @@ let AudioSettings;
       'combat-critical': ['/assets/game-sounds/slam.wav', 680],
       'combat-heavy': ['/assets/game-sounds/quacks-explosion.wav', 1600],
       'combat-block': ['/assets/game-sounds/gacha-glint.mp3', 270],
+      'combat-shatter': ['/assets/game-sounds/slam.wav', 680],
+      'combat-pickup': ['/assets/game-sounds/gacha-glint.mp3', 270],
       explosion: ['/assets/game-sounds/quacks-explosion.wav', 1600],
       nitro: ['/assets/game-sounds/nitro.wav', 1400],
       skid: ['/assets/game-sounds/skid.wav', 740],
@@ -479,6 +493,7 @@ let AudioSettings;
           ? suspendMusic()
           : null;
       const clip = playClip(cue[0], cue[1], {
+        volumeScale: kind === 'combat-pickup' ? 0.22 : 1,
         onError: options.onError,
         priority: kind.startsWith('arena-countdown') || kind === 'boss-warning',
         onStop: (item) => {
@@ -493,7 +508,8 @@ let AudioSettings;
               ? 10000
               : kind.startsWith('ping-voice-')
                 ? 5000
-                : ['ingredient-draw', 'quacks-draw', 'quacks-stop', 'boss-warning'].includes(kind)
+                : kind.startsWith('gacha-chant-') ||
+                    ['ingredient-draw', 'quacks-draw', 'quacks-stop', 'boss-warning'].includes(kind)
                   ? 3000
                   : kind.startsWith('arena-countdown')
                     ? 350

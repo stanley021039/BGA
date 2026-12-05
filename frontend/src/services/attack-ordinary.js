@@ -1,5 +1,5 @@
 import timing from '../../../public/shared/attack-timing.json';
-import { crystalReflection, shield } from '../../../public/shared/scene-rules.json';
+import { crystalReflection, shield, utilitySkills } from '../../../public/shared/scene-rules.json';
 import attackEffects from '../../../public/shared/attack-effects.json';
 
 const TAU = Math.PI * 2;
@@ -801,7 +801,320 @@ function drawDualWhips(ctx, options, phases, scale, elapsed) {
   ctx.restore();
 }
 
+function drawHook(ctx, options, elapsed) {
+  const { from, to, color } = options;
+  const spec = utilitySkills.grappling_hook;
+  const hits = options.readHits?.() || [];
+  const hit = hits.find((item) => item.phase === 'hook' && !item.pending && !item.missed);
+  const wall = hits.find((item) => item.phase === 'hook-wall' && !item.missed);
+  const contact = hit || wall;
+  const arrive = options.reflectedPhase
+    ? crystalReflection.travelMs
+    : (contact?.delayMs ?? spec.travelMs);
+  const reel = clamp((elapsed - arrive) / 380);
+  if (reel >= 1) return;
+  const p = clamp(elapsed / arrive) * (1 - reel);
+  const target = contact || to;
+  const x = from.x + (target.x - from.x) * p;
+  const y = from.y + (target.y - from.y) * p;
+  const scale = Math.min(1.35, Math.max(0.55, options.height / 400));
+  const angle = Math.atan2(target.y - from.y, target.x - from.x);
+  ctx.save();
+  ctx.globalAlpha = 1 - reel * 0.7;
+  line(
+    ctx,
+    [
+      [from.x, from.y],
+      [x, y],
+    ],
+    '#19232a',
+    6 * scale,
+  );
+  line(
+    ctx,
+    [
+      [from.x, from.y],
+      [x, y],
+    ],
+    color,
+    2 * scale,
+  );
+  const links = Math.min(24, Math.floor(Math.hypot(x - from.x, y - from.y) / 12));
+  for (let i = 1; i <= links; i++) {
+    const fraction = i / (links + 1);
+    const lx = from.x + (x - from.x) * fraction;
+    const ly = from.y + (y - from.y) * fraction;
+    const twist = (i % 2 ? -1 : 1) * 3 * scale;
+    line(
+      ctx,
+      [
+        [lx - Math.sin(angle) * twist, ly + Math.cos(angle) * twist],
+        [lx + Math.sin(angle) * twist, ly - Math.cos(angle) * twist],
+      ],
+      '#8496a0',
+      1.4,
+    );
+  }
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  for (const side of [-1, 1]) {
+    const spread = 6 + 5 * (1 - reel);
+    shape(
+      ctx,
+      [
+        [-12, side * 2],
+        [3, side * spread],
+        [18, side * spread],
+        [20, side * 2],
+        [12, side * 5],
+        [4, side * 4],
+        [-4, side * 1],
+      ],
+      '#354551',
+      color,
+    );
+    line(
+      ctx,
+      [
+        [-6, side * 2],
+        [5, side * (spread - 2)],
+        [15, side * (spread - 2)],
+      ],
+      '#e7f3f8',
+      1,
+    );
+  }
+  fillEllipse(ctx, -9, 0, 4, 4, '#202a31');
+  arc(ctx, -9, 0, 3.2, 3.2, color, 0.8);
+  ctx.restore();
+  if ((hit || (wall && !wall.pending)) && elapsed >= arrive && elapsed < arrive + 180) {
+    const burst = (elapsed - arrive) / 180;
+    ctx.save();
+    ctx.globalAlpha = 1 - burst;
+    for (let i = 0; i < 7; i++) {
+      const a = angle + Math.PI + (i - 3) * 0.36;
+      const r = 5 + (16 + i * 3) * burst;
+      line(
+        ctx,
+        [
+          [target.x + Math.cos(a) * r, target.y + Math.sin(a) * r],
+          [target.x + Math.cos(a) * (r + 8), target.y + Math.sin(a) * (r + 8)],
+        ],
+        i % 2 ? '#fff0a1' : color,
+        1.4,
+      );
+    }
+    ctx.restore();
+  }
+}
+
+function drawSpinningTop(ctx, x, y, elapsed, body, alternate, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(elapsed * 0.029);
+  ctx.scale(scale, scale);
+  const vertex = (index, radius) => [
+    Math.cos((index * TAU) / 6) * radius,
+    Math.sin((index * TAU) / 6) * radius,
+  ];
+  shape(
+    ctx,
+    Array.from({ length: 6 }, (_, i) => vertex(i, 12)),
+    '#271c2c',
+    '#4c373e',
+  );
+  for (let i = 0; i < 6; i++) {
+    shape(ctx, [[0, 0], vertex(i, 12), vertex(i + 1, 12)], i % 2 ? body : '#542434', body);
+    const v = vertex(i + 0.5, 9);
+    line(ctx, [[v[0] * 0.54, v[1] * 0.54], v], alternate ? '#9de0ff' : '#ffd8c4', 1.1);
+  }
+  shape(
+    ctx,
+    [
+      [-4, -2],
+      [4, -2],
+      [2, 4],
+      [-1, 8],
+    ],
+    '#20262f',
+    '#bbd7df',
+  );
+  fillEllipse(ctx, 0, 0, 2.8, 2.8, '#d8e7e9');
+  if (alternate) arc(ctx, 0, 0, 8.5, 8.5, '#c0a9fb', 1, 0, TAU * 0.75);
+  ctx.restore();
+}
+
+function drawTops(ctx, options, elapsed) {
+  const spec = utilitySkills.orbiting_tops;
+  const { from, width, height, to } = options;
+  const alternate = options.alternatePalette === 'orbiting_tops_alt';
+  const scale = Math.max(0.65, Math.min(1.5, height / 320));
+  if (options.reflectedPhase) {
+    const p = clamp(elapsed / crystalReflection.travelMs);
+    if (p < 1)
+      drawSpinningTop(
+        ctx,
+        from.x + p * (to.x - from.x),
+        from.y + p * (to.y - from.y),
+        elapsed,
+        options.color,
+        alternate,
+        scale,
+      );
+    return;
+  }
+  const orbitEnd = spec.launchMs + spec.orbitMs;
+  if (elapsed >= orbitEnd + spec.fadeMs) return;
+  const grow = clamp(elapsed / spec.launchMs);
+  const rotation = clamp((elapsed - spec.launchMs) / spec.orbitMs) * TAU;
+  const aspect = options.aspectRatio || width / height;
+  const extent = ((spec.radius * Math.max(1, aspect)) / 100) * grow;
+  const rx = (width * extent) / aspect,
+    ry = height * extent;
+  ctx.save();
+  ctx.globalAlpha = 1 - clamp((elapsed - orbitEnd) / spec.fadeMs);
+  for (let i = 0; i < 5; i++) {
+    const phase = (i / 5) * TAU + rotation - Math.PI / 2;
+    const x = from.x + Math.cos(phase) * rx;
+    const y = from.y + Math.sin(phase) * ry;
+    if (elapsed > spec.launchMs)
+      arc(
+        ctx,
+        from.x,
+        from.y,
+        rx,
+        ry,
+        alternate ? '#557d9b' : '#6a3544',
+        2 * scale,
+        phase - 0.35,
+        phase,
+      );
+    else
+      line(
+        ctx,
+        [
+          [from.x + (x - from.x) * 0.65, from.y + (y - from.y) * 0.65],
+          [x, y],
+        ],
+        '#8f5c68',
+        2 * scale,
+      );
+    drawSpinningTop(ctx, x, y, elapsed + i * 85, options.color, alternate, scale);
+  }
+  ctx.restore();
+}
+
+function drawMimic(ctx, options, elapsed) {
+  const alpha = Math.min(clamp(elapsed / 120), 1 - clamp((elapsed - 340) / 570));
+  if (alpha <= 0) return;
+  const scale = Math.min(1.25, options.height / 260, options.width / 300);
+  const target = options.readCaster?.() || options.from;
+  ctx.save();
+  ctx.translate(target.x, target.y);
+  ctx.scale(scale, scale);
+  for (let pane = 0; pane < 8; pane++) {
+    const time = clamp((elapsed - pane * 31) / 540);
+    const x = (pane - 3.5) * (5 + time * 6);
+    const y = 16 - 54 * time - (pane % 3) * 5;
+    const flare = 18 * Math.sin(Math.PI * time);
+    ctx.globalAlpha = alpha * (0.28 + 0.12 * (pane % 3));
+    shape(
+      ctx,
+      [
+        [x - 9, y + 15],
+        [x - 5, y - 6 - flare],
+        [x + 8, y - 12],
+        [x + 6, y + 7],
+      ],
+      '#253443',
+      options.color,
+    );
+    ctx.globalAlpha = alpha * 0.7;
+    line(
+      ctx,
+      [
+        [x - 8, y + 14],
+        [x - 5, y - 5 - flare],
+      ],
+      '#ecfff6',
+      1.3,
+    );
+  }
+  ctx.restore();
+}
+
+function drawCloneSmoke(ctx, options, elapsed) {
+  const fade = 1 - clamp((elapsed - 170) / 660);
+  if (!fade || elapsed < 0) return;
+  const scale = Math.min(1.4, options.width / 260, options.height / 180);
+  const swell = clamp(elapsed / utilitySkills.shadow_clones.smokeMs);
+  const drift = clamp(elapsed / 760);
+  ctx.save();
+  ctx.translate(options.from.x, options.from.y + 6 * scale);
+  ctx.scale(scale, scale);
+  for (let i = 0; i < 15; i++) {
+    const turn = i * 2.39996;
+    const x = Math.cos(turn) * (18 + i * 3) * swell;
+    const y = Math.sin(turn) * (6 + i * 1.8) * swell - drift * 18;
+    const radius = 12 + (i % 4) * 5 + swell * 10;
+    const fog = ctx.createRadialGradient(x, y, radius * 0.12, x, y, radius);
+    fog.addColorStop(0, options.color);
+    fog.addColorStop(0.42, '#798493');
+    fog.addColorStop(1, 'rgba(42,47,61,0)');
+    ctx.globalAlpha = fade * (0.38 + (i % 3) * 0.12) * Math.min(1, swell + 0.25);
+    fillEllipse(ctx, x, y, radius * 1.15, radius * 0.82, fog, turn);
+  }
+  ctx.restore();
+}
+
+function drawMineCast(ctx, options, elapsed) {
+  const travel = options.reflectedPhase ? crystalReflection.travelMs : 220;
+  const p = clamp(elapsed / travel);
+  const fade = 1 - clamp((elapsed - travel) / 460);
+  if (!fade || elapsed < 0) return;
+  const from = options.from;
+  const scale = Math.min(1.3, options.width / 320, options.height / 190);
+  const marks =
+    options.preview && !options.reflectedPhase
+      ? [
+          [0, -12],
+          [-16, 11],
+          [16, 11],
+        ]
+      : [[0, 0]];
+  for (const [dx, dy] of marks) {
+    const to = options.to;
+    const x = from.x + (to.x - from.x + dx * scale) * p;
+    const y = from.y + (to.y - from.y + dy * scale) * p - Math.sin(Math.PI * p) * 18 * scale;
+    const r = (options.preview || options.reflectedPhase ? 7 : 3) * scale * (0.8 + p * 0.2);
+    ctx.save();
+    ctx.globalAlpha = fade * (options.preview || options.reflectedPhase ? 1 : 0.42);
+    fillEllipse(ctx, x, y, r, r * 0.86, '#132b27');
+    for (let strand = 0; strand < 13; strand++) {
+      const a = (strand * TAU) / 13;
+      const length = r * (0.96 + Math.sin(elapsed / 75 + strand) * 0.24);
+      line(
+        ctx,
+        [
+          [x + Math.cos(a) * length * 0.54, y + Math.sin(a) * length * 0.54],
+          [x + Math.cos(a + 0.08) * length, y + Math.sin(a + 0.08) * length],
+        ],
+        options.color,
+        1.3 * scale,
+      );
+    }
+    arc(ctx, x, y, r, r * 0.85, options.color, 0.8 * scale);
+    ctx.restore();
+  }
+}
+
 export function createOrdinaryAttack(ctx, options) {
+  if (options.effect === 'green_fur_mines') return (elapsed) => drawMineCast(ctx, options, elapsed);
+  if (options.effect === 'shadow_clones') return (elapsed) => drawCloneSmoke(ctx, options, elapsed);
+  if (options.effect === 'nicoco_mimic') return (elapsed) => drawMimic(ctx, options, elapsed);
+  if (options.effect === 'grappling_hook') return (elapsed) => drawHook(ctx, options, elapsed);
+  if (options.effect === 'orbiting_tops') return (elapsed) => drawTops(ctx, options, elapsed);
   if (options.effect === 'shield') return createHexBarrier(ctx, options);
   if (options.effect === 'crystal_reflection') return createReflection(ctx, options);
   if (options.effect === 'venom_thorn') {

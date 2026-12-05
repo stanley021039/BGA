@@ -1,6 +1,14 @@
 <script setup lang="ts">
+import RandomLoadoutField from './RandomLoadoutField.vue';
+import { useRandomLockStore } from '../stores/random-locks';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useAttackLoadoutStore, attackEffects, fitsAttackSlot } from '../stores/attack-loadout';
+import {
+  useAttackLoadoutStore,
+  attackAlreadyEquipped,
+  attackEffects,
+  attackSlots,
+  fitsAttackSlot,
+} from '../stores/attack-loadout';
 import { useLobbyStore } from '../stores/lobby';
 import {
   entranceEffect,
@@ -8,19 +16,20 @@ import {
   isFreeEntrance,
   setEntranceEffect,
 } from '../services/entrance-effects';
-import { entranceEffectGroups } from '../services/effect-variants';
+import { entranceEffectGroups, orderedAttackEffects } from '../services/effect-variants';
 import { randomAttacks, randomEntrance } from '../services/random-effects';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
 import UiPanel from './UiPanel.vue';
-import UiField from './UiField.vue';
 import UiButton from './UiButton.vue';
 import StatusSlot from './StatusSlot.vue';
 const props = defineProps<{ locked?: boolean }>();
-type Settings = { q: string; e: string; r: string; entrance: string };
+type Settings = { q: string; w: string; e: string; r: string; entrance: string };
 const emit = defineEmits<{ trainingSettings: [settings: Settings] }>();
 const training =
   location.pathname === '/arena' && new URLSearchParams(location.search).has('training');
+const prefs = useRandomLockStore();
+const locks = computed(() => (training ? prefs.training : prefs.personal));
 const store = useAttackLoadoutStore(),
   lobby = useLobbyStore();
 const form = ref<Settings>({ ...store.loadout, entrance: entranceEffect.value });
@@ -59,6 +68,7 @@ async function load() {
       if (!controller.signal.aborted)
         form.value = {
           q: data.settings.q,
+          w: data.settings.w ?? '',
           e: data.settings.e,
           r: data.settings.r,
           entrance: data.settings.entrance,
@@ -89,8 +99,12 @@ function randomize() {
   if (disabled.value) return;
   saved.value = false;
   form.value = {
-    ...randomAttacks(form.value, attackAllowed),
-    entrance: randomEntrance(form.value.entrance, entranceAllowed),
+    ...randomAttacks(form.value, attackAllowed, locks.value),
+    entrance: randomEntrance(
+      form.value.entrance,
+      entranceAllowed,
+      locks.value.includes('entrance'),
+    ),
   };
 }
 async function save() {
@@ -108,7 +122,7 @@ async function save() {
       emit('trainingSettings', { ...form.value });
       await lobby.sync();
     } else {
-      await store.chooseAll({ q: form.value.q, e: form.value.e, r: form.value.r });
+      await store.chooseAll({ q: form.value.q, w: form.value.w, e: form.value.e, r: form.value.r });
       if (controller.signal.aborted) return;
       if (store.message) throw Error(store.message);
       setEntranceEffect(form.value.entrance);
@@ -134,35 +148,38 @@ function retry() {
     <p v-if="locked">對戰中不能更換自己的招式與進場，請在對戰結束後調整。</p>
     <UiPanel title="自己的招式" density="compact">
       <div class="scene-self-fields">
-        <UiField
-          v-for="slot in ['q', 'e', 'r'] as const"
+        <RandomLoadoutField
+          v-for="slot in attackSlots"
           :key="slot"
           :class="{ 'scene-self-wide': slot === 'r' }"
           :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-          control="select"
           :selected-label="attackLabel(form[slot])"
           v-model="form[slot]"
+          :locked="locks.includes(slot)"
+          @toggle-lock="prefs.toggle(slot, training)"
           :disabled="disabled"
           @update:model-value="saved = false"
         >
-          <option v-if="slot === 'r'" value="">未裝備</option>
+          <option v-if="slot === 'w' || (!training && slot === 'r')" value="">未裝備</option>
           <option
-            v-for="effect in attackEffects.filter(
+            v-for="effect in orderedAttackEffects.filter(
               (e) => fitsAttackSlot(slot, e.id) && attackAllowed(e.id),
             )"
             :key="effect.id"
             :value="effect.id"
+            :disabled="attackAlreadyEquipped(form, slot, effect.id)"
             >{{ effect.label }}</option
           >
-        </UiField>
+        </RandomLoadoutField>
       </div>
     </UiPanel>
     <UiPanel title="自己的進場" density="compact">
-      <UiField
+      <RandomLoadoutField
         label="進場特效"
-        control="select"
         :selected-label="entranceEffects.find((e) => e.id === form.entrance)?.label"
         v-model="form.entrance"
+        :locked="locks.includes('entrance')"
+        @toggle-lock="prefs.toggle('entrance', training)"
         :disabled="disabled"
         @update:model-value="saved = false"
       >
@@ -180,10 +197,17 @@ function retry() {
             >{{ effect.label }}</option
           >
         </optgroup>
-      </UiField>
+      </RandomLoadoutField>
     </UiPanel>
     <div class="scene-self-actions">
-      <UiButton label="隨機配招與進場" :disabled="disabled" @click="randomize" />
+      <UiButton
+        label="隨機配招與進場"
+        :disabled="
+          disabled ||
+          (attackSlots.every((slot) => locks.includes(slot)) && locks.includes('entrance'))
+        "
+        @click="randomize"
+      />
       <UiButton
         label="儲存自己的設定"
         variant="primary"

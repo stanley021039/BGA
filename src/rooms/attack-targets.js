@@ -9,6 +9,19 @@ const areas = new Map(
     .map((effect) => [effect.id, effect.area]),
 );
 const isAreaAttack = (effect) => areas.has(attackKind(effect));
+const equationArea = { shape: 'selfBurst', radius: rules.zeroEquation.radius };
+function validAttackAim(point) {
+  return (
+    point &&
+    [point.x, point.y].every((value) => Number.isFinite(value) && value >= 0 && value <= 100)
+  );
+}
+function equationAim(self, point, aspect) {
+  if (!point) return null;
+  const distance = sceneDistance(self, point, aspect);
+  const fraction = Math.min(1, rules.areaAttackRange / (distance || 1));
+  return { x: self.x + (point.x - self.x) * fraction, y: self.y + (point.y - self.y) * fraction };
+}
 
 // Geometry uses percentages of the longer scene edge, matching sceneDistance.
 // Aim comes from the nearest live actor, never a client-supplied target list.
@@ -90,10 +103,34 @@ function selectBijuuDirections(self, actors, aspect) {
   }
   return directions.map(({ x, y }) => ({ x, y }));
 }
-function selectAttackTargets(self, actors, effect, aspect) {
+function closestMimicTarget(self, actors, aspect) {
+  return [...actors]
+    .filter(
+      (actor) => actor !== self && !actor.bossId && actor.kind !== 'clone' && actor.health > 0,
+    )
+    .sort(
+      (a, b) =>
+        sceneDistance(self, a, aspect) - sceneDistance(self, b, aspect) || a.id.localeCompare(b.id),
+    )[0];
+}
+function selectAttackTargets(self, actors, effect, aspect, fixedAim) {
   effect = attackKind(effect);
-  if (['shield', 'sphere', 'crystal_reflection', 'susanoo'].includes(effect)) return [self];
-  const range = isAreaAttack(effect) ? rules.areaAttackRange : rules.attackRange;
+  if (
+    [
+      'shield',
+      'sphere',
+      'crystal_reflection',
+      'susanoo',
+      'archangel_breath',
+      'nicoco_mimic',
+      'shadow_clones',
+      'green_fur_mines',
+      'orbiting_tops',
+    ].includes(effect)
+  )
+    return [self];
+  const range =
+    isAreaAttack(effect) || effect === 'zero_equation' ? rules.areaAttackRange : rules.attackRange;
   const lockedTarget = [
     'gate_of_heroes',
     'shaohua_devour',
@@ -116,9 +153,15 @@ function selectAttackTargets(self, actors, effect, aspect) {
         sceneDistance(self, a, aspect) - sceneDistance(self, b, aspect) || a.id.localeCompare(b.id),
     );
   if (!nearby.length) return [];
-  if (effect === 'gate_of_heroes') return nearby.slice(0, 1);
   const area = areas.get(effect);
-  if (!area) return nearby.slice(0, 1);
+  if (!area || effect === 'gate_of_heroes')
+    return (
+      fixedAim
+        ? nearby.filter(
+            (actor) => sceneDistance(fixedAim, actor, aspect) <= rules.singleUltimateContactRadius,
+          )
+        : nearby
+    ).slice(0, 1);
   if (effect === 'bijuu_beam') {
     const rays = selectBijuuDirections(self, nearby, aspect);
     return nearby
@@ -135,8 +178,17 @@ function selectAttackTargets(self, actors, effect, aspect) {
   }
   return nearby
     .filter((actor) => {
-      return inAttackArea(self, nearby[0], actor, effect, aspect);
+      return inAttackArea(self, fixedAim || nearby[0], actor, effect, aspect);
     })
     .slice(0, rules.maximumAreaTargets);
 }
-module.exports = { isAreaAttack, selectAttackTargets, inAttackArea, selectBijuuDirections };
+module.exports = {
+  closestMimicTarget,
+  isAreaAttack,
+  selectAttackTargets,
+  inAttackArea,
+  selectBijuuDirections,
+  validAttackAim,
+  equationAim,
+  equationArea,
+};

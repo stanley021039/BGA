@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ghidorahMouthOpenings } = require('../src/services/boss-mouths.js');
 const { ghidorahMouthsFor } = require('../src/services/boss-mouths.js');
+const { ghidorahStrikeHeads } = require('../src/services/boss-mouths.js');
 test('each evolved body has its own aligned jaw anchors and valid bounded crop paths', () => {
   assert.notDeepEqual(ghidorahMouthsFor(1), ghidorahMouthsFor(2));
   assert.notDeepEqual(ghidorahMouthsFor(2), ghidorahMouthsFor(3));
@@ -28,7 +29,7 @@ test('beam jaws follow each authoritative head wave, close after release and rej
       const plan = bossAttackPlan(spec, { x: 20, y: 65 }, { x: 55, y: 65 });
       const strikes = plan.map((s) => ({
         at: s.at,
-        heads: s.spec.head !== undefined ? [s.spec.head] : s.zones.length >= 3 ? [0, 1, 2] : [1],
+        heads: ghidorahStrikeHeads(s.spec, s.zones.length),
       }));
       for (const strike of strikes) {
         const open = ghidorahMouthOpenings(strikes, strike.at, spec.windup);
@@ -45,6 +46,11 @@ test('beam jaws follow each authoritative head wave, close after release and rej
 });
 
 test('individual head charging stays bounded and does not animate unrelated heads', () => {
+  assert.deepEqual(ghidorahStrikeHeads({}, 2), [0, 2]);
+  assert.deepEqual(
+    ghidorahMouthOpenings([{ at: 1000, heads: ghidorahStrikeHeads({}, 2) }], 1000, 700),
+    [1, 0, 1],
+  );
   const strikes = [
     { at: 1000, heads: [0] },
     { at: 2500, heads: [2] },

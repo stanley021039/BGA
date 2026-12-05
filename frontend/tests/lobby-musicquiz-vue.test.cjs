@@ -355,6 +355,7 @@ test('server KDA and measured central passage survive the real Vue contract; old
 test('all boss abilities and settled hits survive the actual lobby contract without becoming player barrage', () => {
   const { createLobby } = require('../../src/rooms/lobby'),
     { bosses } = require('../../src/rooms/scene-bosses');
+  const allAbilities = require('../../public/shared/boss-abilities.json');
   const read = loader()(path.join(__dirname, '../src/contracts/lobby.ts')).readLobbySnapshot;
   for (const spec of bosses) {
     let clock = 1000;
@@ -373,13 +374,35 @@ test('all boss abilities and settled hits survive the actual lobby contract with
     clock = 6700;
     lobby.view(user);
     clock = 7900;
-    for (const ability of spec.abilities) {
+    if (spec.id === 'all-for-one') {
+      const queued = read({ ...lobby.view(user), serverNow: clock });
+      const intent = queued.visitors.find((visitor) => visitor.id === id).bossIntent;
+      assert.ok(intent);
+      assert.equal(
+        queued.attacks.some((attack) => attack.fromId === id),
+        false,
+      );
+      clock = intent.until + 1;
+      const released = read({ ...lobby.view(user), serverNow: clock });
+      const event = released.attacks.find((attack) => attack.fromId === id);
+      assert.equal(event.effect, intent.effect);
+      assert.equal(event.slot, 'q');
+      continue;
+    }
+    const parts = allAbilities.filter((a) => a.boss === spec.id && a.part);
+    for (const ability of parts.length ? parts : spec.abilities) {
       let raw = lobby.view(user);
       raw.serverNow = clock;
       const parsed = read(raw),
         event = parsed.attacks.filter((a) => a.fromId === id).at(-1);
       assert.equal(event.effect, ability.id);
       assert.equal(event.slot, ability.slot);
+      if (ability.part) {
+        const { bossParts } = parsed.visitors.find((visitor) => visitor.id === id);
+        assert.equal(bossParts.length, 5);
+        const part = bossParts.find((entry) => entry.part === ability.part);
+        assert.deepEqual([event.fromX, event.fromY], [part.x, part.y]);
+      }
       clock += ability.windup + ability.duration;
       raw = lobby.view(user);
       raw.serverNow = clock;
@@ -982,4 +1005,44 @@ test('boss immunity and rainbow companion metadata survive snapshots and reject 
   raw.visitors[0].bearCompanion.index = 0;
   raw.visitors[0].bearCompanion.remainingMs = 3001;
   assert.throws(() => read(raw));
+});
+
+test('new loadout casts keep real hook, tops, healing and wall markers valid in the lobby contract', () => {
+  const { createLobby } = require('../../src/rooms/lobby');
+  const read = loader()(path.join(__dirname, '../src/contracts/lobby.ts')).readLobbySnapshot;
+  let now = 1000;
+  const lobby = createLobby(
+    () => now,
+    undefined,
+    () => 0.5,
+    undefined,
+    { training: true },
+  );
+  const caster = { id: 'a', display_name: 'Caster' };
+  const original = lobby.view(caster).visitors[0];
+  const aim = { x: original.x < 40 ? 0 : 100, y: original.y };
+  const use = (slot, effect, aim) =>
+    read({
+      ...lobby.attack(caster, {
+        slot,
+        effect,
+        aim,
+        requestId: 'verify-' + effect.replaceAll('_', '-'),
+        aspectRatio: 1,
+      }),
+      serverNow: now,
+    }).attacks.find((event) => event.effect === effect);
+  lobby.move(caster, { x: 12, y: 48 });
+  now += 4000;
+  const hook = use('w', 'grappling_hook_alt', { x: 0, y: 48 });
+  assert.equal(hook.until - hook.at, 900);
+  assert.equal(hook.hits[0].phase, 'hook-wall');
+  assert.equal(hook.hits[0].damage, 0);
+  assert.equal(use('q', 'orbiting_tops').until - now, 1800);
+  assert.equal(use('e', 'nicoco_mimic').damage, 0);
+  lobby.training(caster, 'refill', 'classic');
+  assert.equal(use('r', 'archangel_breath_alt').until - now, 5300);
+  now += 6000;
+  lobby.training(caster, 'refill', 'classic');
+  assert.equal(use('r', 'zero_equation_alt', aim).until - now, 4400);
 });

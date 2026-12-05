@@ -12,7 +12,13 @@ function fixture(random = () => 0, expanded = false) {
     pickupScope: () => scope,
     canCollect: (id) => scope !== 'spectator-match' || id === 'a',
   };
-  const pickups = createLobbyPickups(() => time, random, arena, covers, expanded);
+  const pickups = createLobbyPickups(
+    () => time,
+    random,
+    arena,
+    () => (scope === 'lobby' ? [] : covers),
+    expanded,
+  );
   const actor = (id = 'a') => ({ id, x: 50, y: 50, health: 50, maxHealth: 100, seenAt: time });
   const a = actor();
   function at(t, bodies = [a]) {
@@ -37,6 +43,45 @@ function fixture(random = () => 0, expanded = false) {
     },
   };
 }
+test('ambient lobby supports all five pickup kinds without spawning inside the carousel', () => {
+  for (const [roll, kind] of [
+    [0, 'health'],
+    [0.21, 'speed'],
+    [0.41, 'shield'],
+    [0.61, 'sword'],
+    [0.81, 'energy'],
+  ]) {
+    const f = fixture(() => roll);
+    f.scope('lobby');
+    f.at(1001);
+    const item = f.spawn();
+    assert.equal(item.kind, kind);
+    assert.ok(item.y >= 68 && item.y <= 92);
+    Object.assign(f.a, { x: item.x, y: item.y, energy: 20 });
+    f.at(f.time + 1);
+    assert.equal(f.pickups.view().pickups.length, 0);
+    assert.equal(f.a.lastPickup.kind, kind);
+    if (kind === 'energy') assert.equal(f.a.energy, 45);
+    if (kind === 'health') assert.equal(f.a.health, 75);
+  }
+});
+test('expanded arena lobby and training do not spawn ambient items outside rounds', () => {
+  for (const options of [{ expandedMap: true }, { training: true }]) {
+    let time = 1000;
+    const lobby = createLobby(
+      () => time,
+      undefined,
+      () => 0.4,
+      undefined,
+      options,
+    );
+    const user = { id: 'x', display_name: 'X' };
+    lobby.view(user);
+    time += 12000;
+    assert.deepEqual(lobby.view(user).arena.pickups, []);
+    assert.equal(lobby.view(user).arena.nextPickupAt, 0);
+  }
+});
 test('pickups spawn at 8–12s intervals, cap at three, avoid covers and use a bounded lifetime', () => {
   let seed = 9345;
   const f = fixture(() => {
@@ -197,7 +242,7 @@ test('pickup shield reduces real combat damage by 30% and stops exactly at expir
   combat.reset(b, 2001);
   assert.equal(b.pickupShieldUntil, 0);
 });
-test('real lobby spawns pickups only while an arena round is active', () => {
+test('real lobby spawns floor pickups and resets them on arena scope changes', () => {
   let time = 1000;
   const lobby = createLobby(
     () => time,
@@ -210,7 +255,10 @@ test('real lobby spawns pickups only while an arena round is active', () => {
   lobby.view(b);
   time += 10000;
   const idle = lobby.view(a).arena;
-  assert.deepEqual([idle.pickups, idle.covers, idle.hazards, idle.nextPickupAt], [[], [], [], 0]);
+  assert.equal(idle.pickups.length, 1);
+  assert.ok(idle.nextPickupAt > time);
+  assert.ok(idle.pickups.every((p) => p.y >= 68 && p.y <= 92));
+  assert.deepEqual([idle.covers, idle.hazards], [[], []]);
   lobby.arena(a, { action: 'team', team: 'red' });
   lobby.arena(b, { action: 'team', team: 'blue' });
   const started = lobby.arena(a, { action: 'start', mode: 'pk' }).arena;
@@ -221,10 +269,8 @@ test('real lobby spawns pickups only while an arena round is active', () => {
   time = running.match.endsAt;
   const ended = lobby.view(a).arena;
   assert.equal(ended.match.phase, 'finished');
-  assert.deepEqual(
-    [ended.pickups, ended.covers, ended.hazards, ended.nextPickupAt],
-    [[], [], [], 0],
-  );
+  assert.deepEqual([ended.pickups, ended.covers, ended.hazards], [[], [], []]);
+  assert.ok(ended.nextPickupAt > time);
 });
 test('arrival time accounts for immobilization and paths that finish before the next update', () => {
   const f = fixture(),

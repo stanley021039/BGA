@@ -8,6 +8,20 @@ const characters = require('../src/profiles/appearance').builtinCharacters.map((
 }));
 const alice = { id: 'human-alice', display_name: 'Alice' },
   bob = { id: 'human-bob', display_name: 'Bob' };
+test('arena bot additions balance both humans and existing bots, while updates preserve manual team choice', () => {
+  const { lobby } = fixture({ expandedMap: true });
+  lobby.arena(alice, { action: 'team', team: 'red' });
+  lobby.arena(bob, { action: 'team', team: 'red' });
+  const expected = ['blue', 'blue', 'blue', 'red', 'blue'];
+  for (const team of expected) {
+    const added = lobby.bots(alice, { action: 'add', team: 'red' }).bots.at(-1);
+    assert.equal(added.team, team);
+    assert.equal(added.mode, 'attack');
+  }
+  const bot = lobby.bots(alice).bots[0];
+  const updated = lobby.bots(alice, { action: 'update', id: bot.id, team: 'red' });
+  assert.equal(updated.bots.find((b) => b.id === bot.id).team, 'red');
+});
 function fixture(options = {}) {
   let clock = 1000;
   return {
@@ -125,7 +139,7 @@ test('active bots still damage bosses while bosses prioritise the human player',
   lobby.move(alice, { x: 95, y: 15 });
   advance(10000);
   lobby.view(alice);
-  const bot = lobby.bots(alice, { action: 'add', mode: 'attack', q: 'beam', e: 'beam' }).bots[0];
+  const bot = lobby.bots(alice, { action: 'add', mode: 'attack', q: 'beam', e: 'barrage' }).bots[0];
   const boss = lobby.bosses(alice, { action: 'add', bossId: 'arkveld' }).bosses[0];
   let botHit = false,
     bossHit = false;
@@ -171,6 +185,50 @@ test('arena bots join a selected team ready, and cannot be changed during the ma
     code: 'ARENA_LOCKED',
   });
 });
+
+for (const mode of ['pk', 'team', 'brawl'])
+  test(`${mode} rematch keeps persistent bots ready while humans must confirm again`, () => {
+    const { lobby, advance } = fixture({ requireReady: true, expandedMap: true });
+    lobby.arena(alice, { action: 'team', team: 'red' });
+    const bot = lobby.bots(alice, { action: 'add', team: 'blue' }).bots[0];
+    lobby.arena(alice, { action: 'ready', ready: true });
+    const started = lobby.arena(alice, {
+      action: 'start',
+      mode,
+      matchId: null,
+      durationSeconds: 60,
+      mapId: 1,
+    });
+    for (let i = 0; i < 13; i++) {
+      advance(5000);
+      lobby.view(alice);
+    }
+    const ended = lobby.view(alice);
+    assert.equal(ended.arena.match.phase, 'finished');
+    assert.equal(ended.arena.teams.find((row) => row.id === bot.id)?.ready, true);
+    assert.equal(ended.arena.teams.find((row) => row.id === alice.id)?.ready, false);
+    assert.throws(
+      () =>
+        lobby.arena(alice, {
+          action: 'start',
+          mode,
+          matchId: started.arena.match.id,
+          durationSeconds: 60,
+          mapId: 1,
+        }),
+      { code: 'ARENA_NOT_READY' },
+    );
+    lobby.arena(alice, { action: 'ready', ready: true });
+    const next = lobby.arena(alice, {
+      action: 'start',
+      mode,
+      matchId: started.arena.match.id,
+      durationSeconds: 60,
+      mapId: 1,
+    });
+    assert.equal(next.arena.match.phase, 'running');
+    assert.ok(next.arena.match.players.some((row) => row.id === bot.id));
+  });
 
 for (const mode of ['pk', 'team', 'brawl'])
   test(`${mode} countdown keeps bot position, movement goal and interpolation stationary until start`, () => {
@@ -224,3 +282,26 @@ for (const mode of ['pk', 'team', 'brawl'])
     }
     assert.ok(resumed, 'AI resumes after the full countdown');
   });
+
+test('random locks are stored per bot and survive unrelated updates', () => {
+  const { lobby } = fixture();
+  const first = lobby.bots(alice, { action: 'add', randomLocks: ['entrance', 'q', 'q'] }).bots[0];
+  const second = lobby.bots(alice, { action: 'add', randomLocks: ['r'] }).bots[1];
+  assert.deepEqual(first.randomLocks, ['q', 'entrance']);
+  assert.deepEqual(second.randomLocks, ['r']);
+  const update = lobby.bots(alice, { action: 'update', id: first.id, mode: 'idle' });
+  assert.deepEqual(update.bots.find((bot) => bot.id === first.id).randomLocks, ['q', 'entrance']);
+  assert.throws(() => lobby.bots(bob, { action: 'update', id: first.id, randomLocks: [] }), {
+    code: 'BOT_NOT_OWNED',
+  });
+  assert.throws(
+    () => lobby.bots(alice, { action: 'update', id: first.id, randomLocks: ['image'] }),
+    {
+      code: 'INVALID_SCENE_BOT',
+    },
+  );
+  lobby.bots(alice, { action: 'update', id: first.id, randomLocks: [] });
+  const stored = lobby.bots(alice).bots;
+  assert.deepEqual(stored[0].randomLocks, []);
+  assert.deepEqual(stored[1].randomLocks, ['r']);
+});

@@ -1,10 +1,14 @@
 const bossAilments = require('./boss-ailments');
+const bossPassives = require('./boss-passives');
 const { rules: pickupRules } = require('./lobby-pickups');
 const { profile } = require('./archetypes');
 const { HttpError } = require('../http/errors');
 const { attackKind } = require('./attack-kind');
 const rules = require('../../public/shared/scene-rules.json');
 const energy = require('./scene-energy');
+const { mimicRecovery } = energy;
+const shadowClones = require('./shadow-clones');
+const bossSeals = require('./boss-seals');
 const bossInteractions = require('./boss-interactions');
 const { strength: bossStrength } = require('../../public/shared/boss-rules.json');
 const { passageTarget } = require('../../frontend/src/engines/scene-path.js');
@@ -28,6 +32,7 @@ function authorSpeed(actor, time = actor.combatAt || 0) {
     (actor.bossSpeed || 1) *
     (actor.bossId ? phaseStats(actor).speed * bossStrength.speedMultiplier : 1) *
     bossInteractions.burstSpeed(actor, time) *
+    bossPassives.speed(actor, time) *
     (time < (actor.bossBlessingUntil || 0) ? 1.08 : 1)
   );
 }
@@ -44,8 +49,11 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     (actor.bossHealthMultiplier || 1) *
     (actor.authorBonus ? rules.authorBonus.healthMultiplier : 1) *
     (actor.guanyinActive ? rules.guanyinBonus.multiplier : 1) *
+    (actor.archangelActive ? rules.archangelBreath.maximumMultiplier : 1) *
     profile(actor).health;
   function reset(actor, time) {
+    delete actor.bossPassive;
+    delete actor.bossPhaseBursts;
     if (actor.bossId) {
       bossInteractions.resetBossInteractions(actor);
       actor.bossPhase = 1;
@@ -53,6 +61,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     }
     actor.bossBlessingUntil = 0;
     actor.bossIntent = null;
+    actor.bossBlinkOrigin = null;
+    actor.copyFollowUpUntil = 0;
+    actor.lastCopiedFamily = undefined;
     actor.energy ||= 0;
     actor.energyWalkMs = 0;
     actor.lifeId = (actor.lifeId || 0) + 1;
@@ -60,11 +71,20 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     contributions.delete(actor);
     actor.guanyinUntil = 0;
     actor.guanyinActive = false;
+    actor.archangelActive = false;
+    actor.archangelBreath = null;
+    actor.mimicUntil = 0;
+    actor.mimicAppearance = null;
+    actor.shadowClones = [];
+    actor.mineGroups = [];
+    actor.mineSlowUntil = 0;
+    actor.frenzy = null;
     actor.excaliburUntil = 0;
     actor.baseMaxHealth =
       (rules.health.min + Math.floor(random() * (rules.health.max - rules.health.min + 1))) *
       rules.unitScale;
     actor.maxHealth = actor.health = Math.round(actor.baseMaxHealth * healthFactor(actor));
+    bossSeals.scatterSeals(actor, time, random, policy.sealPosition);
     actor.respawnAt = 0;
     actor.shieldUntil = 0;
     actor.shieldResidualUntil = 0;
@@ -112,22 +132,43 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     actor.lastHitAt = time;
   }
   function advance(actor, time) {
-    if (actor.kind === 'fragment') return;
+    if (['fragment', 'clone', 'seal-part'].includes(actor.kind)) return;
     // Settle an expiring health modifier at its real boundary, even after a late poll.
-    if (actor.guanyinActive && time > actor.guanyinUntil) advance(actor, actor.guanyinUntil);
+    const scaleBoundary = Math.min(
+      actor.guanyinActive ? actor.guanyinUntil : Infinity,
+      actor.archangelActive ? actor.archangelBreath.until : Infinity,
+    );
+    if (time > scaleBoundary) advance(actor, scaleBoundary);
     actor.combatAt = time;
     const entitled = !!authorBonus(actor.id, actor);
     if (actor.health === undefined) {
       actor.authorBonus = entitled;
       reset(actor, time);
     }
+    bossSeals.advanceSeals(actor, time, policy.sealTravel);
     while (actor.health > 0) {
-      const next = ['drillDot', 'ordinaryDot', 'amaterasuDot']
+      const next = ['drillDot', 'ordinaryDot', 'amaterasuDot', 'archangelBreath']
         .filter((key) => actor[key])
         .sort((a, b) => actor[a].nextAt - actor[b].nextAt)[0];
       const dot = actor[next];
       if (!dot || dot.nextAt > time) break;
       const at = dot.nextAt;
+      if (next === 'archangelBreath') {
+        if (at >= actor.regenBlockedUntil)
+          actor.health = Math.min(
+            actor.maxHealth,
+            actor.health +
+              Math.round(
+                actor.maxHealth *
+                  rules.archangelBreath.healFractionPerTick *
+                  bossAilments.healingFactor(actor, at) *
+                  mimicRecovery(actor, at),
+              ),
+          );
+        dot.nextAt += 1000;
+        if (dot.nextAt > dot.until) dot.nextAt = Infinity;
+        continue;
+      }
       if (next === 'amaterasuDot') {
         const owner = dot.from.energyActor || dot.from;
         if (
@@ -187,7 +228,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       actor.y = actor.targetY = 15 + random() * 75;
       actor.teleportId = (actor.teleportId || 0) + 1;
     }
-    if (actor.health > 0) {
+    if (actor.health > 0 && !bossSeals.isSealed(actor)) {
       // The first tick may occur exactly when the burn lock expires. Do not
       // bank healing ticks from the five seconds in which healing was blocked.
       const blockedUntil = actor.regenBlockedUntil || 0;
@@ -201,6 +242,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
         const modifiers = [
           [actor.guanyinUntil || 0, rules.guanyinBonus.multiplier],
           [actor.regenBuffUntil || 0, 1.1],
+          [actor.mimicUntil || 0, rules.utilitySkills.nicoco_mimic.recoveryMultiplier],
         ];
         const boundaries = [
           ...new Set([
@@ -242,13 +284,23 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     // Live redemption changes scale the current health ratio, never refill a
     // wounded player or stack another multiplier on repeated polls/redemptions.
     syncScale(actor, time, entitled);
+    if (time >= actor.archangelBreath?.until) actor.archangelBreath = null;
+    if (time >= (actor.mimicUntil || 0)) actor.mimicAppearance = null;
+    if (time >= actor.frenzy?.until) actor.frenzy = null;
+    shadowClones.advanceShadowClones(actor, time, random, policy.cloneClip?.(actor));
   }
   function syncScale(actor, time, entitled = actor.authorBonus) {
     const active = actor.health > 0 && time < (actor.guanyinUntil || 0);
-    if (actor.authorBonus !== entitled || actor.guanyinActive !== active) {
+    const archangel = actor.health > 0 && time < (actor.archangelBreath?.until || 0);
+    if (
+      actor.authorBonus !== entitled ||
+      actor.guanyinActive !== active ||
+      actor.archangelActive !== archangel
+    ) {
       const fraction = actor.health / actor.maxHealth;
       actor.authorBonus = entitled;
       actor.guanyinActive = active;
+      actor.archangelActive = archangel;
       actor.maxHealth = Math.round(actor.baseMaxHealth * healthFactor(actor));
       actor.health = Math.round(actor.maxHealth * fraction);
     }
@@ -266,31 +318,41 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       (kind === 'shield' ? rules.shield.guardResidualDurationMs : rules.shield.residualDurationMs);
     return { damage: 0, critical: false };
   }
-  function cast(actor, effect, time) {
+  function cast(actor, effect, time, appearance) {
     effect = attackKind(effect);
+    if ((damageMultipliers.get(effect) || 0) > 0 || effect === 'hostile_takeover')
+      actor.mimicAppearance = null;
+    if (effect === 'nicoco_mimic') {
+      actor.mimicUntil = time + rules.utilitySkills.nicoco_mimic.durationMs;
+      actor.mimicAppearance = appearance || null;
+    }
     if (effect === 'gate_of_heroes') {
       actor.heroFlightUntil = time + rules.heroLanding.delayMs;
       freeze(actor, time, rules.heroLanding.delayMs);
       protect(actor, time);
     }
-    if (effect === 'reaper_seal') {
-      actor.health = Math.max(
-        1,
-        actor.health - Math.ceil(actor.health * rules.reaperSeal.currentHealthCost),
-      );
-      actor.lastHitAt = actor.regenAt = time;
-    }
-    if (effect === 'gate_of_babylon') {
-      actor.health = Math.max(
-        1,
-        actor.health - Math.ceil(actor.health * rules.babylon.currentHealthCost),
-      );
-      actor.lastHitAt = actor.regenAt = time;
-    }
+    if (effect === 'reaper_seal')
+      spendHealth(actor, time, Math.ceil(actor.health * rules.reaperSeal.currentHealthCost));
+    if (effect === 'gate_of_babylon')
+      spendHealth(actor, time, Math.ceil(actor.health * rules.babylon.currentHealthCost));
 
     if (effect === 'excalibur') actor.excaliburUntil = time + rules.excaliburGuard.durationMs;
+    if (effect === 'archangel_breath') {
+      actor.archangelBreath = {
+        nextAt: time + 1000,
+        until: time + rules.archangelBreath.seconds * 1000,
+      };
+      syncScale(actor, time);
+    }
+  }
+  function spendHealth(actor, time, amount) {
+    const cost = Math.min(actor.health - 1, amount);
+    actor.health -= capBossDamage(actor, cost, time);
+    if (actor.bossId) advanceBossPhase(actor, time, random);
+    actor.lastHitAt = actor.regenAt = time;
   }
   function freeze(actor, time, duration = 1000) {
+    if (actor.kind === 'seal-part' || bossSeals.isSealed(actor)) return 0;
     duration = bossInteractions.paralysisDuration(actor, time, duration);
     if (!duration) return 0;
     actor.immobileUntil = Math.max(actor.immobileUntil || 0, time + duration);
@@ -299,6 +361,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     return duration;
   }
   function trapEquation(actor, id, time = actor.combatAt || 0) {
+    if (actor.kind === 'clone') return;
     if (actor.bossId) {
       actor.bossEquationUntil = time + bossInteractions.rules.weaknessMs;
       return;
@@ -365,8 +428,10 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     if (time < (actor.immobileUntil || 0))
       throw new HttpError(409, 'SCENE_IMMOBILIZED', '暫時無法移動');
   }
-  function canCast(actor, time) {
+  function canCast(actor, time, forced = false) {
     alive(actor);
+    if (!forced && time < (actor.frenzy?.until || 0))
+      throw new HttpError(409, 'SCENE_FRENZY', '狂亂中，由角色暫時自動攻擊');
     if (time < (actor.stasisUntil || 0))
       throw new HttpError(409, 'SCENE_TIME_STOPPED', '時間暫停中');
     if (time < (actor.heroFlightUntil || 0))
@@ -436,10 +501,21 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     firstContact = false,
   ) {
     effect = attackKind(effect);
-    if (!actor.health || actor.kind === 'fragment') return;
+    if (!actor.health || actor.kind === 'fragment' || actor.kind === 'clone') return;
     const owner = from.energyActor || from;
     const valid = owner.health > 0 && (!from.energyActor || owner.lifeId === from.energyLifeId);
     const controllable = !bossInteractions.immune(actor, time);
+    if (effect === 'hostile_takeover' && !actor.bossId && controllable && valid)
+      actor.frenzy = {
+        fromId: owner.id,
+        until: time + rules.utilitySkills.hostile_takeover.durationMs,
+        nextAt: time + 140,
+      };
+    if (effect === 'green_fur_mines' && controllable)
+      actor.mineSlowUntil = Math.max(
+        actor.mineSlowUntil || 0,
+        time + rules.utilitySkills.green_fur_mines.slowMs,
+      );
     if (effect === 'chain_lightning' && random() < 0.1) freeze(actor, time, 1000);
     if (
       ['tidal_blades', 'magnetic_disc'].includes(effect) &&
@@ -616,8 +692,19 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
   }
   function targets(actors) {
     return [...actors].flatMap((actor) =>
-      actor.fragment && actor.health > 0 ? [actor, actor.fragment] : [actor],
+      bossSeals.isSealed(actor)
+        ? bossSeals.partsFor(actor).filter(bossSeals.activePart)
+        : actor.health > 0
+          ? [actor, ...(actor.fragment ? [actor.fragment] : []), ...(actor.shadowClones || [])]
+          : [actor],
     );
+  }
+  function spawnClones(actor, time) {
+    const base =
+      actor.baseMaxHealth *
+      (actor.authorBonus ? rules.authorBonus.healthMultiplier : 1) *
+      profile(actor).health;
+    shadowClones.spawnShadowClones(actor, time, random, base, policy.cloneClip?.(actor));
   }
   function rollBabylonDamage(actor) {
     const reference =
@@ -626,6 +713,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     return Math.round(reference / (actor.authorBonus ? 1 : rules.authorBonus.damageMultiplier));
   }
   function canHit(from, to, time, effect) {
+    if (from.frenzyBy && (to.ownerId || to.id) === from.frenzyBy) return false;
+    if (bossSeals.isSealed(to) || (to.kind === 'seal-part' && !bossSeals.activePart(to)))
+      return false;
     return policy.canHit?.(from, to, time, attackKind(effect)) ?? true;
   }
   function canContinueCast(source, actor, time) {
@@ -750,25 +840,48 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
                 ? 1 - (rules.excaliburGuard.reductionPercent / 100) * (1 - pierce)
                 : 1),
           );
+    const passiveIncoming = bossPassives.incoming(to, time);
+    const passiveOutgoing = bossPassives.outgoing(caster, time, effect);
+    const adjusted = Math.round(rawDamage * passiveIncoming * passiveOutgoing);
     const damage = capBossDamage(
       to,
       effect === 'zero_equation'
-        ? Math.min(rawDamage, Math.max(0, to.health - 1))
+        ? Math.min(adjusted, Math.max(0, to.health - 1))
         : effect === 'shaohua_devour'
-          ? Math.round(rawDamage * outgoing)
-          : rawDamage,
+          ? Math.min(
+              Math.round(adjusted * outgoing),
+              to.bossId || to.kind === 'seal-part' ? Math.floor(to.health * 0.5) : Infinity,
+            )
+          : adjusted,
       time,
       from.bossBarBudget,
     );
     const weakened =
       damage > 0 &&
-      (cover < 1 ||
+      (passiveIncoming < 1 ||
+        cover < 1 ||
         susanooGuard < 1 ||
         (effect !== 'shaohua_devour' &&
           (blockedPercent > 0 ||
             profile(to).defense < 1 ||
             time < (to.pickupShieldUntil || 0) ||
             time < (to.excaliburUntil || 0))));
+    if (to.kind === 'clone') {
+      const applied = Math.min(to.health, damage);
+      to.health -= applied;
+      return { damage: applied, critical, ...(weakened && { weakened }) };
+    }
+    if (to.kind === 'seal-part') {
+      const owner = to.owner;
+      const budgeted = capBossDamage(owner, damage, time, from.bossBarBudget);
+      const applied = bossSeals.strikePart(to, budgeted);
+      if (applied > 0) {
+        energy.hit(from, to, effect, applied, phase);
+        owner.lastHitAt = owner.regenAt = time;
+        advanceBossPhase(owner, time, random);
+      }
+      return { damage: applied, critical, ...(weakened && { weakened }) };
+    }
     if (to.kind === 'fragment') {
       to.health = Math.max(0, to.health - damage);
       if (!to.health && to.owner.fragment === to && to.owner.health > 0) {
@@ -802,7 +915,12 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
           caster.health = Math.min(
             caster.maxHealth,
             caster.health +
-              Math.round(caster.maxHealth * 0.01 * bossAilments.healingFactor(caster, time)),
+              Math.round(
+                caster.maxHealth *
+                  0.01 *
+                  bossAilments.healingFactor(caster, time) *
+                  mimicRecovery(caster, time),
+              ),
           );
           from.healCount = count + 1;
         }
@@ -812,7 +930,12 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
         caster.health = Math.min(
           caster.maxHealth,
           caster.health +
-            Math.round(caster.maxHealth * 0.02 * bossAilments.healingFactor(caster, time)),
+            Math.round(
+              caster.maxHealth *
+                0.02 *
+                bossAilments.healingFactor(caster, time) *
+                mimicRecovery(caster, time),
+            ),
         );
       }
     }
@@ -830,6 +953,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       to.guardEnergy = { at: time, amount: Math.round((to.energy - before) * 10) / 10 };
     }
     policy.onDamage?.(from, to, time, Math.min(to.health, damage));
+    bossPassives.hit(from, to, time, Math.min(to.health, damage));
     to.health = Math.max(0, to.health - damage);
     advanceBossPhase(to, time, random);
     if (
@@ -939,6 +1063,14 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     actor.sealedUntil = 0;
     actor.ordinaryDot = null;
     actor.guanyinUntil = 0;
+    actor.archangelBreath = null;
+    actor.mimicUntil = 0;
+    actor.mimicAppearance = null;
+    actor.shadowClones = [];
+    actor.mineGroups = [];
+    actor.mineSlowUntil = 0;
+    actor.frenzy = null;
+    syncScale(actor, time);
     actor.excaliburUntil = 0;
     actor.regenBlockedUntil = 0;
     actor.fragment = null;
@@ -955,7 +1087,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     actor.wallRoute = [];
   }
   function environmentDamage(actor, time, fraction) {
-    if (!actor.health) return;
+    if (!actor.health || bossSeals.isSealed(actor)) return;
     const reduction = time < (actor.pickupShieldUntil || 0) ? 0.7 : 1;
     const damage = capBossDamage(
       actor,
@@ -1039,6 +1171,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
                   (actor.authorBonus ? rules.authorBonus.regenerationMultiplier : 1) *
                   (guanyin ? rules.guanyinBonus.multiplier : 1) *
                   (time < (actor.regenBuffUntil || 0) ? 1.1 : 1) *
+                  mimicRecovery(actor, time) *
                   bossAilments.healingFactor(actor, time),
               ),
             },
@@ -1059,7 +1192,8 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       immobileUntil: actor.immobileUntil || 0,
       guardFullMs: living ? Math.max(0, guardFullUntil - time) : 0,
       guardMs: living ? Math.max(0, guardUntil - time) : 0,
-      slowMultiplier:
+      slowMultiplier: Math.min(
+        time < (actor.mineSlowUntil || 0) ? rules.utilitySkills.green_fur_mines.slowMultiplier : 1,
         time < (actor.bossSlowUntil || 0)
           ? Math.min(
               1 - (actor.bossSlowPercent || 0) / 100,
@@ -1080,6 +1214,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
               : time < (actor.bijuuSlowUntil || 0)
                 ? 0.7
                 : rules.frost.speedMultiplier,
+      ),
       slowMs:
         living && time >= (actor.immobileUntil || 0)
           ? Math.max(
@@ -1090,6 +1225,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
                 actor.orangeSlowUntil || 0,
                 actor.bijuuSlowUntil || 0,
                 actor.bossSlowUntil || 0,
+                actor.mineSlowUntil || 0,
               ) - time,
             )
           : 0,
@@ -1097,6 +1233,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       hasteMs: living ? Math.max(0, (actor.hasteUntil || 0) - time) : 0,
       heroFlightUntil: actor.heroFlightUntil || 0,
       sealedUntil: actor.sealedUntil || 0,
+      ...(living && time < (actor.frenzy?.until || 0)
+        ? { frenzyMs: actor.frenzy.until - time }
+        : {}),
       ...(living && actor.kissedUntil > time ? { kissedUntil: actor.kissedUntil } : {}),
       ...(living && actor.equation ? { equationLocked: true } : {}),
       ...(living && includeStatus && actor.equation
@@ -1157,6 +1296,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     teleportCost,
     reset,
     environmentDamage,
+    spendHealth,
     advance,
     alive,
     protect,
@@ -1165,7 +1305,10 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     canContinueCast,
     view,
     freeze,
-    canControl: (actor, time) => !bossInteractions.immune(actor, time),
+    canControl: (actor, time) =>
+      actor.kind !== 'seal-part' &&
+      !bossSeals.isSealed(actor) &&
+      !bossInteractions.immune(actor, time),
     canMove,
     trapEquation,
     solveEquation,
@@ -1173,6 +1316,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     canTeleport,
     applyEffect,
     targets,
+    spawnClones,
     collect,
     cast,
     rollBabylonDamage,

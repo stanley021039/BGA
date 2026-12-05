@@ -2,6 +2,30 @@ import { bossStageSpec } from '../engines/boss-geometry.js';
 import { motionAllowed, watchMotionCancellation } from './motion-lifetime.js';
 import abilities from '../../../public/shared/boss-abilities.json' with { type: 'json' };
 const owners = new Set();
+// Passive reactions use the original body art, never a generic rune or aura.
+export function bossPassiveMotion(id) {
+  const poses = {
+    mutalith: ['translateY(-2px) scale(1.035,1.025)', 1900],
+    cthulhu: ['translateY(2px) scale(1.025,1.015)', 2900],
+    gatanozoa: ['translateY(2px) scale(1.025,.975)', 650],
+    arkveld: ['translateY(-2px) scale(1.055,1.01)', 1700],
+    greeza: ['translateX(2px) scale(.985,1.015)', 1500],
+    'hyper-zetton': ['translateY(1px) scale(.98,1.025)', 1900],
+    colossal: ['translateY(-1px) scale(1.025,1.015)', 2500],
+    'steel-behemoth': ['translateY(2px) rotate(-1deg)', 1400],
+    'orbital-mech': ['translateY(-3px) rotate(-0.75deg)', 2000],
+    'sealed-titan': ['translateY(1px) scale(1.02,.99)', 1750],
+    'prismatic-void': ['translateX(-2px) rotate(1.5deg) scale(.985,1.02)', 1800],
+    gyo: ['translateY(1px) scale(1.015,.99)', 2100],
+    'ghidorah-turtle': ['translateY(-1px) scale(1.02,1.015)', 2200],
+    'gleam-eyes': ['translateY(3px) rotate(1.5deg) scale(.99,.985)', 1800],
+    'dark-zagi': ['translateY(-2px) scale(1.035,1.01)', 1600],
+  };
+  const pose = poses[id];
+  return pose
+    ? { transform: pose[0], duration: pose[1], opacity: id === 'greeza' ? 0.62 : 1 }
+    : null;
+}
 export function bossMotionProfile(id) {
   if (id === 'gleam-eyes') return { gait: 'stalk', period: 1250, sway: 3.2, lift: 4 };
   if (id === 'dark-zagi') return { gait: 'float', period: 1650, sway: 1.4, lift: 6 };
@@ -10,6 +34,8 @@ export function bossMotionProfile(id) {
     return { gait: 'crawl', period: 2200, sway: 3.5, lift: 2 };
   if (['greeza', 'prismatic-void'].includes(id))
     return { gait: 'float', period: 2800, sway: 2, lift: 7 };
+  if (id === 'orbital-mech') return { gait: 'machine', period: 1460, sway: 1.1, lift: 2 };
+  if (id === 'all-for-one') return { gait: 'stalk', period: 1580, sway: 1.2, lift: 3 };
   if (id === 'steel-behemoth') return { gait: 'machine', period: 1600, sway: 0.7, lift: 1.5 };
   if (['arkveld', 'hyper-zetton'].includes(id))
     return { gait: 'stalk', period: 1050, sway: 2.5, lift: 4 };
@@ -28,6 +54,9 @@ export function createBossPuppet(node, id) {
     arrival = null,
     arrivalKey = 0,
     previousHealth,
+    passiveKey = '',
+    passiveMotion = null,
+    passiveAir = null,
     live = true;
   const parts = ['head', 'torso', 'lower'].map((part) =>
     node.querySelector('[data-boss-part="' + part + '"]'),
@@ -49,6 +78,8 @@ export function createBossPuppet(node, id) {
     attack?.cancel();
     hit?.cancel();
     arrival?.cancel();
+    passiveMotion?.cancel();
+    passiveAir?.cancel();
     owners.delete(node);
     release();
     node.removeAttribute('data-animated');
@@ -67,6 +98,52 @@ export function createBossPuppet(node, id) {
       return;
     }
     const phase = [1, 2, 3].includes(state.phase) ? state.phase : 1;
+    const passive = state.passive;
+    const nextPassive =
+      passive?.active || (passive?.charges || 0) > 0 ? phase + ':' + (passive.charges || 0) : '';
+    if (nextPassive !== passiveKey) {
+      passiveKey = nextPassive;
+      passiveMotion?.cancel();
+      passiveAir?.cancel();
+      passiveMotion = null;
+      passiveAir = null;
+      const pose = nextPassive && bossPassiveMotion(id);
+      if (pose) {
+        passiveMotion = animate(
+          node.querySelector('[data-boss-passive-motion]'),
+          [
+            { transform: 'translate(0,0) scale(1,1)', opacity: 1 },
+            { transform: pose.transform, opacity: pose.opacity, offset: 0.5 },
+            { transform: 'translate(0,0) scale(1,1)', opacity: 1 },
+          ],
+          { duration: pose.duration, iterations: Infinity, easing: 'ease-in-out' },
+          null,
+        );
+        passiveAir = animate(
+          node.querySelector('[data-boss-passive-air]'),
+          [
+            { transform: 'translateY(3px)', opacity: 0 },
+            {
+              transform: id === 'gyo' ? 'translateY(7px)' : 'translateY(-3px)',
+              opacity: 0.7,
+              offset: 0.25,
+            },
+            {
+              transform: id === 'gyo' ? 'translateY(15px)' : 'translateY(-13px)',
+              opacity: 0.3,
+              offset: 0.75,
+            },
+            { transform: id === 'gyo' ? 'translateY(23px)' : 'translateY(-20px)', opacity: 0 },
+          ],
+          {
+            duration: id === 'steel-behemoth' ? 1000 : 1800,
+            iterations: Infinity,
+            easing: 'ease-out',
+          },
+          null,
+        );
+      }
+    }
     const next = (state.moving ? 'walk' : 'idle') + phase;
     if (state.arrivalAt && arrivalKey !== state.arrivalAt && now - state.arrivalAt < 1000) {
       arrivalKey = state.arrivalAt;
@@ -119,10 +196,13 @@ export function createBossPuppet(node, id) {
       });
     }
     const intent = state.intent,
-      spec = bossStageSpec(
-        abilities.find((a) => a.id === intent?.effect),
-        intent?.attackRate === 1.3 ? 3 : intent?.attackRate === 1.15 ? 2 : 1,
-      );
+      spec =
+        id === 'all-for-one' && intent
+          ? { windup: intent.until - now, duration: 450, slot: intent.ultimate ? 'r' : 'q' }
+          : bossStageSpec(
+              abilities.find((a) => a.id === intent?.effect),
+              intent?.attackRate === 1.3 ? 3 : intent?.attackRate === 1.15 ? 2 : 1,
+            );
     if (spec && intent.until > now && intent.until !== castKey) {
       castKey = intent.until;
       attack?.cancel();

@@ -131,6 +131,36 @@
       "sourceSha256": "9ff779ed7f38584a36d16304850b5886c48a5cd8394e43bcc0195bad23757706",
       "sourceFile": "exec-8217d27e-ffba-4fcc-a18b-82e6fcfccaee.png",
       "prompt": "User-approved new Boss, native-imagegen three phase production sprites; see #410 design/provenance."
+    },
+    {
+      "id": "sealed-titan",
+      "name": "黑暗大法師",
+      "file": "boss-sealed-titan.webp",
+      "bytes": 38300,
+      "sourceSha256": "fe134a9a60130925e600b064af3ca7cd5ff491d537e60cb747ef9bb17b0ef88d",
+      "sha256": "5ec3ef5adeb2dcc3c65f1b60b2318155f57ed8e3b181bff3d00dc096e89f73bd",
+      "sourceFile": "exec-8270a30f-e4e2-499c-a983-cd241141bc59.png",
+      "prompt": "原創金甲封印巨像，暗紅無瞳狹眼、金色扇冠及紅紫護頰，透明背景。"
+    },
+    {
+      "id": "orbital-mech",
+      "name": "天帝鋼彈",
+      "file": "boss-orbital-mech.webp",
+      "bytes": 62244,
+      "sha256": "5de6631cabf77a425ad5a373fb59cff68f5f6db0940fca354ade84ce8a09ad12",
+      "sourceSha256": "08f43872a211d2e578fdfcde2807e37b7058d62340fc8594ef6d5691c21b4efe",
+      "sourceFile": "exec-d4e44e4d-c507-4578-8952-47ba68894668.png",
+      "prompt": "內建 ImageGen。延續選定的第 11 張三階段設計，在裝甲接縫、浮遊砲和主砲內加入冷色能量。"
+    },
+    {
+      "id": "all-for-one",
+      "name": "ALL FOR ONE",
+      "file": "boss-all-for-one.webp",
+      "bytes": 24136,
+      "sha256": "bd902a0ddb4c0d2e72209d11656c2351128f96ee2861911b8b3ea46aee3bf555",
+      "sourceSha256": "5dcc6f8b51de7a3d88135ffe8752409f71da1a0188007a69e77fd5f5813e5c32",
+      "sourceFile": "exec-e8460902-41ac-412f-b7e5-31fbc545f389.png",
+      "prompt": "內建 ImageGen。黑色三件式西裝、金屬呼吸面罩與張掌姿勢，透明全身立繪。"
     }
   ]
 }

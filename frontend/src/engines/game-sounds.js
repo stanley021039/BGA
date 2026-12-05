@@ -40,6 +40,7 @@ let GameSounds;
     'combat-critical',
     'combat-heavy',
     'combat-block',
+    'combat-pickup',
   ]);
   const quietCues = new Set(['shot', 'slam', 'nitro', 'skid']);
   function create({ now = () => Date.now(), maxSeen = 256, maxGapMs = 5000 } = {}) {

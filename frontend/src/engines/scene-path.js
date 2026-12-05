@@ -92,19 +92,26 @@ export function sceneWalkWithSpeed(
     orangeSlowMs = 0,
     bijuuSlowMs = 0,
     bossSlowMs = 0,
+    mineSlowMs = 0,
     bossSlowMultiplier = 1,
     speed = 1,
   },
 ) {
   if (elapsedMs <= 0) return { ...sceneWalk(from, target, 0, box), walkedMs: 0 };
-  if (strongSlowMs > 0 || orangeSlowMs > 0 || bijuuSlowMs > 0 || bossSlowMs > 0) {
+  if (strongSlowMs > 0 || orangeSlowMs > 0 || bijuuSlowMs > 0 || bossSlowMs > 0 || mineSlowMs > 0) {
     const boundaries = [
       ...new Set([
         0,
         elapsedMs,
-        ...[strongSlowMs, orangeSlowMs, bijuuSlowMs, bossSlowMs, slowMs, hasteMs].filter(
-          (n) => n > 0 && n < elapsedMs,
-        ),
+        ...[
+          strongSlowMs,
+          orangeSlowMs,
+          bijuuSlowMs,
+          bossSlowMs,
+          mineSlowMs,
+          slowMs,
+          hasteMs,
+        ].filter((n) => n > 0 && n < elapsedMs),
       ]),
     ].sort((a, b) => a - b);
     let current = { ...from },
@@ -113,7 +120,8 @@ export function sceneWalkWithSpeed(
     for (let i = 1; i < boundaries.length; i++) {
       const at = boundaries[i - 1],
         duration = boundaries[i] - at;
-      const factor =
+      const factor = Math.min(
+        at < mineSlowMs ? rules.utilitySkills.green_fur_mines.slowMultiplier : Infinity,
         at < strongSlowMs
           ? 0.5
           : at < orangeSlowMs
@@ -126,7 +134,8 @@ export function sceneWalkWithSpeed(
                   ? bossSlowMultiplier
                   : at < hasteMs
                     ? rules.bladeHaste.speedMultiplier
-                    : 1;
+                    : 1,
+      );
       result = sceneWalk(current, target, duration * speed * factor, box);
       const need = sceneWalk(current, target, 0, box).remainingMs / (speed * factor);
       walkedMs += Math.min(duration, need);

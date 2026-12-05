@@ -3,13 +3,33 @@ const { defaults, selectedImage } = require('./appearance');
 const { validatePingPreferences } = require('./pings');
 const attackEffects = new Set(require('../../public/shared/attack-effects.json').map((e) => e.id));
 const { fitsSlot } = require('../rooms/scene-energy');
+const { attackFamily } = require('../rooms/attack-kind');
 
 function getAttackSettings(db, userId) {
   const saved = savedProfile(db, userId).attackLoadout;
   const owned = new Set(require('../achievements/attack-rewards').ownedAttacks(db, userId));
+  const used = new Set();
+  const ordinary = (...options) => {
+    const id = options.find(
+      (id) => owned.has(id) && fitsSlot('q', id) && !used.has(attackFamily(id)),
+    );
+    if (id) used.add(attackFamily(id));
+    return id || '';
+  };
+  let q = ordinary(saved?.q);
+  let e = ordinary(saved?.e);
+  let w = ordinary(saved?.w);
+  q ||= ordinary('barrage', 'beam');
+  e ||= ordinary('beam', 'barrage');
+  if ((!q || !e) && w) {
+    if (!q) q = w;
+    else e = w;
+    w = '';
+  }
   return {
-    q: owned.has(saved?.q) && fitsSlot('q', saved.q) ? saved.q : 'barrage',
-    e: owned.has(saved?.e) && fitsSlot('e', saved.e) ? saved.e : 'beam',
+    q,
+    w,
+    e,
     r:
       saved?.r === ''
         ? ''
@@ -23,24 +43,30 @@ function setAttackSettings(db, userId, data) {
     !data ||
     typeof data !== 'object' ||
     Array.isArray(data) ||
-    Object.keys(data).some((k) => !['q', 'e', 'r'].includes(k)) ||
+    Object.keys(data).some((k) => !['q', 'w', 'e', 'r'].includes(k)) ||
     !attackEffects.has(data.q) ||
     !attackEffects.has(data.e) ||
     !fitsSlot('q', data.q) ||
     !fitsSlot('e', data.e) ||
+    (data.w !== undefined && data.w !== '' && !fitsSlot('w', data.w)) ||
     (data.r !== undefined && data.r !== '' && !fitsSlot('r', data.r))
   )
-    throw new HttpError(400, 'INVALID_ATTACK_LOADOUT', 'Q、E 請選普通招式，R 請選大招');
+    throw new HttpError(400, 'INVALID_ATTACK_LOADOUT', 'Q、W、E 請選普通招式，R 請選大招');
   const owned = new Set(require('../achievements/attack-rewards').ownedAttacks(db, userId));
-  const r = data.r === undefined ? getAttackSettings(db, userId).r : data.r;
-  if (!owned.has(data.q) || !owned.has(data.e) || (r && !owned.has(r)))
+  const previous = getAttackSettings(db, userId);
+  const r = data.r ?? previous.r;
+  const w = data.w ?? previous.w;
+  const ordinary = [data.q, w, data.e].filter(Boolean).map(attackFamily);
+  if (new Set(ordinary).size !== ordinary.length)
+    throw new HttpError(400, 'DUPLICATE_ATTACK_LOADOUT', 'Q、W、E 不可裝備相同招式或其異色');
+  if (!owned.has(data.q) || !owned.has(data.e) || (w && !owned.has(w)) || (r && !owned.has(r)))
     throw new HttpError(
       403,
       'ATTACK_REWARD_LOCKED',
       '此攻擊特效尚未解鎖，可透過抽卡、碎片兌換或兌換碼取得',
     );
   db.prepare('UPDATE users SET appearance=? WHERE id=?').run(
-    JSON.stringify({ ...savedProfile(db, userId), attackLoadout: { q: data.q, e: data.e, r } }),
+    JSON.stringify({ ...savedProfile(db, userId), attackLoadout: { q: data.q, w, e: data.e, r } }),
     userId,
   );
   return getAttackSettings(db, userId);

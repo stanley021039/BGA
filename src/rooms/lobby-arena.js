@@ -64,6 +64,7 @@ function createLobbyArena(
   requireReady = false,
   getMaps = () => [],
   onFinish = () => {},
+  isBot = () => false,
 ) {
   const profiles = new Map();
   function clearProfile(actor) {
@@ -116,7 +117,7 @@ function createLobbyArena(
         time >= match.endsAt ||
         !active(from.id) ||
         !active(targetId) ||
-        !canPair(from.id, targetId)
+        (!from.frenzyBy && !canPair(from.id, targetId))
       )
         return false;
     } else return !active(from.id) && !active(targetId);
@@ -155,6 +156,7 @@ function createLobbyArena(
     return from.slot === 'r' && multiplier === 0 ? coverDamage : multiplier;
   }
   function onHit(from, to, time, damage) {
+    if (from.frenzyBy && areAllies(from.id, to.ownerId || to.id)) return;
     if (
       !from.matchId ||
       !damage ||
@@ -170,6 +172,7 @@ function createLobbyArena(
     member(from.id).score++;
   }
   function onDamage(from, to, time, damage) {
+    if (from.frenzyBy && areAllies(from.id, to.ownerId || to.id)) return;
     if (
       !damage ||
       to.kind === 'fragment' ||
@@ -210,6 +213,7 @@ function createLobbyArena(
             .map((p) => p.id);
     match.scored.clear();
     for (const id of match.practiceBots || []) teams.delete(id);
+    for (const id of teams.keys()) if (visitors.has(id) && isBot(id)) ready.add(id);
     for (const actor of visitors.values()) {
       if (actor.matchId !== match.id) continue;
       actor.matchId = null;
@@ -423,6 +427,7 @@ function createLobbyArena(
     finish,
     attach,
     view,
+    mediaParticipants: () => (match?.phase === 'finished' ? match.players.map((p) => p.id) : []),
     pickupScope: () => (match?.phase === 'running' ? match.id : null),
     canCollect: (id, time) =>
       match?.phase === 'running' && time >= match.startedAt && time < match.endsAt && active(id),

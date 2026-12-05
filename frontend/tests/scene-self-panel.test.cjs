@@ -23,7 +23,7 @@ async function mount({ training = false, locked = false, loadFails = false } = {
   let failSave = false,
     failLoad = loadFails;
   const store = vue.reactive({
-    loadout: { q: 'barrage', e: 'beam', r: '' },
+    loadout: { q: 'barrage', w: '', e: 'beam', r: '' },
     ready: false,
     pending: false,
     message: '',
@@ -108,6 +108,8 @@ async function mount({ training = false, locked = false, loadFails = false } = {
         return {
           useAttackLoadoutStore: () => store,
           attackEffects: effects,
+          attackSlots: ['q', 'w', 'e', 'r'],
+          attackAlreadyEquipped: () => false,
           fitsAttackSlot: slotFit,
         };
       if (id.endsWith('stores/lobby')) return { useLobbyStore: () => lobby };
@@ -121,15 +123,19 @@ async function mount({ training = false, locked = false, loadFails = false } = {
             calls.push({ entrance: id });
           },
         };
+      if (id.endsWith('random-locks')) {
+        return { useRandomLockStore: () => ({ personal: [], training: [], toggle() {} }) };
+      }
       if (id.endsWith('effect-variants'))
         return {
+          orderedAttackEffects: effects,
           entranceEffectGroups: entranceEffects.map((e) => ({ original: e, versions: [e] })),
         };
       if (id.endsWith('random-effects'))
         return {
           randomAttacks(current, allowed) {
             assert.equal(allowed('locked'), training);
-            return { q: 'beam', e: 'barrage', r: 'ultimate' };
+            return { q: 'beam', w: '', e: 'barrage', r: 'ultimate' };
           },
           randomEntrance(current, allowed) {
             assert.equal(allowed('portal'), true);
@@ -153,13 +159,14 @@ async function mount({ training = false, locked = false, loadFails = false } = {
             };
           },
         };
-      const component = id.endsWith('UiField.vue')
-        ? Field
-        : id.endsWith('UiButton.vue')
-          ? Button
-          : id.endsWith('UiPanel.vue')
-            ? Panel
-            : Status;
+      const component =
+        id.endsWith('UiField.vue') || id.endsWith('RandomLoadoutField.vue')
+          ? Field
+          : id.endsWith('UiButton.vue')
+            ? Button
+            : id.endsWith('UiPanel.vue')
+              ? Panel
+              : Status;
       return { default: component };
     },
   });

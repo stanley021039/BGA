@@ -27,7 +27,7 @@ import type { InteractionSource } from '../services/interaction-source';
 import type { BarrageEvent } from '../contracts/social';
 import { entranceEffect } from '../services/entrance-effects';
 import { sceneApiPath } from '../services/scene-scope';
-type AttackSlot = 'q' | 'e' | 'r';
+type AttackSlot = 'q' | 'w' | 'e' | 'r';
 type Movement = { x: number; y: number } | { dx: number; dy: number };
 import { useLobbyBackgroundStore } from './lobby-background';
 // Lobby changes arrive over a server-sent stream (#322); polling slows to a
@@ -381,7 +381,7 @@ export const useLobbyStore = defineStore('lobby', () => {
   function step(dx: number, dy: number) {
     if (connected.value) void sync({ dx, dy });
   }
-  async function attack(slot: AttackSlot = 'q') {
+  async function attack(slot: AttackSlot = 'q', aim?: { x: number; y: number }) {
     if (!connected.value || attackJobs.has(slot) || disposed || document.hidden) return false;
     attackJobs.add(slot);
     attackPending.value = true;
@@ -393,6 +393,7 @@ export const useLobbyStore = defineStore('lobby', () => {
         requestId: crypto.randomUUID(),
         slot,
         builtinFrameId: BarrageFrames?.get().selected || 'default',
+        ...(aim ? { aim } : {}),
         aspectRatio: Math.max(0.2, Math.min(5, innerWidth / innerHeight)),
       });
       if (current(epoch, account)) {

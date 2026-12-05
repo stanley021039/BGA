@@ -30,13 +30,14 @@ function fixture(base, phase) {
   return { combat, boss, positions, add, system: createBossCombat(combat) };
 }
 
-test('all 117 Boss casts hit two separated players in one strike while a reachable safe player takes no damage', () => {
+test('every Boss cast can hit two separated players in one strike while a reachable safe player takes no damage', () => {
   for (const base of abilities)
-    for (const phase of [1, 2, 3]) {
+    for (const phase of base.part ? [1] : [1, 2, 3]) {
       const f = fixture(base, phase),
         spec = bossStageSpec(base, phase);
       const aim = { id: 'aim', x: 60, y: 70 };
-      const plan = bossAttackPlan(spec, f.boss, aim);
+      const event = f.system.prepare({ bossId: base.boss }, f.boss, base.id, aim, 0);
+      const plan = bossAttackPlan(spec, { x: event.fromX, y: event.fromY }, aim);
       const first = plan[0];
       let a, b, safe;
       for (let x = 6; x <= 94; x += 2)
@@ -59,7 +60,6 @@ test('all 117 Boss casts hit two separated players in one strike while a reachab
       const p1 = f.add('p1', a),
         p2 = f.add('p2', b),
         p3 = f.add('safe', safe);
-      const event = f.system.prepare({ bossId: base.boss }, f.boss, base.id, aim, 0);
       const at = first.at / rules.phases[phase - 1].attackRate;
       f.system.advance([event], f.positions, at - 1, () => {});
       assert.equal(p1.health, 1000000000, label + ' respects telegraph');
@@ -77,7 +77,8 @@ test('every Boss ultimate applies its special effects only on hit, with bounded 
       const f = fixture(base, phase),
         spec = bossStageSpec(base, phase),
         aim = { id: 'aim', x: 60, y: 70 };
-      const plan = bossAttackPlan(spec, f.boss, aim),
+      const event = f.system.prepare({ bossId: base.boss }, f.boss, base.id, aim, 0);
+      const plan = bossAttackPlan(spec, { x: event.fromX, y: event.fromY }, aim),
         strike = plan[0];
       let inside, outside;
       for (let x = 6; x <= 94; x += 2)
@@ -94,7 +95,6 @@ test('every Boss ultimate applies its special effects only on hit, with bounded 
         }
       const victim = f.add('hit', inside),
         safe = f.add('miss', outside);
-      const event = f.system.prepare({ bossId: base.boss }, f.boss, base.id, aim, 0);
       const at = strike.at / rules.phases[phase - 1].attackRate;
       const fx = strike.effects,
         label = `${base.id}/${phase}`;
@@ -137,16 +137,16 @@ test('AI Boss recovery is shorter in every phase, movement is faster and final s
     const f = fixture(abilities[0], phase),
       rate = rules.phases[phase - 1].attackRate;
     assert.ok(authorSpeed(f.boss) > 1.3 * rules.phases[phase - 1].speed);
-    for (const step of [0, 2]) {
+    for (const ultimate of [false, true]) {
       const state = {
         lifeId: f.boss.lifeId,
-        step,
-        pending: { until: 100 },
+        step: ultimate ? 3 : 0,
+        pending: { until: 100, ultimate },
         rate,
         moveAt: 1000000000,
       };
       driveBoss({ bossId: f.boss.bossId }, f.boss, { x: 60, y: 70 }, 100, state);
-      const old = ((step === 2 ? 4200 : 2600) * (phase === 3 ? 0.55 : 0.8)) / rate;
+      const old = ((ultimate ? 4200 : 2600) * (phase === 3 ? 0.55 : 0.8)) / rate;
       assert.ok(state.attackAt - 100 <= old * 0.7);
     }
   }

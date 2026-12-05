@@ -3,8 +3,29 @@ import { defineStore } from 'pinia';
 import { useSessionStore } from './session';
 import { requestJson } from '../services/http';
 import effects from '../../../public/shared/attack-effects.json';
-export type AttackSlot = 'q' | 'e' | 'r';
+export const ordinaryAttackSlots = ['q', 'w', 'e'] as const;
+export const attackSlots = [...ordinaryAttackSlots, 'r'] as const;
+export type AttackSlot = (typeof attackSlots)[number];
+export type AttackLoadout = Record<AttackSlot, string>;
 export const attackEffects = effects;
+const families = new Map(
+  effects.map((e) => [
+    e.id,
+    ('loadoutFamily' in e && e.loadoutFamily) ||
+      ('behaviorOf' in e && e.behaviorOf) ||
+      ('variantOf' in e && e.variantOf) ||
+      e.id,
+  ]),
+);
+export const attackFamily = (id: string) => families.get(id) || id;
+export function attackAlreadyEquipped(loadout: AttackLoadout, slot: AttackSlot, id: string) {
+  return (
+    slot !== 'r' &&
+    ordinaryAttackSlots.some(
+      (key) => key !== slot && attackFamily(loadout[key]) === attackFamily(id),
+    )
+  );
+}
 export const fitsAttackSlot = (slot: AttackSlot, id: string) => {
   const effect = effects.find((item) => item.id === id);
   return (
@@ -16,19 +37,23 @@ export const fitsAttackSlot = (slot: AttackSlot, id: string) => {
 export const useAttackLoadoutStore = defineStore('attack-loadout', () => {
   const session = useSessionStore(),
     identity = computed(() => session.user?.id || '');
-  const loadout = ref({ q: 'barrage', e: 'beam', r: '' }),
+  const loadout = ref<AttackLoadout>({ q: 'barrage', w: '', e: 'beam', r: '' }),
     ready = ref(false),
     pending = ref(false),
     message = ref('');
   let generation = 0,
     job: Promise<void> | null = null,
     controller: AbortController | null = null;
-  const valid = (v: unknown): v is { q: string; e: string; r: string } =>
+  const valid = (v: unknown): v is Omit<AttackLoadout, 'w'> & { w?: string } =>
     !!v &&
     typeof v === 'object' &&
-    (['q', 'e', 'r'] as const).every((slot) => {
+    attackSlots.every((slot) => {
       const id = (v as Record<string, unknown>)[slot];
-      return (slot === 'r' && id === '') || (typeof id === 'string' && fitsAttackSlot(slot, id));
+      return (
+        (slot === 'w' && id === undefined) ||
+        ((slot === 'w' || slot === 'r') && id === '') ||
+        (typeof id === 'string' && fitsAttackSlot(slot, id))
+      );
     });
   async function load() {
     if (ready.value || !identity.value) return;
@@ -41,7 +66,7 @@ export const useAttackLoadoutStore = defineStore('attack-loadout', () => {
         const result = await requestJson('/api/profile/attacks', { signal });
         if (epoch !== generation) return;
         if (!valid(result)) throw Error('攻擊設定格式不正確');
-        loadout.value = result;
+        loadout.value = { ...result, w: result.w ?? '' };
         ready.value = true;
         message.value = '';
       } catch (e) {
@@ -53,7 +78,7 @@ export const useAttackLoadoutStore = defineStore('attack-loadout', () => {
     })();
     return job;
   }
-  async function chooseAll(next: { q: string; e: string; r: string }) {
+  async function chooseAll(next: Omit<AttackLoadout, 'w'> & { w?: string }) {
     if (!ready.value || pending.value || !valid(next)) return;
     pending.value = true;
     message.value = '';
@@ -67,7 +92,7 @@ export const useAttackLoadoutStore = defineStore('attack-loadout', () => {
       });
       if (epoch !== generation) return;
       if (!valid(result)) throw Error('攻擊設定格式不正確');
-      loadout.value = result;
+      loadout.value = { ...result, w: result.w ?? '' };
     } catch (e) {
       if (epoch === generation) message.value = e instanceof Error ? e.message : '儲存失敗';
     } finally {
@@ -85,7 +110,7 @@ export const useAttackLoadoutStore = defineStore('attack-loadout', () => {
       job = null;
       ready.value = false;
       pending.value = false;
-      loadout.value = { q: 'barrage', e: 'beam', r: '' };
+      loadout.value = { q: 'barrage', w: '', e: 'beam', r: '' };
       message.value = '';
       if (identity.value) void load();
     },

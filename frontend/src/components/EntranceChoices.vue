@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRandomLockStore } from '../stores/random-locks';
 import '../styles/entrance-preview.scss';
 import UiLink from './UiLink.vue';
 import UiButton from './UiButton.vue';
@@ -23,6 +24,7 @@ import { useSessionStore } from '../stores/session';
 import EffectVariantGroup from './EffectVariantGroup.vue';
 import UiChoiceCard from './UiChoiceCard.vue';
 const props = defineProps<{ image?: string; name?: string }>();
+const locks = useRandomLockStore();
 const prefs = usePreferencesStore();
 const unlocked = ref<string[]>([]);
 const ownershipPending = ref(true),
@@ -78,7 +80,7 @@ async function choose(groupId: string, id: EntranceEffectId) {
   play(groupId, id);
 }
 async function randomize() {
-  if (ownershipPending.value || ownershipError.value) return;
+  if (ownershipPending.value || ownershipError.value || locks.personal.includes('entrance')) return;
   const id = randomEntrance(entranceEffect.value, allowed);
   if (id) {
     setEntranceEffect(id);
@@ -104,8 +106,15 @@ watch(
   <UiLink href="/arena?training=1" label="進入訓練場" target="_blank" rel="noopener" />
   <UiButton
     label="隨機進場特效"
-    :disabled="ownershipPending || ownershipError"
+    :disabled="ownershipPending || ownershipError || locks.personal.includes('entrance')"
     @click="randomize"
+  />
+  <UiButton
+    label="隨機時鎖定進場特效"
+    icon="lock"
+    :aria-pressed="locks.personal.includes('entrance')"
+    :variant="locks.personal.includes('entrance') ? 'primary' : 'ghost'"
+    @click="locks.toggle('entrance')"
   />
   <StatusSlot
     :message="

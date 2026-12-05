@@ -11,6 +11,7 @@ import { useInvitationsStore } from '../stores/invitations';
 import { useSessionStore } from '../stores/session';
 import PlayerAvatar from './PlayerAvatar.vue';
 import UiTabs from './UiTabs.vue';
+const props = defineProps<{ arenaRoomId?: string; arenaRoomName?: string }>();
 const room = useRoomStore(),
   requests = useRequests(),
   dialog = ref<InstanceType<typeof UiDialog> | null>(null),
@@ -21,7 +22,18 @@ const invites = useInvitationsStore(),
   opened = ref(false);
 const tab = ref('online'),
   prefix = useId();
-const link = computed(() => origin.value + '/' + gamePath(room.type) + '/' + room.code);
+const arenaMode = computed(() => props.arenaRoomId !== undefined);
+const targetCode = computed(() => (arenaMode.value ? props.arenaRoomId || '' : room.code));
+const targetKind = computed((): 'arena' | 'room' => (arenaMode.value ? 'arena' : 'room'));
+const targetScope = computed(() =>
+  arenaMode.value ? 'arena:' + targetCode.value : 'room:' + room.scope,
+);
+let owned: { code: string; kind: 'arena' | 'room' } | null = null;
+const link = computed(() =>
+  arenaMode.value
+    ? origin.value + '/arena?room=' + encodeURIComponent(targetCode.value)
+    : origin.value + '/' + gamePath(room.type) + '/' + room.code,
+);
 void requests
   .request('/api/info')
   .then((value) => {
@@ -34,46 +46,71 @@ void requests
   .catch(() => {
     /* Current origin remains a usable invitation. */
   });
-async function online(scope: number) {
+async function online(scope: string) {
   if (!session.user)
     try {
       await session.refresh();
     } catch {
-      if (opened.value && scope === room.scope)
+      if (opened.value && scope === targetScope.value)
         notice.value = '線上邀請暫時無法載入，可重新整理或手動複製連結。';
       return;
     }
-  if (opened.value && scope === room.scope && session.user) invites.openSender(room.code);
+  if (opened.value && scope === targetScope.value && session.user && owned)
+    invites.openSender(owned.code, owned.kind);
 }
 function reload() {
-  if (!invites.senderOpen || !session.user) void online(room.scope);
+  if (!invites.senderOpen || !session.user) void online(targetScope.value);
   else void invites.loadCandidates();
 }
 async function open(source: HTMLElement) {
-  const scope = room.scope,
-    url = link.value;
+  const scope = targetScope.value;
   opened.value = true;
+  owned = { code: targetCode.value, kind: targetKind.value };
+  if (arenaMode.value) tab.value = 'online';
   notice.value = '';
   await dialog.value?.open(source);
   void online(scope);
+  if (!arenaMode.value) await copyLink();
+}
+async function copyLink() {
+  const scope = targetScope.value,
+    url = link.value;
   try {
     const copy = navigator.clipboard?.writeText(url);
     if (!copy) throw Error();
     await copy;
-    if (opened.value && scope === room.scope) notice.value = '邀請連結已複製。';
+    if (opened.value && scope === targetScope.value) notice.value = '邀請連結已複製。';
   } catch {
-    if (opened.value && scope === room.scope) notice.value = '可選取下方連結，手動複製給朋友。';
+    if (opened.value && scope === targetScope.value)
+      notice.value = '可選取下方連結，手動複製給朋友。';
   }
 }
 function close() {
   opened.value = false;
-  invites.closeSender();
+  if (owned && invites.senderCode === owned.code && (invites.senderKind || 'room') === owned.kind)
+    invites.closeSender();
+  owned = null;
 }
 watch(
-  () => [room.scope, room.terminal],
+  () => [targetScope.value, arenaMode.value ? false : room.terminal],
   () => {
     close();
     dialog.value?.close();
+  },
+);
+watch(
+  () => [invites.senderOpen, invites.senderCode, invites.senderKind],
+  () => {
+    if (
+      opened.value &&
+      owned &&
+      invites.senderOpen &&
+      (invites.senderCode !== owned.code || invites.senderKind !== owned.kind)
+    ) {
+      owned = null;
+      opened.value = false;
+      dialog.value?.close();
+    }
   },
 );
 onBeforeUnmount(close);
@@ -83,16 +120,21 @@ onBeforeUnmount(close);
     variant="secondary"
     class="vue-room-invite-trigger"
     icon="invite"
-    caption="邀請朋友"
-    label="邀請朋友加入這桌"
-    :disabled="!room.seat"
+    :caption="arenaMode ? '邀請玩家' : '邀請朋友'"
+    :label="arenaMode ? '邀請玩家' : '邀請朋友加入這桌'"
+    :disabled="arenaMode ? !targetCode : !room.seat"
     @click="open($event.currentTarget as HTMLElement)"
   />
-  <UiDialog ref="dialog" title="邀請朋友" compact @closing="close">
+  <UiDialog
+    ref="dialog"
+    :title="arenaMode ? '邀請競技場玩家' : '邀請朋友'"
+    compact
+    @closing="close"
+  >
     <UiTabs
       v-model="tab"
       :items="[
-        { id: 'online', label: '線上朋友' },
+        { id: 'online', label: arenaMode ? '線上玩家' : '線上朋友' },
         { id: 'link', label: '邀請連結' },
       ]"
       label="邀請方式"
@@ -126,7 +168,7 @@ onBeforeUnmount(close);
       ></div>
       <UiButton
         icon="refresh"
-        label="重新取得線上朋友"
+        :label="arenaMode ? '重新取得線上玩家' : '重新取得線上朋友'"
         :disabled="invites.candidateLoading"
         @click="reload"
       />
@@ -138,11 +180,14 @@ onBeforeUnmount(close);
       :aria-labelledby="prefix + '-tab-link'"
       class="vue-room-invite-panel"
       ><label
-        >這桌的邀請連結<input
+        >{{ arenaMode ? '競技場邀請連結' : '這桌的邀請連結'
+        }}<input
           :value="link"
           readonly
           @focus="($event.target as HTMLInputElement).select()" /></label
-      ><p>朋友登入後可直接加入；房間代碼為 {{ room.code }}。</p></div
+      ><UiButton label="複製邀請連結" @click="copyLink" /><p v-if="arenaMode"
+        >邀請玩家加入「{{ arenaRoomName || '競技場' }}」，對方確認後可選隊或觀戰。</p
+      ><p v-else>朋友登入後可直接加入；房間代碼為 {{ room.code }}。</p></div
     >
   </UiDialog>
 </template>

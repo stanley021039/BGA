@@ -2,7 +2,7 @@ import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
 import type { LobbySnapshot } from '../contracts/lobby';
 import combatRules from '../../../public/shared/scene-rules.json';
 
-export type SceneAction = 'q' | 'e' | 'r' | 'c' | 'up' | 'down' | 'left' | 'right';
+export type SceneAction = 'q' | 'w' | 'e' | 'r' | 'c' | 'up' | 'down' | 'left' | 'right';
 export type SceneDirection = readonly [number, number];
 export const sceneDirections = {
   up: [0, -1],
@@ -37,6 +37,11 @@ export function useSceneControls(options: {
     disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const group = (action: SceneAction) => (action in sceneDirections ? 'move' : action);
+  const skillCooldown = (effect = '') => {
+    const base = effect.replace(/_alt$/, '') as keyof typeof combatRules.utilitySkills;
+    const skill = combatRules.utilitySkills[base];
+    return skill && 'cooldownMs' in skill ? skill.cooldownMs : combatRules.attackCooldownMs;
+  };
   function tick() {
     clearTimeout(timer);
     timer = undefined;
@@ -74,7 +79,8 @@ export function useSceneControls(options: {
       (action === 'c' &&
         ((until.teleportBlocked || 0) > now.value ||
           energy.value < (own.value?.teleportCost ?? options.teleportCost ?? 0))) ||
-      (action === 'r' && energy.value < energyMaximum.value)
+      (action === 'r' && energy.value < energyMaximum.value) ||
+      (!(action in sceneDirections) && (until.frenzy || 0) > now.value)
     );
   }
   async function run(action: SceneAction, direction?: SceneDirection) {
@@ -115,7 +121,7 @@ export function useSceneControls(options: {
       until.flight = Date.now() + Math.max(0, (own?.heroFlightUntil || 0) - snapshot.serverNow);
       until.bossCast = Date.now() + Math.max(0, (own?.bossCastUntil || 0) - snapshot.serverNow);
       if (own?.controlledBoss) {
-        for (const slot of ['q', 'e', 'r'])
+        for (const slot of ['q', 'w', 'e', 'r'])
           until[slot] =
             Date.now() +
             Math.max(
@@ -123,19 +129,15 @@ export function useSceneControls(options: {
               (slot === 'r' ? own.bossRReadyAt || 0 : own.bossReadyAt || 0) - snapshot.serverNow,
             );
       }
+      until.frenzy = Date.now() + (own?.frenzyMs || 0);
       until.seal = Date.now() + Math.max(0, (own?.sealedUntil || 0) - snapshot.serverNow);
       until.teleportBlocked =
         Date.now() + Math.max(0, (own?.teleportBlockedUntil || 0) - snapshot.serverNow);
       // Server timestamps also cover actions from another tab or keyboard.
       for (const event of snapshot.attacks) {
         if (event.fromId !== snapshot.selfId) continue;
-        const remaining = Math.max(
-          0,
-          Math.min(
-            combatRules.attackCooldownMs,
-            event.at + combatRules.attackCooldownMs - snapshot.serverNow,
-          ),
-        );
+        const duration = skillCooldown(event.effect);
+        const remaining = Math.max(0, Math.min(duration, event.at + duration - snapshot.serverNow));
         if (remaining) until[event.slot] = Math.max(until[event.slot] || 0, Date.now() + remaining);
       }
       tick();

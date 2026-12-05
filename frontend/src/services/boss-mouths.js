@@ -1,4 +1,13 @@
 // Lip anchors match the three beam emitters in boss-strike-art.js (256px atlas space).
+export function ghidorahStrikeHeads(spec, count) {
+  return spec.head !== undefined
+    ? [spec.head]
+    : count >= 3
+      ? [0, 1, 2]
+      : count === 2
+        ? [0, 2]
+        : [1];
+}
 export const ghidorahMouths = [
   { x: 80.64, y: 85.5, rx: 6.2, jaw: 'M73 85Q80 83 88 85L88 92Q85 99 80 100Q74 98 73 92Z' },
   { x: 124.16, y: 69.9, rx: 6, jaw: 'M117 70Q124 68 132 70L132 76Q130 82 124 82Q118 80 117 76Z' },

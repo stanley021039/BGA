@@ -12,9 +12,9 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
-    "geometry": "lanes",
+    "width": 9,
+    "range": 52,
+    "geometry": "fork",
     "stages": {
       "2": {
         "steps": [
@@ -49,11 +49,80 @@
     "spacing": 10
   },
   {
+    "id": "boss_mutalith_w",
+    "boss": "mutalith",
+    "slot": "w",
+    "name": "逆渦晶柱",
+    "motif": "crystal-pillar",
+    "color": "#d85ce8",
+    "accent": "#36dcf2",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 7,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.56,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 8,
+            "motif": "tornado",
+            "effects": {
+              "pull": 3
+            }
+          },
+          {
+            "delay": 690,
+            "weight": 0.44,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 10,
+            "motif": "crystal-pillar"
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "side": -12,
+            "advance": -10
+          },
+          {
+            "delay": 390,
+            "weight": 0.3333333333333333,
+            "advance": -4
+          },
+          {
+            "delay": 800,
+            "weight": 0.3333333333333333,
+            "side": 12,
+            "advance": 2
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "boss_mutalith_e",
     "boss": "mutalith",
     "slot": "e",
     "name": "異變星核",
-    "motif": "orbs",
+    "motif": "vortex",
     "color": "#d85ce8",
     "accent": "#36dcf2",
     "windup": 700,
@@ -97,24 +166,26 @@
         }
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 7.425,
+    "spotPattern": "triangle",
+    "spotSpacing": 11
   },
   {
     "id": "boss_mutalith_r",
     "boss": "mutalith",
     "slot": "r",
     "name": "萬象崩解",
-    "motif": "rings",
+    "motif": "spiral",
     "color": "#d85ce8",
     "accent": "#36dcf2",
     "windup": 2600,
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
-    "geometry": "ring",
+    "radius": 35.34,
+    "width": 15.5,
+    "range": 90.48,
+    "geometry": "sector",
     "pull": 4,
     "stages": {
       "2": {
@@ -122,29 +193,26 @@
           {
             "delay": 0,
             "weight": 0.34,
-            "geometry": "ring",
-            "radius": 24.3,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 0
+            "geometry": "sector",
+            "radius": 28.92,
+            "rotation": 70,
+            "coneDegrees": 75
           },
           {
             "delay": 550,
             "weight": 0.33,
-            "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 20
+            "geometry": "sector",
+            "radius": 35.34,
+            "rotation": 0,
+            "coneDegrees": 75
           },
           {
             "delay": 1100,
             "weight": 0.33,
-            "geometry": "ring",
-            "radius": 35.1,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 40
+            "geometry": "sector",
+            "radius": 41.77,
+            "rotation": -70,
+            "coneDegrees": 75
           }
         ],
         "effects": {
@@ -157,30 +225,42 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "geometry": "ring",
-            "radius": 24.3,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 0
+            "weight": 0.28,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 8.5,
+            "motif": "tornado",
+            "spotSpacing": 12,
+            "effects": {
+              "pull": 3
+            }
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 32.4,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 85
+            "delay": 540,
+            "weight": 0.3,
+            "geometry": "spots",
+            "spotPattern": "stagger",
+            "spotRadius": 9.5,
+            "motif": "tornado",
+            "spotRotation": 68,
+            "spotSpacing": 11,
+            "reverse": true,
+            "effects": {
+              "pull": 4
+            }
           },
           {
             "delay": 1100,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 40.5,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 170
+            "weight": 0.42,
+            "geometry": "spots",
+            "spotPattern": "triangle",
+            "spotRadius": 11,
+            "motif": "crystal-pillar",
+            "spotRotation": -24,
+            "spotSpacing": 16,
+            "effects": {
+              "pull": 0
+            }
           }
         ],
         "effects": {
@@ -194,7 +274,34 @@
       "pull": 5,
       "armor": 20,
       "ms": 1800
-    }
+    },
+    "coneDegrees": 70,
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 0.3333333333333333,
+        "geometry": "sector",
+        "radius": 35.34,
+        "coneDegrees": 70,
+        "rotation": -70
+      },
+      {
+        "delay": 550,
+        "weight": 0.3333333333333333,
+        "geometry": "sector",
+        "radius": 35.34,
+        "coneDegrees": 70,
+        "rotation": 0
+      },
+      {
+        "delay": 1100,
+        "weight": 0.3333333333333333,
+        "geometry": "sector",
+        "radius": 35.34,
+        "coneDegrees": 70,
+        "rotation": 70
+      }
+    ]
   },
   {
     "id": "boss_cthulhu_q",
@@ -208,25 +315,31 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.7,
-    "radius": 16.2,
+    "radius": 30,
     "width": 8.5,
     "range": 48,
-    "geometry": "lanes",
+    "geometry": "sector",
     "slow": 700,
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 0.6
+            "weight": 0.45,
+            "geometry": "line",
+            "width": 7,
+            "motif": "chains",
+            "side": -8,
+            "range": 47
           },
           {
-            "delay": 400,
-            "weight": 0.2
-          },
-          {
-            "delay": 800,
-            "weight": 0.2
+            "delay": 620,
+            "weight": 0.55,
+            "geometry": "sector",
+            "radius": 35,
+            "rotation": 21,
+            "coneDegrees": 78,
+            "motif": "spiral"
           }
         ],
         "effects": {
@@ -255,7 +368,68 @@
         }
       }
     },
-    "spacing": 10
+    "spacing": 10,
+    "coneDegrees": 118
+  },
+  {
+    "id": "boss_cthulhu_w",
+    "boss": "cthulhu",
+    "slot": "w",
+    "name": "深海沉鐘",
+    "motif": "water-bell",
+    "color": "#509b82",
+    "accent": "#a0e6bc",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 8,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -10
+          },
+          {
+            "delay": 620,
+            "weight": 0.5,
+            "side": 10
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "side": 4,
+            "advance": -13
+          },
+          {
+            "delay": 610,
+            "weight": 0.3333333333333333,
+            "side": -6
+          },
+          {
+            "delay": 1080,
+            "weight": 0.3333333333333333,
+            "side": 6,
+            "advance": 7
+          }
+        ]
+      }
+    }
   },
   {
     "id": "boss_cthulhu_e",
@@ -269,7 +443,7 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.85,
-    "radius": 16.2,
+    "radius": 20,
     "width": 8.5,
     "range": 48,
     "geometry": "cross",
@@ -304,7 +478,8 @@
           "ms": 2000
         }
       }
-    }
+    },
+    "rotation": 35
   },
   {
     "id": "boss_cthulhu_r",
@@ -318,10 +493,10 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
-    "geometry": "circle",
+    "radius": 34.45,
+    "width": 15.5,
+    "range": 90.48,
+    "geometry": "ring",
     "slow": 1000,
     "stages": {
       "2": {
@@ -330,14 +505,14 @@
             "delay": 0,
             "weight": 0.34,
             "geometry": "circle",
-            "radius": 24.3
+            "radius": 28.19
           },
           {
             "delay": 550,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 32.4,
-            "innerRatio": 0.6,
+            "radius": 37.58,
+            "innerRatio": 0.517,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -345,8 +520,8 @@
             "delay": 1100,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 37.8,
-            "innerRatio": 0.6,
+            "radius": 43.85,
+            "innerRatio": 0.517,
             "gapDegrees": 85,
             "rotation": 0
           }
@@ -361,30 +536,31 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 0
+            "weight": 0.28,
+            "geometry": "sector",
+            "radius": 48,
+            "rotation": -42,
+            "coneDegrees": 70,
+            "motif": "spiral"
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 33.75,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 80
+            "delay": 620,
+            "weight": 0.32,
+            "geometry": "sector",
+            "radius": 49,
+            "rotation": 38,
+            "coneDegrees": 76,
+            "motif": "spiral"
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
+            "delay": 1150,
+            "weight": 0.4,
             "geometry": "ring",
-            "radius": 37.8,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 160
+            "radius": 47,
+            "rotation": -38,
+            "innerRatio": 0.55,
+            "gapDegrees": 80,
+            "motif": "spiral"
           }
         ],
         "effects": {
@@ -398,7 +574,8 @@
       "slow": 30,
       "recovery": 25,
       "ms": 1600
-    }
+    },
+    "innerRatio": 0.293
   },
   {
     "id": "boss_gatanozoa_q",
@@ -413,9 +590,9 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
-    "geometry": "lanes",
+    "width": 10,
+    "range": 46,
+    "geometry": "fork",
     "stages": {
       "2": {
         "steps": [
@@ -449,6 +626,68 @@
       }
     },
     "spacing": 10
+  },
+  {
+    "id": "boss_gatanozoa_w",
+    "boss": "gatanozoa",
+    "slot": "w",
+    "name": "螺殼崩彈",
+    "motif": "shell-mortar",
+    "color": "#a477a3",
+    "accent": "#f09558",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 7,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -9,
+            "advance": -3
+          },
+          {
+            "delay": 560,
+            "weight": 0.5,
+            "side": 8,
+            "advance": 3
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "side": -12,
+            "advance": -5
+          },
+          {
+            "delay": 470,
+            "weight": 0.3333333333333333,
+            "side": 9,
+            "advance": 1
+          },
+          {
+            "delay": 1010,
+            "weight": 0.3333333333333333,
+            "advance": 5
+          }
+        ]
+      }
+    }
   },
   {
     "id": "boss_gatanozoa_e",
@@ -508,7 +747,8 @@
         }
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 8,
+    "spotSpacing": 13
   },
   {
     "id": "boss_gatanozoa_r",
@@ -522,9 +762,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 34.45,
+    "width": 15.5,
+    "range": 92.04,
     "geometry": "lanes",
     "root": 800,
     "stages": {
@@ -532,18 +772,21 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
+            "weight": 0.55,
+            "geometry": "line",
+            "width": 13,
+            "motif": "beam",
+            "rotation": -18,
             "root": 0
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "root": 0
-          },
-          {
-            "delay": 1100,
-            "weight": 0.33,
-            "root": 800
+            "delay": 920,
+            "weight": 0.45,
+            "geometry": "line",
+            "width": 16,
+            "motif": "beam",
+            "rotation": 12,
+            "root": 650
           }
         ],
         "effects": {
@@ -556,19 +799,55 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "rotation": -20,
-            "root": 0
+            "weight": 0.16,
+            "geometry": "line",
+            "width": 14.4,
+            "motif": "beam",
+            "rotation": -31,
+            "root": 0,
+            "sweepMs": 272,
+            "sweepDegrees": 15.5
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "root": 0
+            "delay": 272,
+            "weight": 0.19,
+            "geometry": "line",
+            "width": 14.4,
+            "motif": "beam",
+            "rotation": -15.5,
+            "root": 0,
+            "sweepMs": 272,
+            "sweepDegrees": 15.5
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "rotation": 20,
+            "delay": 544,
+            "weight": 0.25,
+            "geometry": "line",
+            "width": 14.4,
+            "motif": "beam",
+            "rotation": 0,
+            "root": 0,
+            "sweepMs": 272,
+            "sweepDegrees": 15.5
+          },
+          {
+            "delay": 816,
+            "weight": 0.21,
+            "geometry": "line",
+            "width": 14.4,
+            "motif": "beam",
+            "rotation": 15.5,
+            "root": 0,
+            "sweepMs": 272,
+            "sweepDegrees": 15.5
+          },
+          {
+            "delay": 1088,
+            "weight": 0.19,
+            "geometry": "line",
+            "width": 14.4,
+            "motif": "beam",
+            "rotation": 31,
             "root": 800
           }
         ],
@@ -579,7 +858,7 @@
         }
       }
     },
-    "spacing": 10,
+    "spacing": 18,
     "effects": {
       "slow": 25,
       "ms": 1600
@@ -598,9 +877,9 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
-    "geometry": "lanes",
+    "width": 7.5,
+    "range": 54,
+    "geometry": "fan",
     "slow": 600,
     "stages": {
       "2": {
@@ -636,6 +915,77 @@
     "spacing": 10
   },
   {
+    "id": "boss_arkveld_w",
+    "boss": "arkveld",
+    "slot": "w",
+    "name": "鎖翼穿錨",
+    "motif": "chain-anchor",
+    "color": "#d5d1c8",
+    "accent": "#ab8be0",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "line",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.52,
+            "geometry": "line",
+            "width": 7,
+            "motif": "chains",
+            "range": 49
+          },
+          {
+            "delay": 680,
+            "weight": 0.48,
+            "geometry": "line",
+            "width": 8,
+            "motif": "dash",
+            "rotation": 0,
+            "range": 50,
+            "side": 0,
+            "dashDistance": 24
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": 0,
+            "rotation": 0,
+            "geometry": "line",
+            "motif": "chains",
+            "range": 50
+          },
+          {
+            "delay": 390,
+            "weight": 0.5,
+            "side": 0,
+            "rotation": 0,
+            "geometry": "line",
+            "motif": "dash",
+            "width": 8,
+            "dashDistance": 31
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "boss_arkveld_e",
     "boss": "arkveld",
     "slot": "e",
@@ -647,10 +997,10 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.85,
-    "radius": 16.2,
+    "radius": 31,
     "width": 8.5,
     "range": 48,
-    "geometry": "lanes",
+    "geometry": "sector",
     "stages": {
       "2": {
         "steps": [
@@ -681,7 +1031,8 @@
         }
       }
     },
-    "spacing": 10
+    "spacing": 10,
+    "coneDegrees": 78
   },
   {
     "id": "boss_arkveld_r",
@@ -695,9 +1046,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 34.15,
+    "width": 15.91,
+    "range": 93.6,
     "geometry": "fan",
     "stages": {
       "2": {
@@ -705,17 +1056,17 @@
           {
             "delay": 0,
             "weight": 0.34,
-            "width": 10.2
+            "width": 11.93
           },
           {
             "delay": 550,
             "weight": 0.33,
-            "width": 10.2
+            "width": 11.93
           },
           {
             "delay": 1100,
             "weight": 0.33,
-            "width": 10.2
+            "width": 11.93
           }
         ],
         "effects": {
@@ -727,15 +1078,26 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.5,
-            "rotation": -20,
+            "weight": 0.37,
+            "rotation": -27,
             "width": 10.2
           },
           {
-            "delay": 750,
-            "weight": 0.5,
-            "rotation": 20,
-            "width": 10.2
+            "delay": 490,
+            "weight": 0.29,
+            "geometry": "line",
+            "width": 11,
+            "motif": "chains",
+            "range": 59,
+            "dashDistance": 32
+          },
+          {
+            "delay": 1050,
+            "weight": 0.34,
+            "rotation": 22,
+            "width": 10.2,
+            "reverse": true,
+            "dashBack": true
           }
         ],
         "effects": {
@@ -761,8 +1123,8 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.7,
-    "radius": 16.2,
-    "width": 8.5,
+    "radius": 22,
+    "width": 7,
     "range": 48,
     "geometry": "cross",
     "stages": {
@@ -794,6 +1156,77 @@
         ],
         "effects": {}
       }
+    },
+    "rotation": 45
+  },
+  {
+    "id": "boss_greeza_w",
+    "boss": "greeza",
+    "slot": "w",
+    "name": "錯位墜界",
+    "motif": "fold-panel",
+    "color": "#d6a34f",
+    "accent": "#a06bd8",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 8,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.45,
+            "geometry": "line",
+            "motif": "rifts",
+            "width": 7,
+            "range": 43
+          },
+          {
+            "delay": 650,
+            "weight": 0.55,
+            "geometry": "cross",
+            "radius": 17,
+            "width": 6,
+            "rotation": 36
+          }
+        ],
+        "echoOrigin": true
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "geometry": "line",
+            "motif": "rifts",
+            "width": 7,
+            "range": 43
+          },
+          {
+            "delay": 350,
+            "weight": 0.3333333333333333,
+            "side": 9,
+            "advance": -3
+          },
+          {
+            "delay": 690,
+            "weight": 0.3333333333333333,
+            "advance": -10
+          }
+        ],
+        "echoOrigin": true
+      }
     }
   },
   {
@@ -808,7 +1241,7 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.85,
-    "radius": 16.2,
+    "radius": 23,
     "width": 8.5,
     "range": 48,
     "geometry": "ring",
@@ -841,7 +1274,8 @@
           "drain": 8
         }
       }
-    }
+    },
+    "innerRatio": 0.62
   },
   {
     "id": "boss_greeza_r",
@@ -855,9 +1289,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 36.23,
+    "width": 15.5,
+    "range": 90.48,
     "geometry": "cross",
     "root": 400,
     "stages": {
@@ -887,21 +1321,23 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "rotation": 0,
-            "root": 0
+            "weight": 0.3,
+            "side": -12,
+            "rotation": 24,
+            "width": 11
           },
           {
             "delay": 550,
-            "weight": 0.33,
-            "rotation": 45,
-            "root": 0
+            "weight": 0.3,
+            "side": 13,
+            "rotation": 61,
+            "width": 11
           },
           {
             "delay": 1100,
-            "weight": 0.33,
-            "rotation": 0,
-            "root": 400
+            "weight": 0.4,
+            "rotation": 12,
+            "width": 13
           }
         ],
         "effects": {
@@ -926,23 +1362,29 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
+    "width": 7,
+    "range": 58,
     "geometry": "lanes",
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 0.6
+            "weight": 0.56,
+            "geometry": "sector",
+            "radius": 28,
+            "rotation": -11,
+            "coneDegrees": 75,
+            "motif": "blades"
           },
           {
-            "delay": 350,
-            "weight": 0.2
-          },
-          {
-            "delay": 700,
-            "weight": 0.2
+            "delay": 680,
+            "weight": 0.44,
+            "geometry": "line",
+            "width": 7,
+            "motif": "dash",
+            "range": 43,
+            "rotation": 9
           }
         ],
         "effects": {}
@@ -962,7 +1404,69 @@
         "effects": {}
       }
     },
-    "spacing": 10
+    "spacing": 7
+  },
+  {
+    "id": "boss_hyper_zetton_w",
+    "boss": "hyper-zetton",
+    "slot": "w",
+    "name": "兆火地槍",
+    "motif": "flame-lance",
+    "color": "#efb343",
+    "accent": "#c35c37",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -7,
+            "advance": -1
+          },
+          {
+            "delay": 450,
+            "weight": 0.5,
+            "side": 7,
+            "advance": -1
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "advance": -9
+          },
+          {
+            "delay": 370,
+            "weight": 0.3333333333333333,
+            "side": 9,
+            "advance": -2
+          },
+          {
+            "delay": 780,
+            "weight": 0.3333333333333333,
+            "side": -9,
+            "advance": 4
+          }
+        ]
+      }
+    }
   },
   {
     "id": "boss_hyper_zetton_e",
@@ -1017,7 +1521,9 @@
         "effects": {}
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 8,
+    "spotPattern": "trail",
+    "spotSpacing": 11
   },
   {
     "id": "boss_hyper_zetton_r",
@@ -1031,9 +1537,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 34.75,
+    "width": 15.5,
+    "range": 90.48,
     "geometry": "circle",
     "stages": {
       "2": {
@@ -1042,8 +1548,8 @@
             "delay": 0,
             "weight": 0.34,
             "geometry": "ring",
-            "radius": 24.3,
-            "innerRatio": 0.6,
+            "radius": 28.43,
+            "innerRatio": 0.513,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1051,8 +1557,8 @@
             "delay": 550,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
+            "radius": 34.75,
+            "innerRatio": 0.513,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1060,8 +1566,8 @@
             "delay": 1100,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 35.1,
-            "innerRatio": 0.6,
+            "radius": 41.07,
+            "innerRatio": 0.513,
             "gapDegrees": 85,
             "rotation": 0
           }
@@ -1075,30 +1581,40 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "geometry": "ring",
-            "radius": 21.6,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 0
+            "weight": 0.28,
+            "geometry": "sector",
+            "radius": 37,
+            "rotation": 0,
+            "coneDegrees": 65,
+            "motif": "fan"
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 31.05,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 35
+            "delay": 420,
+            "weight": 0.24,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 9,
+            "motif": "bombardment",
+            "spotSpacing": 15
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 40.5,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 70
+            "delay": 750,
+            "weight": 0.23,
+            "geometry": "spots",
+            "spotPattern": "trail",
+            "spotRadius": 9,
+            "motif": "bombardment",
+            "spotSpacing": 15,
+            "spotRotation": 65
+          },
+          {
+            "delay": 1110,
+            "weight": 0.25,
+            "geometry": "spots",
+            "spotPattern": "triangle",
+            "spotRadius": 11,
+            "motif": "bombardment",
+            "spotSpacing": 16
           }
         ],
         "effects": {
@@ -1124,7 +1640,7 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.7,
-    "radius": 16.2,
+    "radius": 22,
     "width": 8.5,
     "range": 48,
     "geometry": "circle",
@@ -1165,6 +1681,68 @@
     }
   },
   {
+    "id": "boss_colossal_w",
+    "boss": "colossal",
+    "slot": "w",
+    "name": "城壁投擲",
+    "motif": "stone-throw",
+    "color": "#dd755e",
+    "accent": "#f2dbba",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 8,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -9,
+            "advance": -8
+          },
+          {
+            "delay": 700,
+            "weight": 0.5,
+            "side": 7,
+            "advance": 2
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "side": -10,
+            "advance": -10
+          },
+          {
+            "delay": 640,
+            "weight": 0.3333333333333333,
+            "side": 12,
+            "advance": -4
+          },
+          {
+            "delay": 1160,
+            "weight": 0.3333333333333333,
+            "advance": 5
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "boss_colossal_e",
     "boss": "colossal",
     "slot": "e",
@@ -1176,17 +1754,31 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.85,
-    "radius": 16.2,
+    "radius": 32,
     "width": 8.5,
     "range": 48,
-    "geometry": "circle",
+    "geometry": "sector",
     "slow": 700,
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 1
+            "weight": 0.55,
+            "geometry": "sector",
+            "radius": 28,
+            "rotation": 0,
+            "coneDegrees": 100,
+            "motif": "steam"
+          },
+          {
+            "delay": 650,
+            "weight": 0.45,
+            "geometry": "sector",
+            "radius": 35,
+            "rotation": 15,
+            "coneDegrees": 65,
+            "motif": "stomp"
           }
         ],
         "effects": {
@@ -1216,7 +1808,8 @@
           "ms": 800
         }
       }
-    }
+    },
+    "coneDegrees": 140
   },
   {
     "id": "boss_colossal_r",
@@ -1230,9 +1823,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 38.42,
+    "width": 15.5,
+    "range": 90.48,
     "geometry": "circle",
     "stages": {
       "2": {
@@ -1241,8 +1834,8 @@
             "delay": 0,
             "weight": 0.34,
             "geometry": "ring",
-            "radius": 18.9,
-            "innerRatio": 0.6,
+            "radius": 21.36,
+            "innerRatio": 0.531,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1250,8 +1843,8 @@
             "delay": 550,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
+            "radius": 33.56,
+            "innerRatio": 0.531,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1259,8 +1852,8 @@
             "delay": 1100,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 40.5,
-            "innerRatio": 0.6,
+            "radius": 45.76,
+            "innerRatio": 0.531,
             "gapDegrees": 85,
             "rotation": 0
           }
@@ -1274,30 +1867,42 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "geometry": "ring",
-            "radius": 18.9,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 0
+            "weight": 0.24,
+            "geometry": "sector",
+            "radius": 26,
+            "rotation": 0,
+            "coneDegrees": 115,
+            "motif": "steam"
           },
           {
-            "delay": 550,
-            "weight": 0.33,
+            "delay": 390,
+            "weight": 0.23,
             "geometry": "ring",
-            "radius": 31.05,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 65
+            "radius": 22,
+            "rotation": 15,
+            "innerRatio": 0.53,
+            "gapDegrees": 80,
+            "motif": "stomp"
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
+            "delay": 760,
+            "weight": 0.25,
             "geometry": "ring",
-            "radius": 43.2,
+            "radius": 36,
+            "rotation": 60,
             "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 130
+            "gapDegrees": 80,
+            "motif": "stomp"
+          },
+          {
+            "delay": 1140,
+            "weight": 0.28,
+            "geometry": "ring",
+            "radius": 50,
+            "rotation": 105,
+            "innerRatio": 0.65,
+            "gapDegrees": 80,
+            "motif": "stomp"
           }
         ],
         "effects": {
@@ -1332,11 +1937,20 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.5
+            "weight": 0.5,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 7.4,
+            "motif": "drones",
+            "spotSpacing": 12
           },
           {
-            "delay": 500,
-            "weight": 0.5
+            "delay": 650,
+            "weight": 0.5,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 9.5,
+            "motif": "drones"
           }
         ],
         "effects": {}
@@ -1359,7 +1973,77 @@
         "effects": {}
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 7.425,
+    "spotPattern": "triangle",
+    "spotSpacing": 12
+  },
+  {
+    "id": "boss_steel_behemoth_w",
+    "boss": "steel-behemoth",
+    "slot": "w",
+    "name": "蜂群俯衝",
+    "motif": "drone-dive",
+    "color": "#a9c0d6",
+    "accent": "#6ee3ee",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "line",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 0.5,
+        "side": -7
+      },
+      {
+        "delay": 260,
+        "weight": 0.5,
+        "side": 7
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -8,
+            "rotation": 12
+          },
+          {
+            "delay": 370,
+            "weight": 0.5,
+            "side": 8,
+            "rotation": -12
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "side": -13,
+            "rotation": 8
+          },
+          {
+            "delay": 380,
+            "weight": 0.3333333333333333,
+            "side": 13,
+            "rotation": -8
+          },
+          {
+            "delay": 780,
+            "weight": 0.3333333333333333,
+            "rotation": 1
+          }
+        ]
+      }
+    }
   },
   {
     "id": "boss_steel_behemoth_e",
@@ -1416,7 +2100,9 @@
         "effects": {}
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 7.425,
+    "spotPattern": "stagger",
+    "spotSpacing": 13
   },
   {
     "id": "boss_steel_behemoth_r",
@@ -1430,33 +2116,46 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
-    "geometry": "lanes",
+    "radius": 35.64,
+    "width": 19.2,
+    "range": 103.2,
+    "geometry": "line",
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
+            "weight": 0.3,
             "geometry": "lanes",
-            "spacing": 10.8,
-            "width": 6.8
+            "spacing": 13.18,
+            "width": 8.16
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "geometry": "lanes",
-            "spacing": 10.8,
-            "width": 6.8
+            "delay": 295,
+            "weight": 0.18,
+            "geometry": "spots",
+            "motif": "bombardment",
+            "spotPattern": "triangle",
+            "spotRotation": -22,
+            "spotRadius": 7.1,
+            "spotSpacing": 12
+          },
+          {
+            "delay": 610,
+            "weight": 0.18,
+            "geometry": "spots",
+            "motif": "bombardment",
+            "spotPattern": "stagger",
+            "spotRotation": 32,
+            "spotRadius": 7.5,
+            "spotSpacing": 12
           },
           {
             "delay": 1100,
-            "weight": 0.33,
+            "weight": 0.34,
             "geometry": "lanes",
-            "spacing": 10.8,
-            "width": 6.8
+            "spacing": 13.18,
+            "width": 8.16
           }
         ],
         "effects": {
@@ -1468,20 +2167,47 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "side": -9,
-            "width": 6.8
+            "weight": 0.18,
+            "motif": "rail",
+            "side": -8,
+            "width": 10
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "width": 6.8
+            "delay": 270,
+            "weight": 0.17,
+            "geometry": "spots",
+            "spotPattern": "triangle",
+            "spotRadius": 8,
+            "motif": "bombardment",
+            "spotRotation": -26,
+            "spotSpacing": 14
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "side": 9,
-            "width": 6.8
+            "delay": 590,
+            "weight": 0.18,
+            "geometry": "spots",
+            "spotPattern": "trail",
+            "spotRadius": 8.8,
+            "motif": "bombardment",
+            "spotRotation": 50,
+            "spotSpacing": 15
+          },
+          {
+            "delay": 910,
+            "weight": 0.19,
+            "geometry": "spots",
+            "spotPattern": "stagger",
+            "spotRadius": 9.4,
+            "motif": "bombardment",
+            "spotRotation": -55,
+            "spotSpacing": 15
+          },
+          {
+            "delay": 1170,
+            "weight": 0.28,
+            "geometry": "line",
+            "width": 20.5,
+            "motif": "rail"
           }
         ],
         "effects": {
@@ -1490,7 +2216,7 @@
         }
       }
     },
-    "spacing": 10,
+    "spacing": 12.2,
     "effects": {
       "armor": 30,
       "ms": 1800
@@ -1509,15 +2235,28 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
-    "geometry": "lanes",
+    "width": 6.5,
+    "range": 53,
+    "geometry": "fan",
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 1
+            "weight": 0.55,
+            "geometry": "line",
+            "width": 8,
+            "motif": "prism",
+            "range": 43
+          },
+          {
+            "delay": 660,
+            "weight": 0.45,
+            "geometry": "crossfire",
+            "motif": "prism",
+            "width": 7,
+            "rotation": 33,
+            "spacing": 13
           }
         ],
         "effects": {
@@ -1545,6 +2284,56 @@
       }
     },
     "spacing": 10
+  },
+  {
+    "id": "boss_prismatic_void_w",
+    "boss": "prismatic-void",
+    "slot": "w",
+    "name": "稜鏡剪界",
+    "motif": "prism-shear",
+    "color": "#df5cad",
+    "accent": "#55dce5",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "fork",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 1,
+            "rotation": 12
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -3,
+            "rotation": -12
+          },
+          {
+            "delay": 590,
+            "weight": 0.5,
+            "side": 3,
+            "rotation": 12
+          }
+        ]
+      }
+    }
   },
   {
     "id": "boss_prismatic_void_e",
@@ -1602,7 +2391,9 @@
         }
       }
     },
-    "spotRadius": 7.425
+    "spotRadius": 7.425,
+    "spotPattern": "triangle",
+    "spotSpacing": 14
   },
   {
     "id": "boss_prismatic_void_r",
@@ -1616,9 +2407,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 35.05,
+    "width": 15.5,
+    "range": 90.48,
     "geometry": "circle",
     "slow": 900,
     "stages": {
@@ -1653,33 +2444,32 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "geometry": "circle",
-            "radius": 16.2,
-            "color": "#f06ba6",
-            "pull": 0
+            "weight": 0.29,
+            "geometry": "crossfire",
+            "motif": "prism",
+            "spacing": 16,
+            "width": 8,
+            "color": "#f06ba6"
           },
           {
-            "delay": 550,
+            "delay": 560,
             "weight": 0.33,
-            "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 55,
-            "color": "#53d6eb",
-            "pull": 3
+            "geometry": "crossfire",
+            "motif": "prism",
+            "spacing": 22,
+            "width": 9,
+            "rotation": 52,
+            "color": "#53d6eb"
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "geometry": "ring",
-            "radius": 40.5,
-            "innerRatio": 0.6,
-            "gapDegrees": 85,
-            "rotation": 110,
-            "color": "#c69aff",
-            "pull": 0
+            "delay": 1130,
+            "weight": 0.38,
+            "geometry": "fork",
+            "motif": "prism",
+            "range": 83,
+            "width": 10,
+            "rotation": -12,
+            "color": "#c69aff"
           }
         ],
         "effects": {
@@ -1708,9 +2498,9 @@
     "pulses": 1,
     "damage": 0.7,
     "radius": 16.2,
-    "width": 8.5,
-    "range": 48,
-    "geometry": "lanes",
+    "width": 11,
+    "range": 42,
+    "geometry": "fork",
     "stages": {
       "2": {
         "steps": [
@@ -1745,6 +2535,73 @@
     "spacing": 10
   },
   {
+    "id": "boss_gyo_w",
+    "boss": "gyo",
+    "slot": "w",
+    "name": "囊泡噴裂",
+    "motif": "acid-sac",
+    "color": "#b3a34e",
+    "accent": "#aa6b95",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 8,
+    "width": 6,
+    "range": 40,
+    "geometry": "circle",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.52,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 7.4,
+            "motif": "plague",
+            "spotSpacing": 10
+          },
+          {
+            "delay": 680,
+            "weight": 0.48,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 10,
+            "motif": "plague"
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3333333333333333,
+            "advance": -10
+          },
+          {
+            "delay": 430,
+            "weight": 0.3333333333333333,
+            "side": -10,
+            "advance": -3
+          },
+          {
+            "delay": 900,
+            "weight": 0.3333333333333333,
+            "side": 10,
+            "advance": 2
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "boss_gyo_e",
     "boss": "gyo",
     "slot": "e",
@@ -1756,10 +2613,10 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.85,
-    "radius": 16.2,
+    "radius": 33,
     "width": 8.5,
     "range": 48,
-    "geometry": "lanes",
+    "geometry": "sector",
     "slow": 800,
     "stages": {
       "2": {
@@ -1791,7 +2648,8 @@
         }
       }
     },
-    "spacing": 10
+    "spacing": 10,
+    "coneDegrees": 64
   },
   {
     "id": "boss_gyo_r",
@@ -1805,9 +2663,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 29.7,
-    "width": 13.6,
-    "range": 78,
+    "radius": 35.05,
+    "width": 15.5,
+    "range": 90.48,
     "geometry": "circle",
     "slow": 1000,
     "stages": {
@@ -1817,8 +2675,8 @@
             "delay": 0,
             "weight": 0.34,
             "geometry": "ring",
-            "radius": 24.3,
-            "innerRatio": 0.6,
+            "radius": 28.67,
+            "innerRatio": 0.509,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1826,8 +2684,8 @@
             "delay": 550,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.6,
+            "radius": 35.05,
+            "innerRatio": 0.508,
             "gapDegrees": 85,
             "rotation": 0
           },
@@ -1835,8 +2693,8 @@
             "delay": 1100,
             "weight": 0.33,
             "geometry": "ring",
-            "radius": 35.1,
-            "innerRatio": 0.6,
+            "radius": 41.42,
+            "innerRatio": 0.508,
             "gapDegrees": 85,
             "rotation": 0
           }
@@ -1851,23 +2709,28 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
+            "weight": 0.29,
             "geometry": "spots",
-            "spotRadius": 8.1,
-            "side": -8
+            "spotPattern": "flanks",
+            "spotRadius": 8.5,
+            "spotSpacing": 12
           },
           {
             "delay": 550,
             "weight": 0.33,
             "geometry": "spots",
-            "spotRadius": 8.1
+            "spotPattern": "trail",
+            "spotRadius": 9.4,
+            "spotSpacing": 13
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
+            "delay": 1130,
+            "weight": 0.38,
             "geometry": "spots",
-            "spotRadius": 8.1,
-            "side": 8
+            "spotPattern": "trail",
+            "spotRadius": 10.4,
+            "spotSpacing": 15,
+            "side": 9
           }
         ],
         "effects": {
@@ -1890,8 +2753,8 @@
     "duration": 700,
     "pulses": 1,
     "radius": 24.3,
-    "width": 6.8,
-    "range": 72,
+    "width": 7,
+    "range": 78,
     "id": "boss_ghidorah_turtle_q",
     "slot": "q",
     "name": "三首引力射線",
@@ -1903,14 +2766,26 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.6
+            "weight": 0.35,
+            "geometry": "fork",
+            "rotation": -20,
+            "head": 0
           },
           {
-            "delay": 650,
-            "weight": 0.4,
-            "geometry": "lanes",
-            "width": 8.5,
-            "spacing": 10
+            "delay": 510,
+            "weight": 0.31,
+            "geometry": "line",
+            "width": 9,
+            "rotation": 13,
+            "head": 2
+          },
+          {
+            "delay": 1000,
+            "weight": 0.34,
+            "geometry": "line",
+            "width": 10,
+            "rotation": 0,
+            "head": 1
           }
         ],
         "effects": {
@@ -1952,6 +2827,61 @@
     }
   },
   {
+    "id": "boss_ghidorah_turtle_w",
+    "boss": "ghidorah-turtle",
+    "slot": "w",
+    "name": "黃金尾槌",
+    "motif": "tail-hammer",
+    "color": "#e5b951",
+    "accent": "#a8d7fa",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "fork",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -4,
+            "rotation": 12
+          },
+          {
+            "delay": 560,
+            "weight": 0.5,
+            "side": 4,
+            "rotation": -12
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "geometry": "line"
+          },
+          {
+            "delay": 610,
+            "weight": 0.5,
+            "rotation": 12
+          }
+        ]
+      }
+    }
+  },
+  {
     "boss": "ghidorah-turtle",
     "color": "#e5b951",
     "accent": "#a8d7fa",
@@ -1960,7 +2890,7 @@
     "pulses": 1,
     "radius": 24.3,
     "width": 6.8,
-    "range": 72,
+    "range": 62,
     "id": "boss_ghidorah_turtle_e",
     "slot": "e",
     "name": "金翼裂空",
@@ -2017,15 +2947,15 @@
     "windup": 2600,
     "duration": 1100,
     "pulses": 3,
-    "radius": 24.3,
-    "width": 6.8,
-    "range": 72,
+    "radius": 28.19,
+    "width": 7.75,
+    "range": 84.96,
     "id": "boss_ghidorah_turtle_r",
     "slot": "r",
     "name": "王者・三重引力風暴",
     "motif": "beam",
     "geometry": "lanes",
-    "spacing": 12,
+    "spacing": 14.64,
     "damage": 0.84,
     "stages": {
       "2": {
@@ -2033,18 +2963,18 @@
           {
             "delay": 0,
             "weight": 0.34,
-            "width": 5.1
+            "width": 5.81
           },
           {
             "delay": 550,
             "weight": 0.33,
-            "width": 5.1,
+            "width": 5.81,
             "side": 5
           },
           {
             "delay": 1100,
             "weight": 0.33,
-            "width": 5.1,
+            "width": 5.81,
             "side": -5
           }
         ],
@@ -2059,25 +2989,27 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
+            "weight": 0.29,
             "geometry": "fork",
-            "rotation": -15,
+            "rotation": -22,
             "head": 0
           },
           {
             "delay": 550,
-            "weight": 0.33,
-            "geometry": "lanes",
-            "width": 11.9,
-            "head": 1,
+            "weight": 0.29,
+            "geometry": "sides",
+            "rotation": 19,
+            "width": 11,
+            "head": 2,
             "spacing": 10
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "geometry": "fork",
-            "rotation": 15,
-            "head": 2
+            "delay": 1110,
+            "weight": 0.42,
+            "geometry": "line",
+            "width": 15,
+            "rotation": 0,
+            "head": 1
           }
         ],
         "effects": {
@@ -2106,23 +3038,31 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.7,
-    "radius": 22.95,
+    "radius": 28,
     "width": 6.8,
     "range": 57.6,
     "geometry": "sector",
-    "coneDegrees": 114.99999999999999,
+    "coneDegrees": 110,
     "stages": {
       "2": {
         "steps": [
           {
             "delay": 0,
-            "weight": 0.5
+            "weight": 0.37,
+            "geometry": "sector",
+            "radius": 23,
+            "rotation": -25,
+            "coneDegrees": 70,
+            "motif": "blades"
           },
           {
-            "delay": 600,
-            "weight": 0.5,
-            "rotation": 0.5,
-            "reverse": true
+            "delay": 675,
+            "weight": 0.63,
+            "geometry": "sector",
+            "radius": 34,
+            "rotation": 19,
+            "coneDegrees": 83,
+            "motif": "blades"
           }
         ],
         "effects": {
@@ -2149,6 +3089,56 @@
     }
   },
   {
+    "id": "boss_gleam_eyes_w",
+    "boss": "gleam-eyes",
+    "slot": "w",
+    "name": "蛇尾毒牙",
+    "motif": "snake-bite",
+    "color": "#267cdb",
+    "accent": "#a6efff",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 6,
+    "width": 6,
+    "range": 40,
+    "geometry": "line",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 1,
+            "rotation": -9
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "side": -3,
+            "rotation": -16
+          },
+          {
+            "delay": 490,
+            "weight": 0.5,
+            "side": 3,
+            "rotation": 16
+          }
+        ]
+      }
+    }
+  },
+  {
     "id": "boss_gleam_eyes_e",
     "boss": "gleam-eyes",
     "slot": "e",
@@ -2162,7 +3152,7 @@
     "damage": 0.85,
     "radius": 22.95,
     "width": 6.8,
-    "range": 57.6,
+    "range": 62,
     "geometry": "lanes",
     "stages": {
       "2": {
@@ -2198,7 +3188,7 @@
         ]
       }
     },
-    "spacing": 10
+    "spacing": 8
   },
   {
     "id": "boss_gleam_eyes_r",
@@ -2212,9 +3202,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 32.4,
-    "width": 13.6,
-    "range": 78,
+    "radius": 37.26,
+    "width": 15.23,
+    "range": 91.26,
     "geometry": "sector",
     "coneDegrees": 126.49999999999999,
     "stages": {
@@ -2234,9 +3224,9 @@
             "delay": 1100,
             "weight": 0.34,
             "geometry": "lanes",
-            "range": 45.6,
-            "width": 13.6,
-            "spacing": 10
+            "range": 53.35,
+            "width": 15.23,
+            "spacing": 12.2
           }
         ],
         "effects": {
@@ -2261,8 +3251,8 @@
             "delay": 1100,
             "weight": 0.34,
             "geometry": "ring",
-            "radius": 29.7,
-            "innerRatio": 0.4,
+            "radius": 34.15,
+            "innerRatio": 0.348,
             "gapDegrees": 80,
             "rotation": 3.141592653589793
           }
@@ -2277,25 +3267,29 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.33,
-            "geometry": "lanes",
-            "rotation": -0.35,
-            "spacing": 10
+            "weight": 0.28,
+            "geometry": "sector",
+            "radius": 32,
+            "rotation": -28,
+            "coneDegrees": 80,
+            "motif": "blades"
           },
           {
-            "delay": 550,
-            "weight": 0.33,
-            "geometry": "lanes",
-            "rotation": 0.35,
-            "spacing": 10
+            "delay": 510,
+            "weight": 0.29,
+            "geometry": "sector",
+            "radius": 38,
+            "rotation": 31,
+            "coneDegrees": 76,
+            "motif": "blades"
           },
           {
-            "delay": 1100,
-            "weight": 0.34,
-            "geometry": "ring",
-            "innerRatio": 0.4,
-            "gapDegrees": 80,
-            "rotation": 3.141592653589793
+            "delay": 1140,
+            "weight": 0.43,
+            "geometry": "line",
+            "width": 12,
+            "motif": "fire",
+            "range": 73
           }
         ],
         "effects": {
@@ -2323,11 +3317,11 @@
     "duration": 700,
     "pulses": 1,
     "damage": 0.7,
-    "radius": 21.6,
+    "radius": 24,
     "width": 6.8,
     "range": 57.6,
     "geometry": "sector",
-    "coneDegrees": 97.74999999999999,
+    "coneDegrees": 80,
     "stages": {
       "2": {
         "steps": [
@@ -2367,6 +3361,69 @@
     }
   },
   {
+    "id": "boss_dark_zagi_w",
+    "boss": "dark-zagi",
+    "slot": "w",
+    "name": "暗星落踵",
+    "motif": "axe-heel",
+    "color": "#a41636",
+    "accent": "#ff526c",
+    "windup": 900,
+    "duration": 1100,
+    "pulses": 1,
+    "damage": 0.8,
+    "radius": 20,
+    "width": 6,
+    "range": 40,
+    "geometry": "sector",
+    "steps": [
+      {
+        "delay": 0,
+        "weight": 1
+      }
+    ],
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.56,
+            "geometry": "sector",
+            "radius": 25,
+            "rotation": 0,
+            "coneDegrees": 85,
+            "motif": "punch"
+          },
+          {
+            "delay": 590,
+            "weight": 0.44,
+            "geometry": "sides",
+            "rotation": 10,
+            "spacing": 12,
+            "width": 8,
+            "motif": "blades",
+            "range": 43
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "rotation": -15
+          },
+          {
+            "delay": 570,
+            "weight": 0.5,
+            "rotation": 15
+          }
+        ]
+      }
+    },
+    "coneDegrees": 60
+  },
+  {
     "id": "boss_dark_zagi_e",
     "boss": "dark-zagi",
     "slot": "e",
@@ -2380,7 +3437,7 @@
     "damage": 0.85,
     "radius": 22.95,
     "width": 5.95,
-    "range": 57.6,
+    "range": 67,
     "geometry": "fork",
     "stages": {
       "2": {
@@ -2435,9 +3492,9 @@
     "duration": 1100,
     "pulses": 3,
     "damage": 0.84,
-    "radius": 32.4,
-    "width": 13.6,
-    "range": 78,
+    "radius": 37.58,
+    "width": 15.78,
+    "range": 93.6,
     "geometry": "lanes",
     "stages": {
       "1": {
@@ -2476,17 +3533,28 @@
         "steps": [
           {
             "delay": 0,
-            "weight": 0.34,
-            "rotation": -0.4
+            "weight": 0.25,
+            "geometry": "sector",
+            "radius": 30,
+            "rotation": 0,
+            "coneDegrees": 94,
+            "motif": "punch"
           },
           {
-            "delay": 550,
-            "weight": 0.33
+            "delay": 555,
+            "weight": 0.26,
+            "geometry": "fork",
+            "motif": "rift",
+            "width": 10,
+            "range": 57
           },
           {
-            "delay": 1100,
-            "weight": 0.33,
-            "rotation": 0.4
+            "delay": 1130,
+            "weight": 0.49,
+            "geometry": "lanes",
+            "motif": "beam",
+            "spacing": 12,
+            "width": 14
           }
         ],
         "effects": {
@@ -2496,11 +3564,673 @@
         }
       }
     },
-    "spacing": 10,
+    "spacing": 17,
     "effects": {
       "drain": 25,
       "healing": 35,
       "ms": 2000
+    }
+  },
+  {
+    "id": "boss_sealed_titan_q",
+    "boss": "sealed-titan",
+    "slot": "q",
+    "name": "斷腕刻痕",
+    "motif": "blades",
+    "geometry": "sector",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.72,
+    "radius": 24,
+    "width": 5,
+    "range": 44,
+    "coneDegrees": 72,
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.55,
+            "geometry": "sector",
+            "radius": 24,
+            "rotation": -13,
+            "coneDegrees": 77,
+            "motif": "punch"
+          },
+          {
+            "delay": 710,
+            "weight": 0.45,
+            "geometry": "sector",
+            "radius": 30,
+            "rotation": 16,
+            "coneDegrees": 79,
+            "motif": "punch"
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.54,
+            "rotation": -24
+          },
+          {
+            "delay": 600,
+            "weight": 0.46,
+            "rotation": 28
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "boss_sealed_titan_w",
+    "boss": "sealed-titan",
+    "slot": "w",
+    "name": "崩碑步",
+    "motif": "stomp",
+    "geometry": "ring",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.72,
+    "radius": 20,
+    "width": 5,
+    "range": 44,
+    "innerRatio": 0.32,
+    "gapDegrees": 70,
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.6
+          },
+          {
+            "delay": 620,
+            "weight": 0.4,
+            "geometry": "spots",
+            "radius": 5,
+            "spotPattern": "stagger",
+            "spotSpacing": 13
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.5,
+            "radius": 17
+          },
+          {
+            "delay": 680,
+            "weight": 0.5,
+            "radius": 27,
+            "rotation": 72
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "boss_sealed_titan_e",
+    "boss": "sealed-titan",
+    "slot": "e",
+    "name": "封縫敕令",
+    "motif": "stones",
+    "geometry": "spots",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.72,
+    "radius": 5,
+    "width": 5,
+    "range": 44,
+    "spotPattern": "triangle",
+    "spotSpacing": 12,
+    "stages": {
+      "2": {
+        "effects": {
+          "slow": 25,
+          "ms": 1200
+        },
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.55
+          },
+          {
+            "delay": 570,
+            "weight": 0.45,
+            "spotPattern": "trail",
+            "rotation": 30
+          }
+        ]
+      },
+      "3": {
+        "effects": {
+          "slow": 35,
+          "ms": 1500
+        },
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.38
+          },
+          {
+            "delay": 480,
+            "weight": 0.32,
+            "spotPattern": "stagger",
+            "rotation": 55
+          },
+          {
+            "delay": 1000,
+            "weight": 0.3,
+            "geometry": "cross",
+            "radius": 18,
+            "width": 4
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "boss_sealed_titan_r",
+    "boss": "sealed-titan",
+    "slot": "r",
+    "name": "五印坍合",
+    "motif": "nova",
+    "geometry": "ring",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 2600,
+    "duration": 1500,
+    "pulses": 1,
+    "damage": 1.12,
+    "radius": 35.1,
+    "width": 5.7,
+    "range": 64.9,
+    "innerRatio": 0.393,
+    "gapDegrees": 62,
+    "stages": {
+      "1": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 1,
+            "radius": 25.74
+          }
+        ],
+        "effects": {
+          "slow": 20,
+          "ms": 1100
+        }
+      },
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.4,
+            "radius": 22.23
+          },
+          {
+            "delay": 540,
+            "weight": 0.35,
+            "radius": 31.59,
+            "rotation": 55
+          },
+          {
+            "delay": 1120,
+            "weight": 0.25,
+            "radius": 39.78,
+            "rotation": 110
+          }
+        ],
+        "effects": {
+          "healing": 25,
+          "ms": 1800
+        }
+      },
+      "3": {
+        "effects": {
+          "drain": 18,
+          "ms": 1500
+        },
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.3,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 13,
+            "motif": "seal-orb",
+            "side": -13
+          },
+          {
+            "delay": 565,
+            "weight": 0.3,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 14,
+            "motif": "seal-orb",
+            "side": 13
+          },
+          {
+            "delay": 1140,
+            "weight": 0.4,
+            "geometry": "ring",
+            "radius": 45,
+            "rotation": 54,
+            "innerRatio": 0.58,
+            "gapDegrees": 80,
+            "motif": "nova"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "boss_sealed_titan_head",
+    "boss": "sealed-titan",
+    "slot": "q",
+    "name": "封首赤光",
+    "motif": "beam",
+    "geometry": "line",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.58,
+    "radius": 14,
+    "width": 4,
+    "range": 55,
+    "part": "head"
+  },
+  {
+    "id": "boss_sealed_titan_left_arm",
+    "boss": "sealed-titan",
+    "slot": "w",
+    "name": "破印橫掌",
+    "motif": "blades",
+    "geometry": "sector",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.6,
+    "radius": 24,
+    "width": 5,
+    "range": 44,
+    "part": "left-arm",
+    "coneDegrees": 65
+  },
+  {
+    "id": "boss_sealed_titan_right_arm",
+    "boss": "sealed-titan",
+    "slot": "e",
+    "name": "鎖腕擲印",
+    "motif": "stones",
+    "geometry": "spots",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.55,
+    "radius": 5,
+    "width": 5,
+    "range": 44,
+    "part": "right-arm",
+    "spotPattern": "triangle",
+    "spotSpacing": 11
+  },
+  {
+    "id": "boss_sealed_titan_left_leg",
+    "boss": "sealed-titan",
+    "slot": "q",
+    "name": "封足震踏",
+    "motif": "stomp",
+    "geometry": "ring",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.58,
+    "radius": 21,
+    "width": 5,
+    "range": 44,
+    "part": "left-leg",
+    "innerRatio": 0.25,
+    "gapDegrees": 55
+  },
+  {
+    "id": "boss_sealed_titan_right_leg",
+    "boss": "sealed-titan",
+    "slot": "e",
+    "name": "沉印裂地",
+    "motif": "stones",
+    "geometry": "lanes",
+    "color": "#bb7c32",
+    "accent": "#ffdf9b",
+    "windup": 900,
+    "duration": 720,
+    "pulses": 1,
+    "damage": 0.58,
+    "radius": 14,
+    "width": 4,
+    "range": 38,
+    "part": "right-leg",
+    "spacing": 7
+  },
+  {
+    "id": "boss_orbital_mech_q",
+    "boss": "orbital-mech",
+    "pulses": 1,
+    "color": "#5889ed",
+    "accent": "#dcf6ff",
+    "slot": "q",
+    "name": "浮遊砲・斜角射界",
+    "motif": "pods",
+    "geometry": "crossfire",
+    "windup": 1000,
+    "duration": 600,
+    "damage": 0.8,
+    "width": 4.8,
+    "radius": 12,
+    "range": 48,
+    "spacing": 15,
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.55
+          },
+          {
+            "delay": 630,
+            "weight": 0.45,
+            "rotation": 50,
+            "spacing": 19
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.4,
+            "rotation": -25
+          },
+          {
+            "delay": 560,
+            "weight": 0.35,
+            "rotation": 46,
+            "spacing": 20
+          },
+          {
+            "delay": 1130,
+            "weight": 0.25,
+            "rotation": 105,
+            "spacing": 17
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "boss_orbital_mech_w",
+    "boss": "orbital-mech",
+    "pulses": 1,
+    "color": "#5889ed",
+    "accent": "#dcf6ff",
+    "slot": "w",
+    "name": "電磁長砲・貫軸",
+    "motif": "rail",
+    "geometry": "line",
+    "windup": 1030,
+    "duration": 650,
+    "damage": 0.9,
+    "width": 6.4,
+    "radius": 13,
+    "range": 70,
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.65
+          },
+          {
+            "delay": 710,
+            "weight": 0.35,
+            "side": 9,
+            "width": 4,
+            "range": 54
+          }
+        ]
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.6,
+            "geometry": "line",
+            "width": 7
+          },
+          {
+            "delay": 680,
+            "weight": 0.4,
+            "geometry": "sides",
+            "width": 5,
+            "range": 61,
+            "spacing": 12
+          }
+        ],
+        "effects": {
+          "slow": 20,
+          "ms": 900
+        }
+      }
+    }
+  },
+  {
+    "id": "boss_orbital_mech_e",
+    "boss": "orbital-mech",
+    "pulses": 1,
+    "color": "#5889ed",
+    "accent": "#dcf6ff",
+    "slot": "e",
+    "name": "浮遊砲・封鎖落點",
+    "motif": "bombardment",
+    "geometry": "spots",
+    "windup": 1070,
+    "duration": 640,
+    "damage": 0.76,
+    "width": 4,
+    "radius": 7,
+    "range": 54,
+    "spotPattern": "triangle",
+    "spotRadius": 5.8,
+    "spotSpacing": 10,
+    "stages": {
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.52,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 7.3,
+            "spotSpacing": 12
+          },
+          {
+            "delay": 690,
+            "weight": 0.48,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 9
+          }
+        ],
+        "effects": {
+          "drain": 5
+        }
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.32,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 7.2,
+            "spotSpacing": 13
+          },
+          {
+            "delay": 530,
+            "weight": 0.32,
+            "geometry": "spots",
+            "spotPattern": "stagger",
+            "spotRadius": 8,
+            "spotRotation": 72,
+            "spotSpacing": 15
+          },
+          {
+            "delay": 1090,
+            "weight": 0.36,
+            "geometry": "spots",
+            "spotPattern": "center",
+            "spotRadius": 11
+          }
+        ],
+        "effects": {
+          "drain": 8
+        }
+      }
+    }
+  },
+  {
+    "id": "boss_orbital_mech_r",
+    "boss": "orbital-mech",
+    "pulses": 1,
+    "color": "#5889ed",
+    "accent": "#dcf6ff",
+    "slot": "r",
+    "name": "天網・軌道齊射",
+    "motif": "pods",
+    "geometry": "crossfire",
+    "windup": 2210,
+    "duration": 1450,
+    "damage": 2.5,
+    "width": 7.5,
+    "radius": 24,
+    "range": 85,
+    "spacing": 21.96,
+    "stages": {
+      "1": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.55
+          },
+          {
+            "delay": 740,
+            "weight": 0.45,
+            "geometry": "line",
+            "motif": "rail",
+            "width": 7.5
+          }
+        ],
+        "effects": {
+          "drain": 12,
+          "ms": 1300
+        }
+      },
+      "2": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.38,
+            "rotation": -25
+          },
+          {
+            "delay": 720,
+            "weight": 0.34,
+            "rotation": 60,
+            "spacing": 25.62
+          },
+          {
+            "delay": 1400,
+            "weight": 0.28,
+            "geometry": "line",
+            "motif": "rail",
+            "width": 7.5
+          }
+        ],
+        "effects": {
+          "drain": 15,
+          "ms": 1500
+        }
+      },
+      "3": {
+        "steps": [
+          {
+            "delay": 0,
+            "weight": 0.15,
+            "rotation": -35,
+            "spacing": 27
+          },
+          {
+            "delay": 420,
+            "weight": 0.1,
+            "geometry": "spots",
+            "spotPattern": "flanks",
+            "spotRadius": 7.7,
+            "motif": "bombardment",
+            "spotSpacing": 13
+          },
+          {
+            "delay": 730,
+            "weight": 0.15,
+            "rotation": 48,
+            "spacing": 26
+          },
+          {
+            "delay": 1030,
+            "weight": 0.1,
+            "geometry": "spots",
+            "spotPattern": "stagger",
+            "spotRadius": 8.2,
+            "motif": "bombardment",
+            "spotRotation": 65,
+            "spotSpacing": 12
+          },
+          {
+            "delay": 1420,
+            "weight": 0.5,
+            "geometry": "line",
+            "width": 16,
+            "motif": "rail",
+            "range": 85,
+            "twinMuzzles": true
+          }
+        ],
+        "effects": {
+          "drain": 18,
+          "ms": 1600
+        }
+      }
     }
   }
 ]

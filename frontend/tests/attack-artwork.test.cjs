@@ -86,11 +86,17 @@ const source = fs
   .replace(
     /^import .*boss-strike-art.js';\n/m,
     () =>
-      'const ghidorahMouthsFor=(()=>{' +
+      'const {ghidorahMouthsFor,ghidorahStrikeHeads}=(()=>{' +
       fs
         .readFileSync(path.join(__dirname, '../src/services/boss-mouths.js'), 'utf8')
         .replace(/^export /gm, '') +
-      '\nreturn ghidorahMouthsFor;})();\n' +
+      '\nreturn {ghidorahMouthsFor,ghidorahStrikeHeads};})();\n' +
+      fs
+        .readFileSync(path.join(__dirname, '../src/services/boss-w-art.js'), 'utf8')
+        .replace(/^export /gm, '') +
+      fs
+        .readFileSync(path.join(__dirname, '../src/services/boss-orbital-art.js'), 'utf8')
+        .replace(/^export /gm, '') +
       require('node:fs')
         .readFileSync(path.join(__dirname, '../src/services/boss-strike-art.js'), 'utf8')
         .replace(/^import .*\n/gm, '')
@@ -109,7 +115,7 @@ const source = fs
       .replace(/^export /gm, '');
     return (
       `const createOrdinaryAttack = (() => {
-      const timing = attackTiming, { crystalReflection, shield } = combatRules;
+      const timing = attackTiming, { crystalReflection, shield, utilitySkills } = combatRules;
       ${ordinary}
       return createOrdinaryAttack;
     })();` + '\n'

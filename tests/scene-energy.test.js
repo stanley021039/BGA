@@ -152,7 +152,46 @@ function fixture(kind) {
   return { view, move, attack, tick, actor, charge, scene, room };
 }
 
+test('Archangel credits five healing ticks, then restores the same fraction after a late poll', () => {
+  const combat = createSceneCombat(() => 0.5);
+  const player = { id: 'angel' };
+  combat.advance(player, 0);
+  const max = player.maxHealth;
+  player.health = max * 0.4;
+  player.regenBlockedUntil = 1000;
+  player.lastHitAt = 4000;
+  combat.cast(player, 'archangel_breath', 0);
+  assert.equal(player.health, max * 0.8);
+  assert.equal(player.maxHealth, max * 2);
+  combat.advance(player, 999);
+  assert.equal(player.health, max * 0.8);
+  combat.advance(player, 1000);
+  assert.equal(player.health, max);
+  combat.advance(player, 4000);
+  assert.equal(player.health, max * 1.6);
+  combat.advance(player, 5100);
+  assert.equal(player.maxHealth, max);
+  assert.equal(player.health, max * 0.9);
+  assert.equal(player.archangelBreath, null);
+});
+
 for (const kind of ['lobby', 'room']) {
+  test(
+    kind + ': Archangel doubles life without adding a shield and restores its original maximum',
+    () => {
+      const f = fixture(kind);
+      f.charge();
+      const max = f.actor().maxHealth;
+      f.attack('r', 'archangel_breath');
+      assert.equal(f.actor().maxHealth, max * 2);
+      assert.equal(f.actor().guardMs, 0);
+      assert.equal(f.actor().energy, 0);
+      f.tick(4999);
+      assert.equal(f.actor().maxHealth, max * 2);
+      f.tick(1);
+      assert.equal(f.actor().maxHealth, max);
+    },
+  );
   for (const shield of ['shield', 'sphere'])
     test(kind + ': ' + shield + ' grants bonus once and only during full protection', () => {
       const f = fixture(kind);
@@ -389,3 +428,137 @@ for (const kind of ['lobby', 'room']) {
     teleport();
   });
 }
+
+test('Mimic breaks appearance on attack while both recovery boosts run to their common expiry', () => {
+  const combat = createSceneCombat(() => 0.5);
+  const caster = { id: 'mimic', x: 20, y: 50 };
+  const enemy = { id: 'foe', x: 25, y: 50 };
+  combat.advance(caster, 0);
+  combat.advance(enemy, 0);
+  const identity = { name: '附近角色', image: '/fixture.webp' };
+  combat.cast(caster, 'nicoco_mimic', 0, identity);
+  combat.hit(enemy, caster, 50, 'barrage');
+  assert.equal(caster.mimicAppearance, identity);
+  assert.equal(caster.energy, 6);
+  combat.cast(caster, 'beam', 100);
+  assert.equal(caster.mimicAppearance, null);
+  assert.equal(energy.mimicRecovery(caster, 7999), 1.2);
+  assert.equal(energy.mimicRecovery(caster, 8000), 1);
+});
+
+for (const scope of ['lobby', 'room']) {
+  test(scope + ': Mimic copies the nearest living player name and maintains the caster id', () => {
+    const f = fixture(scope);
+    f.move('a', { x: 40, y: 50 });
+    f.move('b', { x: 45, y: 50 });
+    f.tick(6500);
+    f.attack('w', 'nicoco_mimic_alt');
+    assert.equal(f.actor().id, 'a');
+    assert.equal(f.actor().name, 'b');
+    assert.equal(f.actor().guardMs, 0);
+    f.attack('q', 'beam', 'mimic-attack-002');
+    assert.equal(f.actor().name, 'a');
+  });
+}
+
+for (const scope of ['lobby', 'room']) {
+  test(
+    scope + ': shadow clones appear after smoke, move independently and expire six seconds later',
+    () => {
+      const f = fixture(scope);
+      f.move('a', { x: 45, y: 60 });
+      f.tick(6500);
+      const own = f.actor();
+      const clones = () => f.view().visitors.filter((visitor) => visitor.id.startsWith('a:clone:'));
+      f.attack('w', 'shadow_clones_alt');
+      f.tick(179);
+      assert.equal(clones().length, 0);
+      f.tick(1);
+      const before = clones();
+      assert.equal(before.length, 2);
+      assert.ok(before.every((copy) => copy.health === Math.round(own.maxHealth * 0.3)));
+      assert.notDeepEqual([f.actor().x, f.actor().y], [own.x, own.y]);
+      assert.ok(before.every((copy) => Math.hypot(copy.x - own.x, copy.y - own.y) <= 5.51));
+      f.tick(500);
+      assert.ok(clones().some((copy, i) => copy.x !== before[i].x || copy.y !== before[i].y));
+      f.tick(5499);
+      assert.equal(clones().length, 2);
+      f.tick(1);
+      assert.equal(clones().length, 0);
+    },
+  );
+}
+
+test('destroying a shadow clone does not alter its owner or award kill points or energy', () => {
+  const combat = createSceneCombat(() => 0.5);
+  const self = { id: 'real', x: 50, y: 50, name: 'Real' };
+  const foe = { id: 'foe', x: 45, y: 50, name: 'Foe' };
+  combat.advance(self, 0);
+  combat.advance(foe, 0);
+  combat.spawnClones(self, 0);
+  const clone = combat.targets([self])[1];
+  const hp = self.health;
+  combat.hit(foe, clone, 100, 'beam', 5);
+  assert.equal(clone.health, 0);
+  assert.equal(self.health, hp);
+  assert.equal(foe.energy, 0);
+  assert.deepEqual(foe.kda, { kills: 0, deaths: 0, assists: 0 });
+  combat.advance(self, 200);
+  assert.equal(combat.targets([self]).length, 2);
+});
+
+for (const scope of ['lobby', 'room']) {
+  test(
+    scope + ': hostile takeover never attacks its instigator when there is no other target',
+    () => {
+      const f = fixture(scope);
+      f.charge();
+      const enemy = f.actor('b');
+      const hp = f.actor().health;
+      f.attack('r', 'hostile_takeover');
+      f.tick(849);
+      assert.equal(f.actor('b').frenzyMs, undefined);
+      f.tick(1);
+      assert.equal(f.actor('b').frenzyMs, 2000);
+      assert.equal(f.actor('b').health, enemy.health);
+      f.tick(300);
+      assert.throws(() => f.attack('q', 'beam', 'blocked-attack-123', 'b'), {
+        code: 'SCENE_FRENZY',
+      });
+      assert.ok(f.view().attacks.every((attack) => attack.fromId !== 'b'));
+      assert.equal(f.actor().health, hp);
+      f.tick(1700);
+      assert.equal(f.actor('b').frenzyMs, undefined);
+    },
+  );
+}
+
+test('frenzy driver prefers teammates and can never choose the instigator', () => {
+  const { createFrenzyDriver } = require('../src/rooms/frenzy-driver');
+  const driven = {
+    id: 'victim',
+    team: 'red',
+    health: 100,
+    x: 20,
+    y: 50,
+    frenzy: { fromId: 'instigator', nextAt: 100, until: 2100 },
+  };
+  const source = { id: 'instigator', team: 'blue', health: 100, x: 21, y: 50 };
+  const peer = { id: 'ally', team: 'red', health: 100, x: 40, y: 50 };
+  const opponent = { id: 'enemy', team: 'blue', health: 100, x: 25, y: 50 };
+  const events = [];
+  createFrenzyDriver()(
+    [driven, source, peer, opponent],
+    200,
+    () => ({ q: 'shield', w: 'beam', e: 'barrage', r: 'explosion' }),
+    () => true,
+    (a, b) => a.team === b.team,
+    (...args) => events.push(args),
+    1,
+  );
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0], [driven, peer, 'w', 'beam', 'instigator']);
+  const combat = createSceneCombat(() => 0.5);
+  combat.advance(source, 0);
+  assert.equal(combat.hit({ ...driven, frenzyBy: source.id }, source, 200, 'barrage').damage, 0);
+});

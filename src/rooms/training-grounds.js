@@ -23,7 +23,10 @@ function createTrainingGrounds(factory, now = Date.now) {
     }
     const session = get(user);
     if (input?.action === 'settings') {
-      const settings = botSettings({ ...input, action: 'update' }, session.characters);
+      const settings = botSettings(
+        { ...input, w: input.w ?? session.settings.w ?? '', action: 'update' },
+        session.characters,
+      );
       Object.assign(session.settings, settings);
     } else if (!['reset', 'replay', 'refill'].includes(input?.action))
       throw new HttpError(400, 'INVALID_TRAINING', '訓練操作不正確');
