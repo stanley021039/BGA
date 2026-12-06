@@ -8,7 +8,56 @@ let AudioSettings;
     effectVolumes = new WeakMap(),
     gameEffects = new Set(),
     priorityEffects = new Set();
-  let teleportContext, teleportBuffer, teleportVoice;
+  let sceneCueContext, sceneCueBuffer, sceneCueVoice;
+  const sceneCues = {
+    teleport: {
+      level: 0.7,
+      duration: 0.42,
+      toneDuration: 0.36,
+      toneLevel: 0.08,
+      filter: [
+        [0, 1400],
+        [0.035, 6200],
+        [0.16, 1800],
+        [0.41, 650],
+      ],
+      tone: [
+        [0, 2500],
+        [0.025, 4300],
+        [0.17, 1300],
+        [0.35, 600],
+      ],
+      envelope: [
+        [0, 0.001],
+        [0.008, 1],
+        [0.14, 0.32],
+        [0.21, 0.48],
+        [0.415, 0.001],
+      ],
+    },
+    'ultimate-cast': {
+      level: 0.26,
+      duration: 0.29,
+      toneDuration: 0.29,
+      toneLevel: 0.28,
+      filter: [
+        [0, 900],
+        [0.045, 1600],
+        [0.28, 420],
+      ],
+      tone: [
+        [0, 380],
+        [0.045, 570],
+        [0.28, 165],
+      ],
+      envelope: [
+        [0, 0.001],
+        [0.016, 0.85],
+        [0.08, 0.4],
+        [0.285, 0.001],
+      ],
+    },
+  };
   const chantDeadlineMs = 12150;
   const gachaCues = {
     'gacha-chant-you-say-run': ['/assets/game-sounds/gacha-chant-you-say-run.mp3', chantDeadlineMs],
@@ -89,8 +138,8 @@ let AudioSettings;
   }
   function stopEffects() {
     for (const clip of [...effects.keys()]) stopEffect(clip);
-    const context = teleportContext;
-    teleportContext = teleportBuffer = undefined;
+    const context = sceneCueContext;
+    sceneCueContext = sceneCueBuffer = undefined;
     if (context) Promise.resolve(context.close()).catch(() => {});
   }
   function notify(gesture = false) {
@@ -267,12 +316,19 @@ let AudioSettings;
       onError?.();
     }
   }
-  function playTeleport(options) {
+  function rampCue(param, points, at) {
+    param.setValueAtTime(points[0][1], at);
+    for (const [delay, value] of points.slice(1))
+      param.exponentialRampToValueAtTime(value, at + delay);
+  }
+  function playSceneCue(kind, options) {
+    const cue = sceneCues[kind];
     const settings = preferences.effects;
     const Context = window.AudioContext || window.webkitAudioContext;
+    if (kind === 'ultimate-cast' && sceneCueVoice?.kind === 'teleport') stopEffect(sceneCueVoice);
     if (
       !Context ||
-      teleportVoice ||
+      sceneCueVoice ||
       !settings.enabled ||
       !settings.volume ||
       document.hidden ||
@@ -283,11 +339,15 @@ let AudioSettings;
     let clip, deadline;
     const nodes = [];
     try {
-      const context = (teleportContext ||= new Context());
-      if (!teleportBuffer) {
+      const context = (sceneCueContext ||= new Context());
+      if (!sceneCueBuffer) {
         const rate = Math.min(48000, context.sampleRate);
-        teleportBuffer = context.createBuffer(1, Math.ceil(rate * 0.42), rate);
-        const data = teleportBuffer.getChannelData(0);
+        sceneCueBuffer = context.createBuffer(
+          1,
+          Math.ceil(rate * sceneCues.teleport.duration),
+          rate,
+        );
+        const data = sceneCueBuffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.45;
       }
       const noise = context.createBufferSource(),
@@ -297,11 +357,11 @@ let AudioSettings;
         envelope = context.createGain(),
         output = context.createGain();
       nodes.push(noise, filter, chirp, chirpGain, envelope, output);
-      noise.buffer = teleportBuffer;
+      noise.buffer = sceneCueBuffer;
       filter.type = 'bandpass';
       filter.Q.value = 0.8;
       chirp.type = 'sine';
-      chirpGain.gain.value = 0.08;
+      chirpGain.gain.value = cue.toneLevel;
       noise.connect(filter);
       filter.connect(envelope);
       chirp.connect(chirpGain);
@@ -311,16 +371,17 @@ let AudioSettings;
       let stopped = false,
         volume = settings.volume;
       clip = {
+        kind,
         get volume() {
           return volume;
         },
         set volume(value) {
           volume = value;
-          output.gain.value = value * 0.7;
+          output.gain.value = value * cue.level;
         },
       };
       clip.volume = settings.volume;
-      teleportVoice = clip;
+      sceneCueVoice = clip;
       const finish = () => stopEffect(clip);
       effects.set(clip, () => {
         stopped = true;
@@ -334,8 +395,8 @@ let AudioSettings;
             node.disconnect();
           } catch {}
         }
-        if (teleportVoice === clip) teleportVoice = undefined;
-        if (context === teleportContext) Promise.resolve(context.suspend()).catch(() => {});
+        if (sceneCueVoice === clip) sceneCueVoice = undefined;
+        if (context === sceneCueContext) Promise.resolve(context.suspend()).catch(() => {});
         try {
           options.onStop?.(clip);
         } catch {}
@@ -344,27 +405,17 @@ let AudioSettings;
       deadline = setTimeout(finish, 180);
       Promise.resolve(context.resume())
         .then(() => {
-          if (stopped || document.hidden || context !== teleportContext) return finish();
+          if (stopped || document.hidden || context !== sceneCueContext) return finish();
           clearTimeout(deadline);
           const at = context.currentTime;
-          filter.frequency.setValueAtTime(1400, at);
-          filter.frequency.exponentialRampToValueAtTime(6200, at + 0.035);
-          filter.frequency.exponentialRampToValueAtTime(1800, at + 0.16);
-          filter.frequency.exponentialRampToValueAtTime(650, at + 0.41);
-          chirp.frequency.setValueAtTime(2500, at);
-          chirp.frequency.exponentialRampToValueAtTime(4300, at + 0.025);
-          chirp.frequency.exponentialRampToValueAtTime(1300, at + 0.17);
-          chirp.frequency.exponentialRampToValueAtTime(600, at + 0.35);
-          envelope.gain.setValueAtTime(0.001, at);
-          envelope.gain.exponentialRampToValueAtTime(1, at + 0.008);
-          envelope.gain.exponentialRampToValueAtTime(0.32, at + 0.14);
-          envelope.gain.exponentialRampToValueAtTime(0.48, at + 0.21);
-          envelope.gain.exponentialRampToValueAtTime(0.001, at + 0.415);
+          rampCue(filter.frequency, cue.filter, at);
+          rampCue(chirp.frequency, cue.tone, at);
+          rampCue(envelope.gain, cue.envelope, at);
           noise.onended = finish;
           noise.start(at);
-          noise.stop(at + 0.42);
+          noise.stop(at + cue.duration);
           chirp.start(at);
-          chirp.stop(at + 0.36);
+          chirp.stop(at + cue.toneDuration);
           deadline = setTimeout(finish, 600);
         })
         .catch(() => {
@@ -380,15 +431,15 @@ let AudioSettings;
             node.disconnect();
           } catch {}
         }
-        const context = teleportContext;
-        teleportContext = teleportBuffer = undefined;
+        const context = sceneCueContext;
+        sceneCueContext = sceneCueBuffer = undefined;
         if (context) Promise.resolve(context.close()).catch(() => {});
       }
       options.onError?.();
     }
   }
   function playEffect(kind, options = {}) {
-    if (kind === 'teleport') return playTeleport(options);
+    if (Object.hasOwn(sceneCues, kind)) return playSceneCue(kind, options);
     // The 580ms draw recording uses onended; a 1s safety margin tolerates delayed media clocks.
     // Reuse the existing short double tone; warning is a distinct once-per-round cue.
     if (kind === 'countdown-warning') kind = 'turn';

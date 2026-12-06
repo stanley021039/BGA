@@ -191,6 +191,7 @@ function createRoomSpace(
             ...combat.view(position, position.id === playerId),
             passage: position.passage || null,
             teleportId: position.teleportId || 0,
+            teleportCost: 0,
             wrapId: position.wrapId || 0,
             id: position.id,
             name: appearance?.name ?? player.name,

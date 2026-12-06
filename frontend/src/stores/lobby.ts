@@ -386,6 +386,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     attackJobs.add(slot);
     attackPending.value = true;
     attackStatus.value = '';
+    const startedAt = Date.now();
     const epoch = generation,
       account = identity.value;
     try {
@@ -398,6 +399,13 @@ export const useLobbyStore = defineStore('lobby', () => {
       });
       if (current(epoch, account)) {
         consume(result);
+        if (
+          slot === 'r' &&
+          current(epoch, account) &&
+          !document.hidden &&
+          Date.now() - startedAt <= 750
+        )
+          playActionFeedback('ultimate-cast');
         return true;
       }
     } catch (error) {

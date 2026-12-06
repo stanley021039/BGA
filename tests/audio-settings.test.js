@@ -738,6 +738,25 @@ test('teleport synthesis is soft, bounded, shares game caps and follows live vol
   assert.equal(ui.api.playEffect('teleport'), undefined);
   assert.equal(synth.contexts.length, 1);
 });
+test('the ultimate cast cue is short, quiet, and takes priority over the teleport voice', async () => {
+  const ui = harness(),
+    synth = installTeleportContext(ui);
+  assert.ok(ui.api.playEffect('teleport'));
+  await tick();
+
+  const cast = ui.api.playEffect('ultimate-cast');
+  assert.ok(cast);
+  await tick();
+  assert.ok(synth.sources[0].disconnected);
+  assert.equal(synth.contexts.length, 1);
+  assert.equal(synth.gains.at(-1).gain.value, 0.25 * 0.26);
+  assert.equal(synth.sources.at(-2).stopped[0], 0.29);
+  assert.equal(ui.api.playEffect('ultimate-cast'), undefined);
+  ui.api.set('effects', { enabled: false });
+  assert.ok(synth.sources.at(-1).disconnected);
+  assert.equal(ui.api.playEffect('ultimate-cast'), undefined);
+});
+
 test('teleport reuses a single buffer, cancels late startup and cleans up on hidden/pagehide', async () => {
   const ui = harness(),
     synth = installTeleportContext(ui);

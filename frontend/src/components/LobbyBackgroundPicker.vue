@@ -10,6 +10,7 @@ import UiButton from './UiButton.vue';
 import UiChoiceCard from './UiChoiceCard.vue';
 import UiNotice from './UiNotice.vue';
 import UiLink from './UiLink.vue';
+defineProps<{ compact?: boolean }>();
 const background = useLobbyBackgroundStore();
 const visibilityNoteId = useId();
 const owned = ref(['default', 'castle']);
@@ -52,7 +53,11 @@ function cancelLoad() {
 onBeforeUnmount(cancelLoad);
 </script>
 <template>
-  <section class="vue-preference-group lobby-background-preference" aria-label="大廳背景設定">
+  <section
+    v-if="!compact"
+    class="vue-preference-group lobby-background-preference"
+    aria-label="大廳背景設定"
+  >
     <UiCheckbox
       label="顯示大廳背景"
       variant="prominent"
@@ -70,6 +75,7 @@ onBeforeUnmount(cancelLoad);
       label="大廳背景"
       caption="大廳共用背景"
       icon="frame"
+      aria-haspopup="dialog"
       @click="open"
     />
     <p
@@ -77,39 +83,47 @@ onBeforeUnmount(cancelLoad);
         lobbyBackgrounds.find((item) => item.id === background.selected)?.label || '原本'
       }}</p
     >
-    <UiDialog ref="dialog" title="選擇大廳共用背景" @closing="cancelLoad">
-      <p v-if="loading" role="status">讀取持有背景中…</p>
-      <UiNotice v-if="error" :message="error" error persistent />
-      <UiButton v-if="error" label="重新讀取持有背景" @click="loadOwned" />
-      <div
-        class="lobby-background-options"
-        role="group"
-        aria-label="大廳共用背景"
-        :aria-busy="loading"
-      >
-        <UiChoiceCard
-          v-for="item in lobbyBackgrounds"
-          :key="item.id"
-          :label="item.label"
-          :selected="background.selected === item.id"
-          :disabled="background.pending || loading"
-          :unavailable="!owned.includes(item.id)"
-          readable-disabled
-          @click="
-            owned.includes(item.id) && !background.pending && !loading && background.select(item.id)
-          "
-        >
-          <span class="lobby-background-swatch" :data-background="item.id" aria-hidden="true"
-            ><LobbyBackgroundArt v-if="item.id !== 'default'" :id="item.id" fit="contain"
-          /></span>
-          <small v-if="!owned.includes(item.id)">尚未持有 · 抽卡或碎片兌換解鎖</small>
-        </UiChoiceCard>
-      </div>
-      <UiLink href="/gacha" label="前往抽卡機取得背景" />
-      <p>所有大廳玩家共用；每 30 秒限更換一次。</p>
-      <p role="status">{{ background.message }}</p>
-    </UiDialog>
   </section>
+  <UiButton
+    v-else
+    label="更換大廳背景"
+    caption="更換背景"
+    icon="frame"
+    aria-haspopup="dialog"
+    @click="open"
+  />
+  <UiDialog ref="dialog" title="選擇大廳共用背景" @closing="cancelLoad">
+    <p v-if="loading" role="status">讀取持有背景中…</p>
+    <UiNotice v-if="error" :message="error" error persistent />
+    <UiButton v-if="error" label="重新讀取持有背景" @click="loadOwned" />
+    <div
+      class="lobby-background-options"
+      role="group"
+      aria-label="大廳共用背景"
+      :aria-busy="loading"
+    >
+      <UiChoiceCard
+        v-for="item in lobbyBackgrounds"
+        :key="item.id"
+        :label="item.label"
+        :selected="background.selected === item.id"
+        :disabled="background.pending || loading"
+        :unavailable="!owned.includes(item.id)"
+        readable-disabled
+        @click="
+          owned.includes(item.id) && !background.pending && !loading && background.select(item.id)
+        "
+      >
+        <span class="lobby-background-swatch" :data-background="item.id" aria-hidden="true"
+          ><LobbyBackgroundArt v-if="item.id !== 'default'" :id="item.id" fit="contain"
+        /></span>
+        <small v-if="!owned.includes(item.id)">尚未持有 · 抽卡或碎片兌換解鎖</small>
+      </UiChoiceCard>
+    </div>
+    <UiLink href="/gacha" label="前往抽卡機取得背景" />
+    <p>所有大廳玩家共用；每 30 秒限更換一次。</p>
+    <p role="status">{{ background.message }}</p>
+  </UiDialog>
 </template>
 <style scoped>
 .background-picker-trigger {
@@ -119,6 +133,7 @@ onBeforeUnmount(cancelLoad);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--stitch-space-16);
+  padding: var(--stitch-space-4);
 }
 .lobby-background-swatch {
   position: relative;

@@ -58,6 +58,7 @@ for (const types of [
       ).json();
       assert.equal(state.roomSpace.selfId, state.me, type);
       assert.equal(state.roomSpace.visitors.length, 1, type);
+      assert.equal(state.roomSpace.visitors[0].teleportCost, 0, type);
       assert.ok(state.roomSpace.visitors[0].maxHealth >= 11000, type);
       assert.equal(
         (await post('room-space', null, { code, action: 'teleport' })).status,

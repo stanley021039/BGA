@@ -133,6 +133,15 @@ const snapshot = (time, attacks = []) => ({
   visitors: [],
 });
 
+test('game-room attacks keep hit animations when combat sound is off', (t) => {
+  const f = fixture(t);
+  const room = { scope: 'room', sound: false };
+  f.controller.update(snapshot(1000), room);
+  f.controller.update(snapshot(1200, [event(1200, { slot: 'r' })]), room);
+  assert.ok(f.animations.length > 0);
+  assert.equal(f.sounds.length, 0);
+});
+
 test('Boss cumulative hits react after windup and on later increases, without replaying baseline or stale totals', (t) => {
   const f = fixture(t),
     c = f.controller;
