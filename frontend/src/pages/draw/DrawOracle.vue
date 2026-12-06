@@ -141,30 +141,7 @@ async function eliminate() {
       }}</p>
     </UiPanel>
     <div v-else-if="activeBoard" class="party-338-columns party-338-two-columns">
-      <UiPanel title="查看畫作">
-        <UiField
-          control="select"
-          label="玩家作品"
-          :model-value="activeBoard"
-          :options="Object.keys(oracle.boards).map((id) => ({ value: id, label: person(id) }))"
-          @update:model-value="viewBoard = String($event)"
-        />
-        <PartyArtwork
-          :key="activeBoard"
-          :label="person(activeBoard) + ' 的畫作'"
-          :board="oracle.boards[activeBoard]"
-        />
-        <p v-if="oracle.summary"
-          >畫的是
-          {{
-            oracle.terms
-              .filter((term) => term.artist === activeBoard)
-              .map(({ word }) => word)
-              .join('、')
-          }}</p
-        >
-      </UiPanel>
-      <UiPanel :title="oracle.summary ? '本輪揭曉' : '候選詞'">
+      <UiPanel :title="oracle.summary ? '本輪揭曉' : myTurn ? '選一個沒人畫的詞' : '候選詞'">
         <div class="party-338-choices">
           <UiChoiceCard
             v-for="term in oracle.terms"
@@ -203,6 +180,29 @@ async function eliminate() {
           :disabled="room.busy"
           @click="act('next')"
         />
+      </UiPanel>
+      <UiPanel title="查看畫作">
+        <UiField
+          control="select"
+          label="玩家作品"
+          :model-value="activeBoard"
+          :options="Object.keys(oracle.boards).map((id) => ({ value: id, label: person(id) }))"
+          @update:model-value="viewBoard = String($event)"
+        />
+        <PartyArtwork
+          :key="activeBoard"
+          :label="person(activeBoard) + ' 的畫作'"
+          :board="oracle.boards[activeBoard]"
+        />
+        <p v-if="oracle.summary"
+          >畫的是
+          {{
+            oracle.terms
+              .filter((term) => term.artist === activeBoard)
+              .map(({ word }) => word)
+              .join('、')
+          }}</p
+        >
       </UiPanel>
     </div>
     <UiPanel v-if="snapshot.phase === 'finished'" title="團隊結果">

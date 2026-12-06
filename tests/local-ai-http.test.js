@@ -20,6 +20,7 @@ test('authenticated host can add test AI to every supported room, with real sche
     communityDir: path.join(root, 'community'),
     dbFile: path.join(root, 'app.sqlite'),
     externalSideEffectsEnabled: false,
+    decryptoEnabled: true,
   };
   const db = openDatabase(config.dbFile);
   await createAuth(db).bootstrap('aiadmin', 'test-password-123');
@@ -116,6 +117,30 @@ test('authenticated host can add test AI to every supported room, with real sche
           'reveal',
         );
       }
+      assert.equal((await post('leave', admin, { code })).body.deleted, true);
+    }
+    for (const type of ['decrypto', 'majority']) {
+      const created = await post('create', admin, { type });
+      assert.equal(created.status, 200);
+      const { code } = created.body;
+      if (type === 'majority')
+        assert.equal(
+          (await post('settings', admin, { code, mode: 'cruel', cruelRules: 'teams' })).status,
+          200,
+        );
+      assert.equal((await state(code)).botSupport.addCount, 3);
+      assert.equal((await post('join', guest, { code })).status, 200);
+      assert.equal((await post('bot', guest, { code })).status, 400);
+      const added = await post('bot', admin, { code });
+      assert.equal(added.status, 200);
+      assert.equal(added.body.players.filter((player) => player.bot).length, 2);
+      const teams = type === 'decrypto' ? added.body.teams : added.body.cruel.teams;
+      assert.deepEqual(
+        teams.map((team) => team.members.length),
+        [2, 2],
+      );
+      assert.equal((await post('start', admin, { code })).status, 200);
+      assert.equal((await post('leave', guest, { code })).status, 200);
       assert.equal((await post('leave', admin, { code })).body.deleted, true);
     }
     // A one-word public custom bank makes this test independent of random guesses.

@@ -69,7 +69,6 @@ function input(event: Event) {
     title="霧港跑團"
     hero-title="冒險就此出發"
     description="1–8 人合作冒險 · 六幕原創故事"
-    art="/assets/playful/game-trpg.svg"
     :facts="[
       { label: '冒險', value: state.adventure },
       { label: '篇幅', value: '六幕短篇' },

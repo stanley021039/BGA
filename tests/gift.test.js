@@ -815,16 +815,28 @@ test('gift frontend contract and rules no longer cap scores at the target (#172)
     scene = fs.readFileSync(
       path.join(__dirname, '../frontend/src/pages/gift/GiftScene.vue'),
       'utf8',
+    ),
+    rules = fs
+      .readFileSync(path.join(__dirname, '../frontend/src/content/game-rules.ts'), 'utf8')
+      .match(/^  gift: \{([\s\S]*?)^  \},/m)?.[1],
+    room = fs.readFileSync(
+      path.join(__dirname, '../frontend/src/components/GameRoomPage.vue'),
+      'utf8',
     );
+  assert.match(page, /<GameRoomPage\s+type="gift"/);
+  assert.match(room, /<GameRuleGuide\s+:game="type"/);
+  assert.ok(rules, 'shared guide has a gift entry');
   for (const [name, source] of [
     ['GiftPage', page],
     ['GiftScene', scene],
+    ['Gift rules', rules],
   ]) {
     assert.doesNotMatch(
       source,
       /最高目標分數|不超過目標|分數保持 0–/,
       name + ' still describes the old cap',
     );
-    assert.match(source, /加總最高/, name + ' explains the combined-total tiebreak');
   }
+  assert.match(scene, /加總最高/, 'GiftScene explains the combined-total tiebreak');
+  assert.match(rules, /加總最高/, 'shared gift rules explain the combined-total tiebreak');
 });

@@ -4,8 +4,8 @@ import { useRoomStore } from '../../stores/room';
 import { useDecryptoStore } from '../../stores/decrypto';
 import { readDecryptoSnapshot } from '../../contracts/decrypto';
 import GameRoomPage from '../../components/GameRoomPage.vue';
+import RoomWaitingTemplate from '../../components/RoomWaitingTemplate.vue';
 import DecryptoScene from './DecryptoScene.vue';
-import DecryptoRules from './DecryptoRules.vue';
 import { useDecryptoSounds } from './decrypto-sounds';
 import type { RoomPlayer } from '../../contracts/room';
 const room = useRoomStore(),
@@ -56,7 +56,24 @@ const canStart = computed(
     :show-metrics="false"
     @start="room.command('start', {})"
   >
-    <DecryptoScene v-if="s" :key="room.scope" /><p v-else>正在讀取截碼戰房間…</p>
-    <template #help><DecryptoRules /></template>
+    <RoomWaitingTemplate
+      v-if="s?.phase === 'waiting'"
+      type="decrypto"
+      flow
+      title="截碼戰"
+      description="讓隊友聽懂線索，同時避免對手截走密碼。"
+      notice="房間聊天全桌可見，請用各隊自己的討論方式保護秘密。"
+      :facts="[
+        { label: '玩家人數', value: '4–8 人' },
+        { label: '隊伍', value: '白隊、黑隊，各 2–4 人' },
+        { label: '開局', value: '兩隊都至少 2 人' },
+      ]"
+      :quick-action="
+        room.gameManager ? { href: '#room-waiting-start-decrypto', label: '前往開局' } : undefined
+      "
+    >
+      <template #settings><DecryptoScene :key="room.scope" /></template>
+    </RoomWaitingTemplate>
+    <DecryptoScene v-else-if="s" :key="room.scope" /><p v-else>正在讀取截碼戰房間…</p>
   </GameRoomPage>
 </template>

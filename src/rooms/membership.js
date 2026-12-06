@@ -3,8 +3,8 @@ const { HttpError } = require('../http/errors');
 // In-progress score/results may reference departed seats. Bound those records
 // instead of deleting identities that the current match still needs.
 const MAX_PLAYER_RECORDS = 64;
-function assertRecordCapacity(room) {
-  if (room.players.length >= MAX_PLAYER_RECORDS)
+function assertRecordCapacity(room, seats = 1) {
+  if (room.players.length + seats > MAX_PLAYER_RECORDS)
     throw new HttpError(
       429,
       'ROOM_RECORD_LIMIT',

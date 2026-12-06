@@ -162,7 +162,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
     hero-title="經典紙筆畫猜接力！"
     description="只看上一棒，最後回看故事演變。"
     hero-description="先各自想一個主題，交給下一位畫圖，再交替猜詞與作畫。只看上一棒，最後由房主逐頁揭曉故事演變。"
-    art="/assets/stitch/telephone-waiting.svg"
     :facts="waitingFacts"
     ><template #mode-picker><DrawingModePicker v-if="!observer" /></template
   ></RoomWaitingTemplate>

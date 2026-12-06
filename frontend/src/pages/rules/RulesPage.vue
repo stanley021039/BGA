@@ -1,15 +1,75 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import GameRuleGuide from '../../components/GameRuleGuide.vue';
+import UiField from '../../components/UiField.vue';
+import UiHeading from '../../components/UiHeading.vue';
+import UiLink from '../../components/UiLink.vue';
+import UiPanel from '../../components/UiPanel.vue';
+import { gameRules, type RuleGame } from '../../content/game-rules';
+import { gamePath } from '../../contracts/room';
+
+const games = (Object.entries(gameRules) as [RuleGame, (typeof gameRules)[RuleGame]][]).map(
+  ([value, guide]) => ({ value, label: guide.title }),
+);
+function validGame(value: unknown): value is RuleGame {
+  return typeof value === 'string' && Object.hasOwn(gameRules, value);
+}
+const requested = new URLSearchParams(location.search).get('game');
+const game = ref<RuleGame>(validGame(requested) ? requested : 'poker');
+const playPath = computed(() =>
+  game.value === 'oracle'
+    ? '/draw'
+    : game.value === 'market'
+      ? '/market'
+      : '/' + gamePath(game.value),
+);
+function changeGame(value: unknown) {
+  if (!validGame(value)) return;
+  game.value = value;
+  const url = new URL(location.href);
+  url.searchParams.set('game', value);
+  history.replaceState(history.state, '', url);
+}
+</script>
+
 <template>
-  <a href="/">← 遊戲大廳</a><h1>德州撲克</h1><h2>目標與牌桌</h2
-  ><p
-    >用兩張手牌和五張公共牌組成最強的五張牌，或讓其他玩家全棄牌，贏得底池。每人起始 2,000
-    娛樂籌碼，盲注 10／20。</p
-  ><h2>回合流程</h2
-  ><p
-    >發兩張手牌 → 翻牌前下注 → 翻牌三張與下注 → 轉牌一張與下注 → 河牌一張與下注 →
-    攤牌。輪到你可以棄牌、跟注、過牌（無人加注時）或加注。All-in 是押上剩餘籌碼。</p
-  ><h2>牌型由大到小</h2
-  ><p>同花順、四條、葫蘆、同花、順子、三條、兩對、一對、高牌。皇家同花順是最大的同花順。</p
-  ><h2>入門建議</h2
-  ><p>先看需要跟多少與底池大小，不必每手都跟。注意公共牌能形成的順子、同花及更大牌型。</p
-  ><a class="button orange" href="/poker">回到德州撲克牌桌</a>
+  <div class="game-rules-page">
+    <UiHeading :level="1" kind="page">遊戲規則</UiHeading>
+    <UiPanel as="div" density="compact" class="game-rules-toolbar">
+      <UiField
+        control="select"
+        label="選擇遊戲"
+        :model-value="game"
+        :options="games"
+        @update:model-value="changeGame"
+      />
+      <nav aria-label="遊戲規則導覽">
+        <UiLink :href="playPath" :label="'前往' + gameRules[game].title" variant="primary" />
+        <UiLink href="/" label="返回大廳" />
+      </nav>
+    </UiPanel>
+    <UiHeading>{{ gameRules[game].title }}</UiHeading>
+    <GameRuleGuide :game="game" :heading-level="3" />
+  </div>
 </template>
+
+<style scoped>
+.game-rules-page {
+  display: grid;
+  gap: var(--stitch-gap-section);
+  max-inline-size: 58rem;
+  margin-inline: auto;
+  padding-block: var(--stitch-gap-section);
+}
+.game-rules-toolbar,
+.game-rules-toolbar nav {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--stitch-gap-controls);
+}
+.game-rules-toolbar > :first-child {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+</style>

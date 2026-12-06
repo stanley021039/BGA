@@ -114,8 +114,8 @@ function status(player: RoomPlayer) {
       v-if="state"
       ref="scene"
       :books-ready="booksReady"
-      @books-opened="booksReady = true"
-    /><section v-else class="vue-game-panel"><h1>正在讀取郎中房間…</h1></section
+      @books-opened="booksReady = true" /><section v-else class="vue-game-panel"
+      ><h1>正在讀取郎中房間…</h1></section
     ><template #waiting-before-start
       ><UiButton
         variant="secondary"
@@ -154,29 +154,5 @@ function status(player: RoomPlayer) {
           icon="refresh"
           label="重試儲存設定"
           @click="game.queueSettings()" /></details></template
-    ><template #help
-      ><ol
-        ><li
-          >2–8
-          人一起玩九輪；每色藥材書獨立選面，全桌採用最後一次真人選擇。可加入草藥女巫、煉金術士、隱藏他人進度；開始後鎖定設定。</li
-        ><li
-          >起始玩家輪流親自點占卜牌。每次所有仍在抽藥者選抽或停，才一起揭曉；必要效果先處理完才進入下一次。</li
-        ><li
-          >白色炸彈總數值超過實際門檻才爆炸；藥水瓶可在爆炸前收回最後一片白色炸彈，女巫可能提供其他救援。第六輪多一片白色1。</li
-        ><li
-          >停止或爆炸後處理暫存、女巫、特效藥、獎勵骰、藥材、格位獎勵、購物與補瓶。爆炸通常選得分或購物，部分保護仍可兩者兼得；最遠且符合資格的所有玩家親自擲骰。</li
-        ><li
-          >每份一般或獨立預算各買最多兩片不同顏色；可取消尚未用於後續效果的購買。黃色第二輪、紫色第三輪解鎖，預算不跨輪。</li
-        ><li
-          >第九輪不再買片；普通可用預算5金幣換1分、紅寶石2顆換1分、未用女巫幣各2分，特效藥直接換分。最高分，再比最後大釜位置，可以並列。</li
-        ><li
-          >藥袋公開總數，真人每回合只能查看一次自己的內容快照，關閉不退款；私人效果、預抽藥材不給別人看。隱藏他人大釜時，爆炸或結算才公開。</li
-        ><li
-          >購物全員完成後顯示環形計分板，由房主按下一回合，第九輪保留九份結果；動畫可跳過，遵從共用減少動態及音效設定，刷新不補播。有人離席會中止並保留已完成回合，重連不延長流程，伺服器重啟不續局。</li
-        ></ol
-      ><p
-        >此數位版藥材採整場共用限量庫存、輪流購買，背面試管大釜尚未加入；病患可重複選。腳本夥伴僅供試玩。</p
-      ></template
-    ></GameRoomPage
-  >
+  ></GameRoomPage>
 </template>

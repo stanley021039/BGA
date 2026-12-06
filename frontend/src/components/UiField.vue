@@ -8,6 +8,7 @@ const props = withDefaults(
   defineProps<{
     label: string;
     labelHidden?: boolean;
+    prominentLabel?: boolean;
     control?: 'input' | 'select' | 'textarea';
     options?: readonly { value: string | number; label: string; disabled?: boolean }[];
     hint?: string;
@@ -57,7 +58,11 @@ const controlAttrs = computed(() => {
     :for="fieldId"
     :data-control="control"
     :data-invalid="error ? '' : undefined"
-    ><span class="ui-field-label" :class="{ 'ui-sr-only': labelHidden }">{{ label }}</span
+    ><span
+      class="ui-field-label"
+      :class="{ 'ui-sr-only': labelHidden }"
+      :data-prominent="prominentLabel || undefined"
+      >{{ label }}</span
     ><span v-if="control === 'select' && selectedLabel !== undefined" class="ui-field-select-wrap">
       <span class="ui-field-control ui-field-select-display" aria-hidden="true"
         ><span class="ui-field-select-label">{{ selectedLabel }}</span
@@ -118,6 +123,9 @@ const controlAttrs = computed(() => {
 :root body .ui-field-control {
   font-size: var(--stitch-text-input);
   line-height: var(--stitch-line-height-body);
+}
+:root body .ui-field-label[data-prominent] {
+  font-size: var(--stitch-text-section);
 }
 .ui-field-message-slot {
   box-sizing: border-box;

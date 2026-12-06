@@ -106,8 +106,7 @@ test('every room type exposes GET-only game observation without seats, player co
       const { code } = await call('host', 'create', { type });
       if (type !== 'lounge') {
         await call('host', 'bot', { code });
-        await call('host', 'bot', { code });
-        if (type === 'decrypto') await call('host', 'bot', { code });
+        if (type !== 'decrypto') await call('host', 'bot', { code });
       }
       const count = type === 'lounge' ? 1 : type === 'decrypto' ? 4 : 3;
       const before = await call('host', 'state?code=' + code);

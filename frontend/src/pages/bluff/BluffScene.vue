@@ -228,7 +228,6 @@ function rank(index: number) {
     title="瞎掰王"
     hero-title="誰的解釋最可信？"
     description="3–9 人 · 每人輪流當一次想想"
-    art="/assets/playful/game-bluff.svg"
     :facts="[
       { label: '題目難度', value: state.options.levels.join('／') + ' 級' },
       { label: '看身分時間', value: state.options.roleSeconds + ' 秒' },

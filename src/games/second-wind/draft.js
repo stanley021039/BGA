@@ -27,7 +27,12 @@ function clockwise(players, first) {
   return [...players.slice(at), ...players.slice(0, at)];
 }
 function event(state, type, details = {}) {
-  state.events.push({ id: state.events.length ? state.events.at(-1).id + 1 : 1, type, ...details });
+  state.events.push({
+    id: state.events.length ? state.events.at(-1).id + 1 : 1,
+    type,
+    ...details,
+    ...(type === 'rolloff-die' ? { at: Date.now() } : {}),
+  });
   state.events = state.events.slice(-80);
 }
 // A tied value cannot win a roll-off. Try the next lower distinct value.

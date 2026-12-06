@@ -3341,7 +3341,7 @@ function initializeApp(config, dataLock, acquired) {
                   ],
                   true,
                 );
-              else addTestBot(room);
+              else addTestBot(room, { fillTeams: true });
             } else if (url.pathname === '/api/rebuy') {
               if (
                 [

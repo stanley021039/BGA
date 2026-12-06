@@ -6,6 +6,7 @@ import { marketSigned, marketPoints, marketTime } from '../../contracts/market';
 import type { MarketImage, LegacyMarketRules } from '../../contracts/market';
 import UiButton from '../../components/UiButton.vue';
 import UiLink from '../../components/UiLink.vue';
+import GameRuleGuide from '../../components/GameRuleGuide.vue';
 import UiDialog from '../../components/UiDialog.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import MarketPrediction from './MarketPrediction.vue';
@@ -185,17 +186,11 @@ onMounted(() => market.start());
       ><MarketAdmin
     /></section>
     <details class="vue-market-panel"
-      ><summary>玩法與積分規則</summary
-      ><p
-        >每帳號每交易日一票，預測下一交易日台股加權指數收盤漲跌幅，截止前可以修改。未投票不加減分。下一輪依已確認官方交易日曆獨立開放，不依賴上一輪結算成功；來源延遲或資料未確認時維持等待。</p
-      ><p
-        >曲線輪次可預測 −10%～+10%，每格 0.1%；使用開場時凍結的非均勻分布計分，0%
-        也計分。六區間歷史輪次保留當時規則；等機率隨機選六項時，非和局期望為 (1/6 ×
-        {{ legacy?.hit }})+(5/6 × {{ legacy?.miss }})={{
-          ((legacy?.hit || 0) + 5 * (legacy?.miss || 0)) / 6
-        }}，不代表真實發生機率相同。</p
-      ><p
-        >圖片只從管理員已核准、符合區間與目標交易日星期的投稿抽選；無符合圖片時保留同尺寸位置。換圖不修改預測或積分。這是免費積分遊戲，不提供即時行情或投資建議。</p
+      ><summary>玩法與積分規則</summary><GameRuleGuide game="market" :heading-level="3" /><p
+        v-if="legacy"
+        >舊六區間輪次若等機率隨機選，非和局的每票期望積分為
+        <strong>{{ (legacy.hit + 5 * legacy.miss) / 6 }}</strong
+        >。</p
       ></details
     > </template
   ><UiDialog ref="imageDialog" title="圖片預覽" @closed="image = null"

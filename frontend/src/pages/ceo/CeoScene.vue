@@ -4,6 +4,7 @@ import { useCeoStore } from '../../stores/ceo';
 import { usePartyActionsStore } from '../../stores/party-actions';
 import { industries, scoreText, type CeoSnapshot } from '../../contracts/ceo';
 import UiPanel from '../../components/UiPanel.vue';
+import UiLink from '../../components/UiLink.vue';
 import UiStatistic from '../../components/UiStatistic.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiBadge from '../../components/UiBadge.vue';
@@ -63,7 +64,7 @@ function held(playerId: string, groupId: string) {
       }}</p>
     </UiPanel>
     <template v-else>
-      <UiPanel v-if="game.phase === 'playing'" title="經營動態" density="compact">
+      <UiPanel v-if="game.phase === 'playing'" title="本輪經營" density="compact">
         <UiHeading :level="3">{{
           !observer && game.turnId === ceo.state?.me
             ? '輪到你行動'
@@ -80,15 +81,17 @@ function held(playerId: string, groupId: string) {
         <p v-if="game.endingReason === 'provisional-market-exhausted'"
           >替代牌庫市場已耗盡，依暫行規則啟動倒數。</p
         >
-        <div class="ceo-actions" v-if="game.phase === 'playing'">
+        <div v-if="ceo.canAct" class="ceo-actions" aria-label="本輪可用操作">
+          <UiLink v-if="game.market.length" href="#ceo-company-market" label="收購公司" />
+          <UiLink v-if="game.countdown !== 1" href="#ceo-group-stocks" label="買進股票" />
           <UiButton
             variant="primary"
             label="發放股利"
             :disabled="!ceo.canAct"
             @click="ceo.act('dividend')"
           />
-          <span>你的集團收入 {{ ownGroup?.income || 0 }} 元／股；每位持有人按持股數領取。</span>
         </div>
+        <p v-if="ceo.canAct">發放股利時，每股發 {{ ownGroup?.income || 0 }} 元。</p>
         <UiNotice
           :message="actions.notice"
           :error="!actions.pending && !!actions.notice"
@@ -102,6 +105,8 @@ function held(playerId: string, groupId: string) {
       </UiPanel>
       <UiPanel
         v-if="game.phase === 'playing'"
+        id="ceo-company-market"
+        tabindex="-1"
         title="公司市場"
         :note="`牌堆剩餘 ${game.remainingCompanies} 張`"
       >
@@ -197,7 +202,7 @@ function held(playerId: string, groupId: string) {
         </template>
         <p>本站暫用替代牌庫：公司與增減牌數值非原版，平衡仍待試玩。</p>
       </template>
-      <UiHeading v-if="!game.results">六大集團與持股</UiHeading>
+      <UiHeading v-if="!game.results" id="ceo-group-stocks" tabindex="-1">六大集團與持股</UiHeading>
       <div v-if="!game.results" class="ceo-groups">
         <UiPanel
           v-for="group in game.groups"

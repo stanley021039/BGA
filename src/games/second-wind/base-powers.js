@@ -641,6 +641,7 @@ function observe(g, r, power, action, continuation = false) {
   g.baseCause = cause;
 }
 function notify(g, r, power) {
+  g.emit('power', names[r.racerId] + ' 使用 ' + names[power], { racer: r.id });
   g.enqueue(...reactions(g, r, power));
 }
 module.exports = {

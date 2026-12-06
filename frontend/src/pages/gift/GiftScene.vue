@@ -115,7 +115,6 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
     title="送禮達人"
     hero-title="朋友集結中，禮物已備，等你送出。"
     description="3–8 人 · 猜朋友心意，讓送禮與收禮雙分數達標。"
-    art="/assets/playful/game-gift.svg"
     :facts="[
       { label: '雙分數共同目標', value: state.target + ' 分' },
       {
