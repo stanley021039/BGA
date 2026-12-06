@@ -40,6 +40,13 @@ class DecryptoRoom extends PartyRoom {
   teamOf(id) {
     return this.teams.findIndex((t) => t.members.includes(id));
   }
+  testBotCount() {
+    const needed = this.teams.reduce(
+      (total, team) => total + Math.max(0, 2 - team.members.filter((id) => this.player(id)).length),
+      0,
+    );
+    return Math.max(1, needed);
+  }
   add(name, bot = false) {
     const p = super.add(name, bot);
     this.assignTeam(p);

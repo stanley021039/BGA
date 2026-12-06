@@ -156,6 +156,8 @@ SiteHeader C03 在大廳、設定、收藏庫、成就收藏冊及遊戲房間�
 
 元件都在 `frontend/src/components/`。缺元件或缺變體時擴充這些元件並更新本頁，不在頁面另做一份。
 
+`UiField prominent-label` 可用區塊字級放大欄位標籤，供設定區需要凸顯的主要欄位使用。
+
 `UiChoiceCard` 可透過 `contentAlign="center"` 將圖片卡名稱與狀態置中；預設對齊不變。`ImageChoiceGrid` 統一啟用此選項，並依內建圖片可見範圍補正透明留白；圖片載入與容器縮放時重新計算。`ImageChoiceGrid` 依可用容器寬度自動換欄，預設最小欄寬 8.5rem；宿主可用幾何變數 `--stitch-choice-min-inline` 調整（設定頁 7rem），不要另鎖桌機／手機欄數而壓窄選擇卡。圖片、名稱與選取狀態的槽位仍由共用元件控制。
 
 字體由 `frontend/src/runtime/mount-page.ts` 單一匯入 `frontend/src/styles/noto-sans-tc.css`：108 個 Google Fonts 官方 Noto Sans TC 可變 WOFF2 Unicode 分片放在 `frontend/src/assets/fonts/noto-sans-tc/`，隨 Vite 雜湊打包並自託管，不向 Google 字體服務發出執行期請求。字重範圍 100–900，共用正文使用 400、標題／按鈕使用 700。這是含繁中與拉丁字元的官方網頁子集，不代表全 Unicode CJK 覆蓋；缺字沿既有 sans-serif 字體堆疊回退。
@@ -385,7 +387,11 @@ RoomSidePanel提示只由滑鼠停留或鍵盤可見焦點觸發，4秒自動隱
 
 ### 2026-10-24：新增遊戲宿主接入
 
+`RoomWaitingCover` 依遊戲識別碼沿用大廳封面，畫畫系列共用畫畫天堂封面。窄版優先用 128px WebP，桌機用 360px 版本。封面區在淺色使用暖色底，深色使用共用次級底色，文字沿用當前主題。
+
 `RoomWaitingTemplate flow` 用於自然高度頁面；不套桌機固定高度的裁切／內捲動規則，摘要與開始列隨內容展開。原有固定高度遊戲維持預設模式。`UiButton` 自帶 icon-only 的可及文字隱藏樣式，`UiIcon` 自帶 20px 描邊圖示幾何；共用 controls 直接提供按鈕框線與圓角，讓新 Vue 文件不需額外載入舊 ui-primitives.css。
+
+`GameRuleGuide` 由共用面板與徽章組成。規則總覽與遊戲說明使用同一份資料，顯示遊戲目標、有序步驟、結算與勝負，例外放在可展開的補充規則。規則文字中的成對 `**` 標記會呈現為語意上的粗體，並使用共用連結色標示重點。
 
 ## 十一款房間共用場景（2026-10-24）
 
@@ -438,6 +444,8 @@ UiField 的 `labelHidden`（預設 false）供具可見欄／列標題的密集�
 ## #335 計分與持續操作狀態
 
 `UiStatistic` 以 `label`、`value`、可選 `suffix` 呈現數據；使用 R6 的14px label、32px數據與tabular-nums，不在遊戲頁面自訂數字外觀。
+
+`UiDie` 以 SVG 顯示伺服器核定的 1–6 點骰面，並提供中文可讀名稱。呼叫端只為新的公開事件播放動畫，靜態畫面、重新連線及減少動態仍能直接讀到點數。
 
 `UiNotice density="action"` 保留144px固定槽位（space-48 × 3），可用具名 `#actions` 放重試等操作；訊息長文於槽內捲動，動作保留44px一列。提供actions時使用div而不是p，避免互動按鈕落入無效段落。訊息隱藏時不掛載操作，不留下可聚焦的隱形按鈕。處理中、未確認與必要失敗使用persistent；一般短暫提示維持原預設。角色／隊伍姓名、原版圖片與完整能力維持可讀，不因圖片化隱藏必要文字。
 

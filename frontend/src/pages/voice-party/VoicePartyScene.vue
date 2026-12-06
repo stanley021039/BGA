@@ -108,19 +108,16 @@ const canGuess = computed(
 const selected = ref<number | null>(null);
 const shape = ref('circle');
 const confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null);
-watch(
-  () => [state.value?.roundId, state.value?.me],
-  () => {
-    selected.value = null;
-  },
-);
+watch([() => state.value?.code, () => state.value?.roundId, () => state.value?.me], () => {
+  selected.value = null;
+});
 function act(action: string, data: Record<string, unknown> = {}) {
   const roundId = state.value?.roundId;
   if (!roundId) return Promise.resolve(false);
   return room.command('action', { action, roundId, requestId: crypto.randomUUID(), ...data });
 }
 async function guess() {
-  if (selected.value === null) return;
+  if (!canGuess.value || selected.value === null) return;
   if (await act('guess', { option: selected.value })) selected.value = null;
 }
 async function restart() {
@@ -163,11 +160,19 @@ async function restart() {
         <p v-if="state.phase === 'performing'">{{
           actor ? '只說卡上的台詞，用語氣演出你的秘密情境。' : '請聽表演者說出台詞。'
         }}</p>
+        <div v-if="phrase && state.phase === 'performing'" class="party-338-performance-copy">
+          <UiHeading :level="3" kind="prompt" label="本輪台詞">{{ phrase }}</UiHeading>
+          <UiPanel v-if="actor && state.correct !== null" tone="subtle" density="compact">
+            <UiHeading :level="3" kind="section" label="你的秘密情境">
+              {{ choices[state.correct] }}
+            </UiHeading>
+          </UiPanel>
+        </div>
         <UiHeading
-          v-if="!reveal && state.correct !== null"
+          v-else-if="drawing && actor && !reveal && state.correct !== null"
           :level="3"
           kind="prompt"
-          :label="drawing ? '你的秘密題目' : '你的秘密情境'"
+          label="你的秘密題目"
           >{{ choices[state.correct] }}</UiHeading
         >
         <div v-if="actor && state.phase === 'prepare'" class="party-338-controls">
@@ -183,20 +188,28 @@ async function restart() {
             @click="act('ready')"
           />
         </div>
-        <UiButton
-          v-if="actor && state.phase === 'performing'"
-          variant="primary"
-          label="演完了"
-          :disabled="room.busy"
-          @click="act('performed')"
-        />
-        <UiButton
-          v-if="!tutorial && room.gameManager && state.deadline"
-          variant="ghost"
-          label="重開本回合"
-          :disabled="room.busy"
-          @click="restart"
-        />
+        <div
+          v-if="
+            (actor && state.phase === 'performing') ||
+            (!tutorial && room.gameManager && state.deadline)
+          "
+          class="party-338-controls"
+        >
+          <UiButton
+            v-if="actor && state.phase === 'performing'"
+            variant="primary"
+            label="演完了"
+            :disabled="room.busy"
+            @click="act('performed')"
+          />
+          <UiButton
+            v-if="!tutorial && room.gameManager && state.deadline"
+            variant="ghost"
+            label="重開本回合"
+            :disabled="room.busy"
+            @click="restart"
+          />
+        </div>
       </UiPanel>
 
       <div
@@ -224,12 +237,26 @@ async function restart() {
         </UiPanel>
         <UiPanel
           v-if="choices.length"
-          title="選項"
+          :title="
+            drawing ? (canGuess ? '選牌搶答' : '本輪題組') : canGuess ? '選出情境' : '本輪情境'
+          "
           :note="active ? '已提交 ' + state.submissions + ' 份' : ''"
         >
-          <UiHeading v-if="phrase" :level="3" kind="prompt" label="本輪台詞">{{
-            phrase
-          }}</UiHeading>
+          <UiHeading
+            v-if="phrase && state.phase !== 'performing'"
+            :level="3"
+            kind="prompt"
+            label="本輪台詞"
+            >{{ phrase }}</UiHeading
+          >
+          <p v-if="!drawing && !actor && state.phase === 'performing'">
+            演出結束後，就能選擇並鎖定情境。
+          </p>
+          <p v-else-if="!drawing && !actor && state.phase === 'guessing'">
+            {{
+              state.myGuesses.length ? '情境已鎖定，等待揭曉。' : '選一個情境，再按「鎖定情境」。'
+            }}
+          </p>
           <div class="party-338-choices">
             <UiChoiceCard
               v-for="(choice, index) in choices"
@@ -243,12 +270,24 @@ async function restart() {
               "
               :disabled="!canGuess || state.myGuesses.includes(index) || room.busy"
               @click="selected = index"
-            />
+            >
+              <template #selection>
+                <span class="ui-choice-state">{{
+                  reveal && index === state.latest?.correct
+                    ? '正解'
+                    : state.myGuesses.includes(index)
+                      ? '已送出'
+                      : selected === index
+                        ? '已選擇'
+                        : ''
+                }}</span>
+              </template>
+            </UiChoiceCard>
           </div>
           <UiButton
             v-if="canGuess"
             variant="primary"
-            label="確認送出"
+            :label="drawing ? '送出這張牌' : '鎖定情境'"
             :disabled="selected === null || room.busy"
             @click="guess"
           />

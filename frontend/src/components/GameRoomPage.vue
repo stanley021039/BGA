@@ -16,6 +16,7 @@ import RoomHeader from './RoomHeader.vue';
 import RoomLeaveButton from './RoomLeaveButton.vue';
 import UiButton from './UiButton.vue';
 import UiLink from './UiLink.vue';
+import GameRuleGuide from './GameRuleGuide.vue';
 import { gamePath } from '../contracts/room';
 import UiDialog from './UiDialog.vue';
 import StatusSlot from './StatusSlot.vue';
@@ -81,6 +82,9 @@ const botSupported = computed(
   () =>
     props.type === 'thunder' ||
     (room.snapshot?.botSupport as Record<string, unknown> | undefined)?.supported !== false,
+);
+const botCount = computed(
+  () => (room.snapshot?.botSupport as { addCount?: number } | undefined)?.addCount ?? 1,
 );
 const entryArt = computed(() =>
   props.type === 'bluff'
@@ -208,7 +212,7 @@ onMounted(() => {
                 v-if="room.host && setup && botSupported"
                 variant="secondary"
                 icon="add"
-                label="加入電腦玩家"
+                :label="botCount > 1 ? `加入 ${botCount} 位電腦玩家` : '加入電腦玩家'"
                 :disabled="room.busy || !botAllowed"
                 @click="room.command('bot', {})" /></template></RoomRoster></slot
       ></template>
@@ -250,6 +254,8 @@ onMounted(() => {
       ></template> </RoomSceneLayout
     ><RoomEffects :connected="connected" /><RoomPings /> </div
   ><UiDialog ref="help" :title="title + '玩法'"
-    ><slot name="help" /><a :href="'/?game=' + type">回大廳開一桌</a></UiDialog
-  >
+    ><GameRuleGuide :game="type" /><slot name="help" /><UiLink
+      :href="'/rules?game=' + type"
+      label="瀏覽遊戲規則"
+  /></UiDialog>
 </template>

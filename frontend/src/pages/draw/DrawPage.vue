@@ -31,6 +31,7 @@ import RoomFullscreenToggle from '../../components/RoomFullscreenToggle.vue';
 import RoomCountdown from '../../components/RoomCountdown.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiLink from '../../components/UiLink.vue';
+import GameRuleGuide from '../../components/GameRuleGuide.vue';
 import UiDialog from '../../components/UiDialog.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
@@ -62,6 +63,9 @@ const help = ref<InstanceType<typeof UiDialog> | null>(null),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 const headerIntegrated = ref(false);
 const pendingMode = computed(() => record(state.value?.options || {}).playMode === 'unselected');
+const ruleGame = computed(() =>
+  record(state.value?.options || {}).playMode === 'oracle' ? 'oracle' : 'draw',
+);
 const oracleRound = computed(() => !!state.value?.oracle && state.value.phase !== 'waiting');
 const connected = computed(
   () => (oracleRound.value || stream.value) && !room.disconnected && !room.terminal,
@@ -561,23 +565,12 @@ onBeforeUnmount(() => {
       ></template> </RoomSceneLayout
     ><RoomEffects :connected="connected" /><RoomPings />
   </div>
-  <UiDialog ref="help" title="你畫，我們猜。"
-    ><ol class="vue-draw-help"
-      ><li>2–8 位玩家輪流當畫者；房主可選題目類別、60／90／120 秒，以及固定題數或目標分數。</li
-      ><li
-        >畫者有 15
-        秒從最多三題選一；只有畫者知道答案。可用畫筆、橡皮擦與形狀作畫，不能匯入照片或直接寫出答案。</li
-      ><li
-        >猜題請使用作答區，可重複猜；每輪只計第一次答對。越早猜中分數越高（30–100），每人猜中讓畫者另得
-        15 分。</li
-      ><li>時間到或全部猜中後揭曉；新加入的朋友從下一輪開始猜題。同分共同獲勝。</li
-      ><li>最近畫作保留八輪，可投票、收藏、下載與分享；回看不會暫停全桌。</li></ol
-    ><h2>塗鴉神諭</h2
-    ><p
-      >2–8 人沿虛線描出秘密題目，再輪流淘汰沒有人畫的詞。2–3
-      人時，每人畫兩個詞，也各淘汰兩張。四輪內錯誤超過玩家數即失敗。</p
-    ><a href="/draw-words">前往共編題庫</a></UiDialog
-  >
+  <UiDialog ref="help" :title="ruleGame === 'oracle' ? '塗鴉神諭玩法' : '你畫我猜玩法'"
+    ><GameRuleGuide :game="ruleGame" /><UiLink
+      v-if="ruleGame === 'draw'"
+      href="/rules?game=oracle"
+      label="查看塗鴉神諭規則" /><UiLink href="/draw-words" label="前往共編題庫"
+  /></UiDialog>
   <UiDialog ref="hintDialog" title="題庫提示" compact @closed="hintClosed"
     ><template v-if="hint"
       ><strong>{{ hint.length }} 字 · {{ hint.category }}</strong

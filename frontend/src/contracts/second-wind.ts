@@ -59,8 +59,13 @@ export interface AthleteGame {
     type: string;
     text?: string;
     value?: number;
+    at?: number;
     playerId?: string;
     racerId?: string;
+    racer?: string;
+    from?: number;
+    to?: number;
+    purpose?: string;
   }[];
   results?: AthleteResult[];
   winners?: string[];
@@ -161,6 +166,8 @@ export function readAthleteSnapshot(value: unknown): AthleteSnapshot {
       integer(e.id, 1);
       if (!text(e.type)) invalid();
       if (e.playerId !== undefined && !players.includes(text(e.playerId))) invalid();
+      if (e.at !== undefined && (typeof e.at !== 'number' || !Number.isFinite(e.at) || e.at < 0))
+        invalid();
     }
     for (const v of array(g.awards)) {
       if (!Array.isArray(v) || v.length !== 2) invalid();

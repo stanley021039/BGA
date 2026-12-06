@@ -5,7 +5,6 @@ import { readMinimalSnapshot, type MinimalSnapshot } from '../../contracts/minim
 import type { RoomPlayer } from '../../contracts/room';
 import GameRoomPage from '../../components/GameRoomPage.vue';
 import MinimalScene from './MinimalScene.vue';
-import MinimalRules from './MinimalRules.vue';
 const room = useRoomStore(),
   state = computed(() => room.snapshot as MinimalSnapshot | null),
   setup = computed(() => !!state.value && ['waiting', 'finished'].includes(state.value.phase));
@@ -56,10 +55,6 @@ function status(player: RoomPlayer) {
       ><h1>正在讀取極簡畫家房間…</h1></section
     ><template #settings
       ><p>四人以下每人當兩次猜題者，五至八人各一次。每張最多 40 個直線或封閉圓。</p></template
-    ><template #help
-      ><MinimalRules /><p
-        >草稿僅保存在本分頁，伺服器重啟不續局。腳本夥伴不理解圖片或題目。</p
-      ></template
     >
   </GameRoomPage>
 </template>

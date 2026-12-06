@@ -1,6 +1,7 @@
 const { test } = require('node:test'),
   assert = require('node:assert/strict');
 const { MajorityRoom } = require('../src/games/majority');
+const { DecryptoRoom } = require('../src/games/decrypto');
 const { GiftRoom } = require('../src/games/gift');
 const { DrawGuessRoom } = require('../src/games/draw-guess');
 const { Room } = require('../src/games/poker');
@@ -8,6 +9,7 @@ const { MinimalRoom } = require('../src/games/minimal');
 const { TrpgRoom } = require('../src/games/trpg');
 const { addTestBot, botSupport, runTestAIStep, registerTestAI } = require('../src/ai');
 const { leavePlayer, expireEmptyRooms } = require('../src/rooms/lifecycle');
+const { MAX_PLAYER_RECORDS } = require('../src/rooms/membership');
 function harness(t, RoomClass) {
   let now = 100000;
   t.mock.method(Date, 'now', () => now);
@@ -67,6 +69,47 @@ test('each supported game accepts AI up to capacity with unique visible names', 
   }
   assert.deepEqual(botSupport({ type: 'thunder' }), { supported: false, canAdd: false });
   assert.throws(() => addTestBot({ type: 'unknown' }), /尚未/);
+});
+test('team AI completes both Decrypto teams without moving existing players', () => {
+  const room = new DecryptoRoom('T', 'T');
+  const host = room.add('host');
+  const guest = room.add('guest');
+  room.assign(guest.id, room.teamOf(host.id));
+  assert.equal(botSupport(room).addCount, 2);
+  addTestBot(room, { fillTeams: true });
+  assert.deepEqual(
+    room.teams.map((team) => team.members.length),
+    [2, 2],
+  );
+  assert.deepEqual(room.teams[0].members, [host.id, guest.id]);
+  room.start();
+  assert.equal(room.phase, 'clues');
+  assert.equal(botSupport(room).canAdd, false);
+});
+test('cruel teams fill to the next valid size and preserve complete pairs', () => {
+  const room = new MajorityRoom('T', 'T');
+  const host = room.add('host');
+  room.configure(host.id, { mode: 'cruel', cruelRules: 'teams' });
+  assert.equal(botSupport(room).addCount, 3);
+  addTestBot(room, { fillTeams: true });
+  const firstTeam = room.setupCruelTeams()[0].members;
+  for (const size of [6, 8]) {
+    assert.equal(botSupport(room).addCount, 2);
+    addTestBot(room, { fillTeams: true });
+    assert.equal(room.activePlayers().length, size);
+    assert.deepEqual(room.setupCruelTeams()[0].members, firstTeam);
+  }
+  assert.equal(botSupport(room).canAdd, false);
+  room.start();
+  assert.ok(room.cruelTeams.every((team) => team.members.length === 2));
+});
+test('team AI preflights historical seat capacity before adding anyone', () => {
+  const room = new DecryptoRoom('T', 'T');
+  room.add('host');
+  for (let i = 1; i < MAX_PLAYER_RECORDS - 1; i++)
+    room.players.push({ id: 'departed-' + i, kicked: true });
+  assert.throws(() => addTestBot(room, { fillTeams: true }), { code: 'ROOM_RECORD_LIMIT' });
+  assert.equal(room.activePlayers().length, 1);
 });
 test('majority bots answer privately, take presenter turns, and leave scoring to the human', (t) => {
   const h = harness(t, MajorityRoom),

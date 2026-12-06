@@ -1,8 +1,17 @@
+@use 'compact-header' as chrome;
+
 // Approved common waiting composition: original art, live summary, owned settings.
+// Side panels and scene decoration may reach the viewport edge in the waiting room.
+:root:has(.vue-room-waiting-template),
+:root body:has(.vue-room-waiting-template) {
+  overflow-x: clip;
+}
+
 :root body[data-visual-theme] {
   .vue-room-waiting-template {
     box-sizing: border-box;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     &.has-mode-picker {
       grid-template-rows: auto auto minmax(0, 1fr);
@@ -55,17 +64,22 @@
       min-block-size: clamp(220px, 28dvh, 365px);
       padding: 32px;
       border-radius: 12px;
-      background: #fff8e6;
-      color: #2a2927;
+      background: var(--waiting-hero-surface, var(--stitch-artwork-swatch-fff8e6));
+      color: var(--stitch-ink);
       h1,
       p {
-        color: #2a2927;
+        color: inherit;
       }
     }
     .vue-waiting-art {
       display: grid;
       place-items: center;
       min-inline-size: 0;
+      > * {
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        text-align: center;
+      }
       > img {
         display: block;
         inline-size: min(100%, 280px);
@@ -80,6 +94,7 @@
       justify-items: start;
       gap: 24px;
       min-inline-size: 0;
+      overflow-wrap: anywhere;
     }
     .vue-waiting-hero-copy > a:not(.ui-button) {
       display: inline-flex;
@@ -271,7 +286,8 @@
   :root body[data-visual-theme]:not(.ui-large-text) {
     :is(.vue-game-main, .vue-draw-stage):has(.vue-room-waiting-template) {
       min-block-size: 0;
-      overflow: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
       scrollbar-gutter: stable;
       overscroll-behavior: contain;
     }
@@ -280,6 +296,10 @@
     }
   }
 }
+:root[data-color-scheme='dark'] .vue-room-waiting-template {
+  --waiting-hero-surface: var(--stitch-surface-subtle);
+}
+
 @media (max-width: 1500px) {
   :root body[data-visual-theme] .vue-room-waiting-template {
     padding: 12px;
@@ -694,50 +714,33 @@
   }
 }
 
-// #335: the two newly implemented games use the confirmed R6 surface/type roles.
-:root
-  body[data-visual-theme]
-  .vue-room-waiting-template:is([data-waiting-game='ceo'], [data-waiting-game='second-wind']) {
-  padding: var(--stitch-space-24);
-  gap: var(--stitch-gap-section);
-  border: var(--stitch-border);
-  border-radius: var(--stitch-radius-panel);
-  font-size: var(--stitch-text-body);
-  .vue-waiting-hero {
-    padding: var(--stitch-space-24);
-    gap: var(--stitch-space-32);
-    border-radius: var(--stitch-radius-panel);
-    background: var(--stitch-selected-bg);
-    color: var(--stitch-selected-ink);
-    h1,
-    p {
-      color: var(--stitch-selected-ink);
+@media (min-width: 1181px) and (min-height: 640px) and (pointer: fine) {
+  :root
+    body[data-visual-theme]:is(.vue-ceo-document, .vue-second-wind-document):not(
+      .ui-large-text
+    ):has(.vue-room-waiting-template) {
+    @include chrome.desktop;
+
+    .vue-game-document {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      block-size: 100dvh;
+      padding-block-end: var(--stitch-space-8);
     }
-    h1 {
-      font-size: var(--stitch-text-page);
+
+    :is(#ceo-app, #second-wind-app, .vue-game-workspace, .vue-game-grid) {
+      min-block-size: 0;
     }
-  }
-  h2 {
-    font-size: var(--stitch-text-section);
-  }
-  .vue-waiting-summary,
-  .vue-waiting-settings {
-    padding: var(--stitch-space-24);
-    border: var(--stitch-border);
-    border-radius: var(--stitch-radius-panel);
-    background: var(--stitch-surface);
-    color: var(--stitch-ink);
-  }
-  dt,
-  .vue-waiting-notice {
-    font-size: var(--stitch-text-hint);
-  }
-  @media (max-width: 700px) {
-    padding: var(--stitch-space-16);
-    .vue-waiting-hero,
-    .vue-waiting-summary,
-    .vue-waiting-settings {
-      padding: var(--stitch-space-16);
+
+    .vue-game-workspace {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      gap: var(--stitch-space-12);
+    }
+
+    .vue-game-grid {
+      flex: 1 1 0;
     }
   }
 }

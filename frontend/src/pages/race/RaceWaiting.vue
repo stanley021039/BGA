@@ -15,7 +15,6 @@ const lessonHref = computed(
     title="雷霆之路"
     hero-title="引擎已熱，等你上路。"
     description="2–4 支車隊 · 每隊三輛車"
-    art="/assets/playful/game-thunder.svg"
     :facts="[
       {
         label: '賽道模式',

@@ -119,7 +119,8 @@ test('complete four races across all three packs, seeded rosters, private choice
   }
 });
 
-test('recorded race entropy and actions replay the same private choices and public events', () => {
+test('recorded race entropy and actions replay the same private choices and public events', (t) => {
+  t.mock.method(Date, 'now', () => 1796486400000);
   const players = ['p0', 'p1', 'p2'];
   const original = replayGame(404);
   const game = new original.Game({ playerIds: players, seed: 107, racerSet: 'mixed' });

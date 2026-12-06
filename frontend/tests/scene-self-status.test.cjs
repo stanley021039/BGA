@@ -40,6 +40,7 @@ test('own HUD reacts to health, regeneration and buff changes, without moving st
   );
   const state = vue.reactive({
     connected: true,
+    pickupTime: 1000,
     self: {
       health: 1000000,
       maxHealth: 1200000,
@@ -162,8 +163,29 @@ test('own HUD reacts to health, regeneration and buff changes, without moving st
       host.querySelector('[data-status="healing"]').getAttribute('aria-label'),
       /回復中/,
     );
+    state.self.pickupEffects = {
+      speedUntil: 7000,
+      attackUntil: 6500,
+      shieldUntil: 3000,
+      last: { id: 'one', kind: 'energy', at: 1000, until: 5000 },
+    };
+    await vue.nextTick();
+    const pickup = (id) => host.querySelector('[data-pickup-status="' + id + '"]');
+    assert.equal(pickup('speed').textContent, '6 秒');
+    assert.equal(pickup('shield').textContent, '2 秒');
+    assert.equal(pickup('sword').textContent, '6 秒');
+    assert.equal(pickup('energy').getAttribute('aria-label'), '已拾取能量晶石');
+    state.pickupTime = 3100;
+    await vue.nextTick();
+    assert.equal(pickup('shield'), null);
+    assert.equal(pickup('speed').textContent, '4 秒');
+    state.pickupTime = 5000;
+    await vue.nextTick();
+    assert.equal(pickup('energy'), null);
+    assert.equal(pickup('speed').textContent, '2 秒');
     state.connected = false;
     await vue.nextTick();
+    assert.equal(pickup('speed'), null);
     assert.match(
       host.querySelector('[data-status="refresh"]').getAttribute('aria-label'),
       /等待更新/,

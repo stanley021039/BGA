@@ -786,10 +786,6 @@
   .vue-quacks-fortune-card > p {
     line-height: 1.7;
   }
-  .vue-quacks-stage.is-waiting {
-    display: block;
-    height: 100%;
-  }
   .vue-quacks-waiting {
     display: grid;
     grid-template-rows: 76px minmax(0, 1fr);
@@ -1383,7 +1379,7 @@
 
 // #214: the player's own table contains its controls; no separate pot-switch row.
 :root body[data-visual-theme].vue-quacks-document {
-  .vue-quacks-stage:not(.is-waiting) {
+  .vue-quacks-stage {
     grid-template-rows: minmax(500px, 1fr) 24px;
     gap: 8px;
     min-height: 0;
@@ -1543,119 +1539,56 @@
     inset: auto auto 8px 12px;
     max-width: calc(100% - 110px);
   }
-  .vue-quacks-waiting-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-    gap: 24px;
-    min-height: 100%;
-    padding: 20px;
-    box-sizing: border-box;
-  }
-  .vue-quacks-waiting-game {
-    display: grid;
-    align-content: center;
-    gap: 32px;
-    padding: 24px;
-    text-align: center;
-    background: var(--stitch-artwork-swatch-fff8e6);
-    color: var(--stitch-artwork-swatch-2a2927);
-    border-radius: 12px;
-    h1 {
-      color: inherit;
-      margin: 0;
-      font-size: 32px;
+  .vue-room-waiting-template[data-waiting-game='quacks'] {
+    flex: 0 0 auto;
+    align-content: start;
+    min-block-size: 0;
+    grid-template-rows: auto auto;
+
+    .vue-waiting-summary > dl {
+      margin-block-start: 0;
+      padding-block-start: 0;
     }
-    .vue-quacks-rq03-hero {
-      display: block;
-      min-height: 260px;
-    }
-    .vue-quacks-rq03-art {
-      min-height: 300px;
+
+    .vue-waiting-summary,
+    .vue-waiting-settings {
+      min-block-size: 0;
     }
   }
-  .vue-quacks-waiting-layout > .vue-waiting-settings {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    min-width: 0;
-    padding: 24px;
-    border: 1px solid var(--stitch-line);
-    border-radius: 12px;
-    h2 {
-      margin: 0;
-    }
-    .vue-game-settings-panel {
-      border: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      height: auto;
-      min-height: 0;
-      max-height: none;
-    }
-    .vue-quacks-settings legend {
+  [data-waiting-game='quacks'] .vue-quacks-settings {
+    legend {
       position: static;
       clip-path: none;
-      width: auto;
-      height: auto;
-      margin-bottom: 12px;
-      font-weight: 700;
+      inline-size: auto;
+      block-size: auto;
+      margin-block-end: var(--stitch-space-8);
+      font-weight: var(--stitch-weight-title);
     }
-    .vue-quacks-settings fieldset {
+    fieldset {
       display: grid;
-      gap: 12px;
+      gap: var(--stitch-space-8);
     }
-    .vue-quacks-settings label {
-      display: flex;
-      gap: 12px;
-      align-items: center;
+    .ui-checkbox {
+      inline-size: auto;
+      min-block-size: var(--stitch-control-height);
+      margin: 0;
     }
-    .vue-quacks-settings > p {
+    > p {
       display: none;
-    }
-    .vue-waiting-settings-target {
-      flex: 1;
-      min-height: 0;
-    }
-    .vue-game-start-slot {
-      margin-top: auto;
     }
   }
   .vue-quacks-bag-dialog {
     width: min(960px, calc(100vw - 32px));
   }
   @media (max-width: 1180px) {
-    .vue-quacks-stage:not(.is-waiting) {
+    .vue-quacks-stage {
       min-height: 680px;
     }
     .vue-quacks-board-space {
       min-height: 620px;
     }
-    .vue-quacks-waiting-layout {
-      grid-template-columns: minmax(0, 1fr);
-      padding: 12px;
-    }
-    .vue-quacks-waiting-game .vue-quacks-rq03-art {
-      min-height: 220px;
-    }
-    .vue-quacks-waiting-game {
-      gap: 16px;
-      padding: 16px;
-    }
   }
   @media (max-width: 600px) {
-    .vue-quacks-waiting-game {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-      align-items: center;
-      gap: var(--stitch-space-12);
-
-      .vue-quacks-rq03-hero,
-      .vue-quacks-rq03-art {
-        min-height: 0;
-      }
-    }
     .vue-quacks-pot-caption h1 {
       font-size: 20px;
     }

@@ -32,6 +32,9 @@ function load(file) {
     // SSR checks markup and behaviour; component styles are side-effect imports.
     if (/\.(?:css|scss)$/.test(request)) return {};
     if (request.includes('/engines/')) return { default: undefined };
+    // The lobby cover registry imports Vite-managed bitmap assets.
+    if (request === '../pages/lobby/covers')
+      return { waitingCover: (type) => ({ src: '/test-cover/' + type + '.webp' }) };
     return request.endsWith('.vue')
       ? load(path.resolve(path.dirname(file), request))
       : require(request);
@@ -77,6 +80,27 @@ test('waiting shortcuts precede the artwork and do not add an action for read-on
   assert.ok(html.indexOf('前往開局') < html.indexOf('vue-waiting-hero'));
   const viewer = await render('RoomWaitingTemplate.vue', props);
   assert.doesNotMatch(viewer, /href="#room-waiting-start/);
+  assert.match(viewer, /<img[^>]*src="\/test-cover\/poker\.webp"[^>]*\salt(?:="")?(?=[\s>])/);
+});
+
+test('Quacks uses the shared waiting layout and exposes the books or start shortcut', async () => {
+  const state = { players: [{}], maxPlayers: 8, roundLimit: 0, options: { hiddenProgress: true } };
+  const component = '../pages/quacks/QuacksRoomWaiting.vue';
+  for (const quickAction of [
+    { href: '#quacks-waiting-books', label: '前往藥材書' },
+    { href: '#room-waiting-start-quacks', label: '前往開局' },
+  ]) {
+    const html = await render(component, { state, quickAction });
+    assert.match(html, /vue-room-waiting-template is-flow/);
+    assert.match(html, /src="\/test-cover\/quacks\.webp"/);
+    assert.match(html, /id="room-waiting-settings-quacks"/);
+    assert.match(html, /結算時公開/);
+    assert.match(html, /9 輪/);
+    assert.ok(html.indexOf(quickAction.label) < html.indexOf('vue-waiting-hero'));
+    assert.ok(html.includes('href="' + quickAction.href + '"'));
+  }
+  const viewer = await render(component, { state });
+  assert.doesNotMatch(viewer, /href="#(?:quacks-waiting-books|room-waiting-start)/);
 });
 
 test('UiField labels its control and wires hint, error and caller attributes', async () => {

@@ -236,7 +236,6 @@ onMounted(() => void loadCards());
       :title="state.module.title"
       hero-title="翻開調查手記"
       :description="state.module.era + ' · ' + state.module.place + '。' + state.module.note"
-      art="/assets/playful/game-trpg.svg"
       :facts="[
         { label: '規則', value: 'COC7＋Pulp' },
         { label: '玩家', value: '1–4 位真人，AI 只主持' },
@@ -336,21 +335,6 @@ onMounted(() => void loadCards());
         label="設定 AI 主持連線"
         icon="settings" /><UiButton label="繼續已保存冒險" icon="book" @click="showSaves"
     /></template>
-    <template #help
-      ><p
-        >AI 擔任主持人，伺服器依 COC7＋Pulp 支援規則保存骰值、角色與資源。1–4 位真人共同調查，沒有
-        AI 隊友。</p
-      ><ol
-        ><li
-          >每人從私人角色庫選擇角色，冒險使用獨立副本。只有房主可開始，主持連線可使用此站已設定的
-          CLI 或 API。</li
-        ><li>可按預設行動或自由描述。合理調查提供基本主線線索；檢定影響額外資訊、耗時與代價。</li
-        ><li>非戰鬥檢定由玩家點擊擲骰，骰子由伺服器產生。已保存的結果不會因重試 AI 而改變。</li
-        ><li>重大共同決策採多數；全隊移動須所有在席玩家確認。離線會暫停，恢復後繼續同一存檔。</li
-        ><li>角色死亡或永久退場時可在暫停後換新角色；原角色記錄保留，新角色不繼承舊技能或物品。</li
-        ><li>教學由你主動開啟，討論、閱讀說明與暫停不會推進故事時間。</li></ol
-      ><p>本篇包含傷亡、異常感知與恐怖事件，以調查與冒險敘事呈現。</p></template
-    >
   </GameRoomPage>
   <StatusSlot v-if="localError" :message="localError" :error="true" persistent />
   <UiDialog ref="library" title="調查者角色庫" @closed="loadCards"

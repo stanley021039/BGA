@@ -258,7 +258,6 @@ const canSlot = (i: number) =>
     title="猜歌挑戰"
     hero-title="旋律已備，等你聽題。"
     description="1–8 人 · 前奏猜歌與年代排序"
-    art="/assets/playful/game-musicquiz.svg"
     :facts="[
       { label: '年代卡目標', value: target + ' 張' },
       { label: '所選題庫', value: banks.length + ' 種' },

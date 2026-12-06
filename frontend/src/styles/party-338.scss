@@ -4,6 +4,19 @@ body.vue-voice-party-document .vue-game-document {
   color: var(--stitch-ink);
 }
 
+@media (max-width: 760px) {
+  :root body.vue-voice-party-document[data-visual-theme] .vue-room-waiting-template {
+    .vue-waiting-summary > dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vue-waiting-summary > dl > div {
+      grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+}
+
 @media (min-width: 1181px) and (min-height: 640px) and (pointer: fine) {
   body.vue-voice-party-document:not(.ui-large-text) {
     @include chrome.desktop;
@@ -51,6 +64,13 @@ body.vue-voice-party-document .vue-game-document {
   flex-wrap: wrap;
   align-items: end;
   gap: var(--stitch-gap-controls);
+}
+.party-338-performance-copy {
+  display: grid;
+  align-items: center;
+  gap: var(--stitch-gap-section);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  overflow-wrap: anywhere;
 }
 .vue-draw-oracle-stage {
   gap: var(--stitch-space-12);
