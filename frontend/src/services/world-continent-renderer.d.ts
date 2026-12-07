@@ -117,6 +117,11 @@ export function percentToWorld(
   yPct: number,
   spec: ContinentSpec,
 ): { x: number; y: number };
+export function worldToScreen(
+  x: number,
+  y: number,
+  camera: SceneCameraState | null | undefined,
+): { x: number; y: number };
 export function worldToPercent(x: number, y: number, spec: ContinentSpec): { x: number; y: number };
 export function findNearestPortal(
   xPct: number,

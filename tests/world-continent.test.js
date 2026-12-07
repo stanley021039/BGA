@@ -23,9 +23,9 @@ function readRoomGameTypes() {
   return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
-test('world-continent.json defines all 6 OASIS themes and 3600x2400 Hoenn dimensions', () => {
-  assert.equal(spec.world.width, 3600);
-  assert.equal(spec.world.height, 2400);
+test('world-continent.json defines all 6 OASIS themes and 6400x4400 Hoenn dimensions', () => {
+  assert.equal(spec.world.width, 6400);
+  assert.equal(spec.world.height, 4400);
   assert.equal(spec.world.chunkSize, 512);
 
   const themeIds = new Set(spec.themes.map((t) => t.id));
@@ -62,6 +62,20 @@ test('world-continent.json covers 100% of room gameTypes plus market, /arena, /g
       Math.abs(p.yPct - (p.y / spec.world.height) * 100) < 0.1,
       `Portal ${p.id} yPct drift`,
     );
+  }
+});
+
+test('world-continent.json spaces all 22 portals cleanly to avoid screen clutter', () => {
+  for (let i = 0; i < spec.portals.length; i++) {
+    for (let j = i + 1; j < spec.portals.length; j++) {
+      const a = spec.portals[i];
+      const b = spec.portals[j];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      assert.ok(
+        dist >= 620,
+        `Portals ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 620px minimum comfortable distance)`,
+      );
+    }
   }
 });
 
@@ -121,7 +135,7 @@ test('world-continent-renderer proximity queries and LRU chunk cache eviction wo
   assert.equal(canvases[5].width, 0);
 });
 
-test('computeSceneCamera supports 3600x2400 continent mode across desktop, 4K, and mobile', async () => {
+test('computeSceneCamera supports 6400x4400 continent mode across desktop, 4K, and mobile', async () => {
   const { computeSceneCamera, CONTINENT_WORLD } = await import(cameraUrl);
   for (const [vw, vh] of [
     [1920, 1080],

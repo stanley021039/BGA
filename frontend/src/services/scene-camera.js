@@ -5,8 +5,8 @@
 export const STANDARD_WORLD = { width: 1280, height: 960 };
 export const EXPANDED_WORLD = { width: 2560, height: 1920 };
 export const EXPANDED_VIEW = { width: 1280, height: 720 };
-export const CONTINENT_WORLD = { width: 3600, height: 2400 };
-export const CONTINENT_VIEW = { width: 1440, height: 840 };
+export const CONTINENT_WORLD = { width: 6400, height: 4400 };
+export const CONTINENT_VIEW = { width: 1280, height: 760 };
 export const PORTRAIT_VIEW = { width: 760, height: 570 };
 
 export const SCENE_FOV_MIN = 0.8;

@@ -33,6 +33,7 @@ import {
   findNearestPortal,
   findNearestSecret,
   isInTallGrass,
+  worldToScreen,
   type ContinentDevice,
   type ContinentPortal,
   type ContinentSecret,
@@ -88,6 +89,7 @@ const currentThemeLabel = computed(() => {
   const themeId = currentBiome.value?.theme || 'ocean';
   return continentSpec.themes.find((t) => t.id === themeId)?.label || '豐緣群島海';
 });
+const cameraTick = ref(0);
 const nearbyTarget = computed<
   | { kind: 'portal'; item: ContinentPortal }
   | { kind: 'device'; item: ContinentDevice }
@@ -143,6 +145,7 @@ function triggerDevice(dev: ContinentDevice) {
 }
 function onContinentPlayerMove(pos: { x: number; y: number }) {
   playerPos.value = pos;
+  cameraTick.value++;
   const now = performance.now();
   const dev = findNearestDevice(pos.x, pos.y, continentSpec, 0);
   if (dev) {
@@ -167,6 +170,19 @@ function onContinentPlayerMove(pos: { x: number; y: number }) {
     }
   }
 }
+const nearbyPromptStyle = computed(() => {
+  void cameraTick.value;
+  const target = nearbyTarget.value;
+  const cam = backdrop.value?.readCamera();
+  if (!target || !cam) return null;
+  const item = target.item;
+  const anchorY = item.y - (item.radius || 90) * 0.78 - 28;
+  const pt = worldToScreen(item.x, anchorY, cam);
+  const left = Math.max(88, Math.min(cam.viewportW - 88, pt.x));
+  const top = Math.max(76, Math.min(cam.viewportH - 72, pt.y));
+  return { left: left + 'px', top: top + 'px' };
+});
+
 function interactNearby() {
   const target = nearbyTarget.value;
   if (!target) return;
@@ -741,22 +757,33 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="nearbyTarget && !activeSecret && !activePortal" class="world-hud-prompt-wrap">
+      <div
+        v-if="nearbyTarget && !activeSecret && !activePortal && nearbyPromptStyle"
+        class="world-landmark-prompt"
+        :style="nearbyPromptStyle"
+      >
         <UiButton
           variant="primary"
           :caption="
+            'E ' +
             (nearbyTarget.kind === 'secret'
-              ? '▶ 按 E 調查彩蛋'
+              ? '調查'
               : nearbyTarget.kind === 'device'
-                ? '▶ 按 E 啟動裝置'
-                : '▶ 按 E 進入') +
-            '【' +
-            nearbyTarget.item.label +
-            '】▼'
+                ? '啟動'
+                : '進入')
           "
-          :label="'互動：' + nearbyTarget.item.label"
+          :label="
+            '按 E ' +
+            (nearbyTarget.kind === 'secret'
+              ? '調查彩蛋 '
+              : nearbyTarget.kind === 'device'
+                ? '啟動裝置 '
+                : '進入 ') +
+            nearbyTarget.item.label
+          "
           @click="interactNearby"
         />
+        <span class="world-landmark-pointer" aria-hidden="true">▼</span>
       </div>
 
       <div

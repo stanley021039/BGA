@@ -147,12 +147,40 @@
   max-width: min(420px, calc(100vw - 240px));
 }
 
-.world-hud-prompt-wrap {
+@keyframes world-prompt-bob {
+  0%,
+  100% {
+    transform: translate(-50%, -100%);
+  }
+  50% {
+    transform: translate(-50%, calc(-100% - 6px));
+  }
+}
+
+.world-landmark-prompt {
   position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   pointer-events: auto;
+  z-index: 28;
+  animation: world-prompt-bob 1.2s ease-in-out infinite;
+}
+
+.world-landmark-pointer {
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--stitch-race-annotation-outline);
+  filter: var(--stitch-scene-dark-icon-outline);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-landmark-prompt {
+    animation: none;
+  }
 }
 
 .world-secret-dialog {
@@ -305,9 +333,6 @@
   .world-minimap-canvas {
     width: 126px;
     height: 84px;
-  }
-  .world-hud-prompt-wrap {
-    bottom: 84px;
   }
   .world-secret-dialog {
     bottom: 82px;
