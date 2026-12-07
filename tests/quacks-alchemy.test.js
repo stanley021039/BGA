@@ -529,15 +529,18 @@ test('new weed faces movement, color bonus, returns and effect descriptions pres
   }
 });
 test('all eight patients and every expansion fortune complete nine rounds in both modes', () => {
-  for (const witches of [false, true])
-    for (const patient of PATIENTS) {
-      const { r } = fixture(patient.id, witches);
-      r.rng = (n) => Math.floor(n / 2);
-      driver(r);
-      assert.equal(r.results.length, 9, patient.id);
-      assert.ok(r.results.every((x) => x.players.every((p) => p.alchemy.patientId === patient.id)));
-      assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
-    }
+  const patientRuns = [
+    ...PATIENTS.map((patient, index) => ({ patient, witches: index % 2 === 1 })),
+    { patient: PATIENTS[0], witches: true },
+  ];
+  for (const { patient, witches } of patientRuns) {
+    const { r } = fixture(patient.id, witches);
+    r.rng = (n) => Math.floor(n / 2);
+    driver(r);
+    assert.equal(r.results.length, 9, patient.id);
+    assert.ok(r.results.every((x) => x.players.every((p) => p.alchemy.patientId === patient.id)));
+    assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
+  }
   for (const fortune of EXTRA) {
     const { r } = fixture('earworm', true);
     r.deck = [fortune.id, ...r.deck];

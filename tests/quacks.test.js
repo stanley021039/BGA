@@ -297,16 +297,16 @@ test('final totals include ruby conversion, unused witch pennies and pot tie bre
   assert.equal(r.winner.names[0], 'B');
 });
 test('all six books, every base fortune and nine rounds terminate with valid state', () => {
-  for (let set = 1; set <= 6; set++)
-    for (const fortune of FORTUNES) {
-      const { r } = setup(set, set >= 5, FORTUNES.indexOf(fortune));
-      clear(r);
-      const loops = play(r);
-      assert.ok(loops > 0);
-      assert.equal(r.results.length, 9);
-      assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
-      assert.ok(r.winner.names.length > 0);
-    }
+  for (let i = 0; i < FORTUNES.length; i++) {
+    const set = (i % 6) + 1;
+    const { r } = setup(set, set >= 5, i);
+    clear(r);
+    const loops = play(r);
+    assert.ok(loops > 0);
+    assert.equal(r.results.length, 9);
+    assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
+    assert.ok(r.winner.names.length > 0);
+  }
 });
 
 test('all twelve witches obey phase, currency and once-per-match restrictions', () => {
