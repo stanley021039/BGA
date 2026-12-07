@@ -29,6 +29,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { visibleSummons } from '../../services/attack-placement';
 import { useLobbyStore } from '../../stores/lobby';
 import { useLobbyBackgroundStore } from '../../stores/lobby-background';
+import { usePreferencesStore } from '../../stores/preferences';
+import {
+  clientToWorldPercent,
+  computeSceneCamera,
+  worldTransformCss,
+  type SceneCameraState,
+} from '../../services/scene-camera';
 import UiDialog from '../../components/UiDialog.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiChoiceCard from '../../components/UiChoiceCard.vue';
@@ -78,27 +85,56 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => pickupSounds.destroy());
+const prefs = usePreferencesStore();
 const expanded = computed(() => battlePlaying.value && !!lobby.snapshot?.arena?.expanded);
 const world = ref<HTMLElement | null>(null);
-const camera = { x: 0, y: 0 };
+const cameraPanning = ref(false);
+const focusPoint = { x: 50, y: 50 };
+let camera: SceneCameraState = computeSceneCamera({
+  viewportW: typeof window === 'object' ? window.innerWidth : 1280,
+  viewportH: typeof window === 'object' ? window.innerHeight : 720,
+  expanded: false,
+  focusX: 50,
+  focusY: 50,
+  fov: prefs.sceneFov,
+  dpr: typeof window === 'object' ? window.devicePixelRatio : 1,
+});
 const readCamera = () => camera;
+let stageObserver: ResizeObserver | null = null;
+function applyCamera() {
+  const host = stage.value,
+    element = world.value;
+  if (!host || !element) return;
+  const rect = host.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  camera = computeSceneCamera({
+    viewportW: rect.width,
+    viewportH: rect.height,
+    expanded: expanded.value,
+    focusX: focusPoint.x,
+    focusY: focusPoint.y,
+    fov: prefs.sceneFov,
+    dpr: window.devicePixelRatio || 1,
+  });
+  cameraPanning.value = camera.panning;
+  element.style.width = `${camera.worldW}px`;
+  element.style.height = `${camera.worldH}px`;
+  element.style.transform = worldTransformCss(camera);
+}
 function moveCamera(x: number, y: number) {
-  if (!expanded.value || !world.value) return;
-  const offset = (value: number) => Math.max(0, Math.min(50, value - 25)) / 100;
-  camera.x = offset(x);
-  camera.y = offset(y);
-  world.value.style.transform = `translate3d(${-camera.x * 100}%, ${-camera.y * 100}%, 0)`;
+  focusPoint.x = x;
+  focusPoint.y = y;
+  applyCamera();
 }
 watch(
-  [world, expanded],
-  ([element, active]) => {
-    if (!element) return;
-    if (!active) {
-      element.style.removeProperty('transform');
-      return;
-    }
+  [stage, world, expanded, () => prefs.sceneFov],
+  () => {
     const me = lobby.snapshot?.visitors.find((visitor) => visitor.id === lobby.snapshot?.selfId);
-    if (me) moveCamera(me.x, me.y);
+    if (me) {
+      focusPoint.x = me.x;
+      focusPoint.y = me.y;
+    }
+    applyCamera();
   },
   { flush: 'post' },
 );
@@ -298,16 +334,8 @@ function overSelf(x: number, y: number) {
 }
 function floorPoint(x: number, y: number) {
   const rect = stage.value?.querySelector<HTMLElement>('.lobby-visitors')?.getBoundingClientRect();
-  if (
-    !rect?.width ||
-    !rect.height ||
-    x < rect.left ||
-    x > rect.right ||
-    y < rect.top ||
-    y > rect.bottom
-  )
-    return;
-  return { x: ((x - rect.left) / rect.width) * 100, y: ((y - rect.top) / rect.height) * 100 };
+  if (!rect) return;
+  return clientToWorldPercent(x, y, rect) || undefined;
 }
 function click(event: MouseEvent) {
   if (
@@ -388,6 +416,12 @@ onMounted(() => {
   document.addEventListener('click', click);
   document.addEventListener('keydown', key);
   document.addEventListener('mousemove', hover, { passive: true });
+  window.addEventListener('resize', applyCamera, { passive: true });
+  if (typeof ResizeObserver === 'function' && stage.value) {
+    stageObserver = new ResizeObserver(applyCamera);
+    stageObserver.observe(stage.value);
+  }
+  applyCamera();
 });
 document.addEventListener('visibilitychange', visibility);
 window.addEventListener('profile-updated', profile);
@@ -400,6 +434,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', click);
   document.removeEventListener('keydown', key);
   document.removeEventListener('mousemove', hover);
+  window.removeEventListener('resize', applyCamera);
+  stageObserver?.disconnect();
+  stageObserver = null;
   document.removeEventListener('visibilitychange', visibility);
   window.removeEventListener('profile-updated', profile);
 });
@@ -409,35 +446,37 @@ async function openChat() {
 defineExpose({ openChat });
 </script>
 <template>
-  <BossHealthHud
-    :visitors="sceneSnapshot?.visitors || []"
-    :connected="sceneEnabled"
-    :self-id="sceneSnapshot?.selfId"
-  />
-  <MobileSceneControls
-    :controls="controls"
-    :enabled="sceneEnabled"
-    :battle="
-      battlePlaying ||
-      !!props.trainingLoadout ||
-      !!lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.controlledBoss
-    "
-    :disable-teleport="
-      !!lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.controlledBoss
-    "
-    :locked-loadout="
-      lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.bossLoadout ||
-      props.trainingLoadout ||
-      (battlePlaying
-        ? lobby.snapshot?.arena?.match?.players.find((p) => p.id === lobby.snapshot?.selfId)
-            ?.loadout
-        : undefined)
-    "
-    :message="
-      (lobby.attackStatus === '已向最近玩家發射特效' ? '' : lobby.attackStatus) ||
-      lobby.presenceStatus
-    "
-  />
+  <div class="scene-hud-layer">
+    <BossHealthHud
+      :visitors="sceneSnapshot?.visitors || []"
+      :connected="sceneEnabled"
+      :self-id="sceneSnapshot?.selfId"
+    />
+    <MobileSceneControls
+      :controls="controls"
+      :enabled="sceneEnabled"
+      :battle="
+        battlePlaying ||
+        !!props.trainingLoadout ||
+        !!lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.controlledBoss
+      "
+      :disable-teleport="
+        !!lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.controlledBoss
+      "
+      :locked-loadout="
+        lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.bossLoadout ||
+        props.trainingLoadout ||
+        (battlePlaying
+          ? lobby.snapshot?.arena?.match?.players.find((p) => p.id === lobby.snapshot?.selfId)
+              ?.loadout
+          : undefined)
+      "
+      :message="
+        (lobby.attackStatus === '已向最近玩家發射特效' ? '' : lobby.attackStatus) ||
+        lobby.presenceStatus
+      "
+    />
+  </div>
   <Teleport to="body"
     ><div
       ref="stage"
@@ -466,7 +505,7 @@ defineExpose({ openChat });
         <LobbyAttackLayer
           :snapshot="sceneSnapshot"
           :arena="props.arenaPage"
-          :read-camera="expanded ? readCamera : undefined"
+          :read-camera="readCamera"
           :connected="lobby.connected" /><LobbyBackgroundArt
           v-if="background.visible"
           :id="background.selected" /><div class="lobby-visitors"
@@ -547,7 +586,7 @@ defineExpose({ openChat });
             "
             :message="lobby.speeches[visitor.id]"
             :self="visitor.id === lobby.snapshot?.selfId"
-            :follow-camera="expanded && visitor.id === lobby.snapshot?.selfId"
+            :follow-camera="(expanded || cameraPanning) && visitor.id === lobby.snapshot?.selfId"
             @position="moveCamera"
             :reset="lobby.positionReset"
             :snapshot-age-ms="lobby.snapshotAgeMs"

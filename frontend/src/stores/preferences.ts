@@ -4,7 +4,8 @@ import MotionPolicy from '../engines/motion-policy.js';
 import MediaAppearance from '../engines/media-appearance.js';
 import BarrageFrames from '../engines/barrage-frames.js';
 import EntryPreferences from '../engines/entry-intro.js';
-import { onScopeDispose, shallowRef } from 'vue';
+import { onScopeDispose, ref, shallowRef } from 'vue';
+import { clampHudScale, clampSceneFov } from '../services/scene-camera';
 import { defineStore } from 'pinia';
 import type { BarrageController, BarrageRenderer, ExpressionPlayback } from '../contracts/social';
 import type { RoomSnapshot } from '../contracts/room';
@@ -135,6 +136,38 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const audio = shallowRef<AudioState | null>(null);
   const barrage = shallowRef<FrameState | null>(null),
     media = shallowRef('default');
+  const readStorage = (key: string): string | null => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  const writeStorage = (key: string, val: string) => {
+    try {
+      localStorage.setItem(key, val);
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+  const sceneFov = ref(clampSceneFov(readStorage('ah-scene-fov') ?? 1));
+  const hudScale = ref(clampHudScale(readStorage('ah-hud-scale') ?? 1));
+  const applyHudScaleVar = (v: number) => {
+    if (typeof document !== 'undefined')
+      document.documentElement.style.setProperty('--hud-scale', String(v));
+  };
+  applyHudScaleVar(hudScale.value);
+  function setSceneFov(value: number) {
+    const next = clampSceneFov(value);
+    sceneFov.value = next;
+    writeStorage('ah-scene-fov', String(next));
+  }
+  function setHudScale(value: number) {
+    const next = clampHudScale(value);
+    hudScale.value = next;
+    writeStorage('ah-hud-scale', String(next));
+    applyHudScaleVar(next);
+  }
   const frames = BarrageFrames?.options || [];
   const unsubscribers: (() => void)[] = [];
   if (EntryPreferences)
@@ -193,6 +226,10 @@ export const usePreferencesStore = defineStore('preferences', () => {
     barrage,
     media,
     frames,
+    sceneFov,
+    hudScale,
+    setSceneFov,
+    setHudScale,
     setFrame,
     setMotion: (enabled: boolean) => MotionPolicy?.set({ enabled }),
     setEntryIntro: (enabled: boolean) => EntryPreferences?.set(enabled),

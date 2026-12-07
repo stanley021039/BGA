@@ -23,7 +23,18 @@ const props = withDefaults(
     puzzleEnabled?: boolean;
     feedbackActive?: boolean;
     arena?: boolean;
-    readCamera?: () => { x: number; y: number };
+    readCamera?: () => {
+      x: number;
+      y: number;
+      camX?: number;
+      camY?: number;
+      visWorldW?: number;
+      visWorldH?: number;
+      worldW?: number;
+      worldH?: number;
+      scale?: number;
+      dpr?: number;
+    };
   }>(),
   { puzzleEnabled: true, feedbackActive: true },
 );
@@ -142,7 +153,10 @@ function wallClips(event: LobbyAttack, width: number, height: number) {
 }
 function play(event: LobbyAttack) {
   if (still.value || document.hidden || !layer.value || !surface.value) return;
-  const { width, height } = layer.value.getBoundingClientRect();
+  const cam = props.readCamera?.();
+  const rect = layer.value.getBoundingClientRect();
+  const width = cam?.worldW || rect.width;
+  const height = cam?.worldH || rect.height;
   if (!width || !height) return;
   const expanded = props.snapshot?.arena?.expanded;
   stage ||= createAttackStage(surface.value, { readCamera: props.readCamera });
@@ -186,18 +200,19 @@ function play(event: LobbyAttack) {
         return [part, svg?.getScreenCTM?.()];
       }),
     );
+    const camScale = props.readCamera?.().scale || 1;
     return {
-      x: box.left - origin.left + box.width / 2,
-      y: box.top - origin.top + box.height / 2,
-      width: box.width,
-      height: box.height,
+      x: (box.left - origin.left + box.width / 2) / camScale,
+      y: (box.top - origin.top + box.height / 2) / camScale,
+      width: box.width / camScale,
+      height: box.height / camScale,
       facingLeft: visitor.facing === 'left',
       bossPoint: (x: number, y: number, part: string) => {
         const m = matrices[part];
         return m
           ? {
-              x: m.a * x * 256 + m.c * y * 256 + m.e - origin.left,
-              y: m.b * x * 256 + m.d * y * 256 + m.f - origin.top,
+              x: (m.a * x * 256 + m.c * y * 256 + m.e - origin.left) / camScale,
+              y: (m.b * x * 256 + m.d * y * 256 + m.f - origin.top) / camScale,
             }
           : null;
       },

@@ -27,6 +27,7 @@ import type { InteractionSource } from '../services/interaction-source';
 import type { BarrageEvent } from '../contracts/social';
 import { entranceEffect } from '../services/entrance-effects';
 import { sceneApiPath } from '../services/scene-scope';
+import { applyLobbyDelta, type LobbyDelta } from '../services/lobby-delta';
 type AttackSlot = 'q' | 'w' | 'e' | 'r';
 type Movement = { x: number; y: number } | { dx: number; dy: number };
 import { useLobbyBackgroundStore } from './lobby-background';
@@ -35,7 +36,10 @@ import { useLobbyBackgroundStore } from './lobby-background';
 const STREAM_POLL_MS = 10000,
   STREAM_RETRY_MS = 5000,
   STREAM_FRESH_MS = 1500,
-  STREAM_STALL_MS = 3500;
+  STREAM_STALL_MS = 3500,
+  WS_RETRY_MS = 10000,
+  WS_PING_MS = 10000,
+  WS_ACTION_TIMEOUT_MS = 5000;
 
 export const useLobbyStore = defineStore('lobby', () => {
   const session = useSessionStore();
@@ -75,6 +79,19 @@ export const useLobbyStore = defineStore('lobby', () => {
     streamLive = false,
     streamTried = 0;
   let streamWatchdog: ReturnType<typeof setTimeout> | null = null;
+  let ws: WebSocket | null = null,
+    wsLive = false,
+    wsTried = 0,
+    wsSeq = 0,
+    wsActionSeq = 0,
+    wsRaw: Record<string, unknown> | null = null;
+  let wsPingTimer: ReturnType<typeof setInterval> | null = null,
+    wsWatchdog: ReturnType<typeof setTimeout> | null = null;
+  const wsPending = new Map<
+    number,
+    { resolve: () => void; reject: (err: unknown) => void; timer: ReturnType<typeof setTimeout> }
+  >();
+  const liveTransport = () => wsLive || streamLive;
   let presenceRead: AbortController | null = null,
     snapshotRevision = 0,
     receivedAt = 0;
@@ -195,7 +212,11 @@ export const useLobbyStore = defineStore('lobby', () => {
       presenceRead?.abort();
       await presenceJob;
       if (!current(epoch, account)) return false;
-      consume(await request('/api/lobby/teleport', { entrance: entranceEffect.value }));
+      if (wsLive && ws?.readyState === WebSocket.OPEN) {
+        await sendWsAction({ t: 'teleport', entrance: entranceEffect.value });
+      } else {
+        consume(await request('/api/lobby/teleport', { entrance: entranceEffect.value }));
+      }
       if (current(epoch, account) && !document.hidden && Date.now() - startedAt <= 750)
         playActionFeedback('teleport');
       return current(epoch, account);
@@ -211,15 +232,227 @@ export const useLobbyStore = defineStore('lobby', () => {
     }
     return false;
   }
+  function rejectWsPending(message: string) {
+    for (const [id, entry] of wsPending) {
+      clearTimeout(entry.timer);
+      entry.reject(new DOMException(message, 'AbortError'));
+      wsPending.delete(id);
+    }
+  }
+  function closeWs() {
+    if (wsPingTimer) clearInterval(wsPingTimer);
+    if (wsWatchdog) clearTimeout(wsWatchdog);
+    wsPingTimer = null;
+    wsWatchdog = null;
+    rejectWsPending('即時連線已中斷。');
+    const socket = ws;
+    ws = null;
+    wsLive = false;
+    wsSeq = 0;
+    wsRaw = null;
+    if (
+      socket &&
+      (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+    ) {
+      try {
+        socket.close(1000);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   function closeStream() {
+    closeWs();
     if (streamWatchdog) clearTimeout(streamWatchdog);
     streamWatchdog = null;
     stream?.close();
     stream = null;
     streamLive = false;
   }
+  function closeSseOnly() {
+    if (streamWatchdog) clearTimeout(streamWatchdog);
+    streamWatchdog = null;
+    stream?.close();
+    stream = null;
+    streamLive = false;
+  }
+  function sendWsAction(payload: Record<string, unknown>): Promise<void> {
+    if (!ws || ws.readyState !== WebSocket.OPEN)
+      return Promise.reject(new Error('即時連線尚未就緒'));
+    const id = ++wsActionSeq;
+    return new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        wsPending.delete(id);
+        reject(new DOMException('操作逾時，請重試。', 'TimeoutError'));
+      }, WS_ACTION_TIMEOUT_MS);
+      wsPending.set(id, { resolve, reject, timer });
+      try {
+        ws!.send(JSON.stringify({ ...payload, id }));
+      } catch (err) {
+        clearTimeout(timer);
+        wsPending.delete(id);
+        reject(err);
+      }
+    });
+  }
+  function openWs(): boolean {
+    if (ws || disposed || !identity.value || document.hidden) return !!ws;
+    if (typeof WebSocket !== 'function' || Date.now() - wsTried < WS_RETRY_MS) return false;
+    wsTried = Date.now();
+    const epoch = generation,
+      account = identity.value,
+      proto = location.protocol === 'https:' ? 'wss://' : 'ws://',
+      url =
+        proto +
+        location.host +
+        sceneApiPath('/api/lobby/ws?entrance=' + encodeURIComponent(entranceEffect.value));
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(url);
+    } catch {
+      return false;
+    }
+    ws = socket;
+    const armWatchdog = () => {
+      if (wsWatchdog) clearTimeout(wsWatchdog);
+      wsWatchdog = setTimeout(() => {
+        wsWatchdog = null;
+        if (ws !== socket || !current(epoch, account) || document.hidden) return;
+        closeWs();
+        openSseFallback();
+        if (!presenceJob) schedulePresence(0);
+      }, WS_PING_MS + STREAM_STALL_MS);
+    };
+    const markLive = () => {
+      if (ws !== socket || !current(epoch, account)) return;
+      const wasLive = wsLive;
+      wsLive = true;
+      closeSseOnly();
+      armWatchdog();
+      if (!wasLive && !presenceJob && !queued) schedulePresence(STREAM_POLL_MS);
+    };
+    socket.addEventListener('open', () => {
+      if (ws !== socket || !current(epoch, account)) return;
+      try {
+        socket.send(JSON.stringify({ t: 'ping', c: monotonic() }));
+      } catch {
+        /* ignore */
+      }
+      if (wsPingTimer) clearInterval(wsPingTimer);
+      wsPingTimer = setInterval(() => {
+        if (ws === socket && socket.readyState === WebSocket.OPEN) {
+          try {
+            socket.send(JSON.stringify({ t: 'ping', c: monotonic() }));
+          } catch {
+            /* ignore */
+          }
+        }
+      }, WS_PING_MS);
+      armWatchdog();
+    });
+    socket.addEventListener('message', (event) => {
+      if (ws !== socket || !current(epoch, account)) return;
+      let msg: Record<string, unknown>;
+      try {
+        msg = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      const type = msg.t;
+      if (type === 'pong') {
+        if (typeof msg.s === 'number' && typeof msg.c === 'number')
+          snapshotClock.sample(msg.s, msg.c, monotonic());
+        armWatchdog();
+        return;
+      }
+      if (type === 'full' && msg.v && typeof msg.v === 'object') {
+        wsRaw = msg.v as Record<string, unknown>;
+        wsSeq = Number(msg.seq) || 0;
+        try {
+          consume(wsRaw);
+          markLive();
+        } catch {
+          /* ignore malformed frame */
+        }
+        return;
+      }
+      if (type === 'delta') {
+        const base = Number(msg.base) || 0;
+        const seq = Number(msg.seq) || 0;
+        if (!wsRaw || base !== wsSeq) {
+          try {
+            socket.send(JSON.stringify({ t: 'resync' }));
+          } catch {
+            /* ignore */
+          }
+          return;
+        }
+        wsRaw = applyLobbyDelta(wsRaw, msg as unknown as LobbyDelta);
+        wsSeq = seq;
+        try {
+          consume(wsRaw);
+          markLive();
+        } catch {
+          try {
+            socket.send(JSON.stringify({ t: 'resync' }));
+          } catch {
+            /* ignore */
+          }
+        }
+        return;
+      }
+      if (type === 'ack' && typeof msg.id === 'number') {
+        const pending = wsPending.get(msg.id);
+        if (pending) {
+          clearTimeout(pending.timer);
+          wsPending.delete(msg.id);
+          pending.resolve();
+        }
+        return;
+      }
+      if (type === 'err') {
+        const status = Number(msg.status) || 400;
+        const code = String(msg.code || 'WS_ERROR');
+        const message = String(msg.message || '操作失敗');
+        if (status === 401) invalidateIdentity('登入已失效，請重新登入。');
+        if (typeof msg.id === 'number') {
+          const pending = wsPending.get(msg.id);
+          if (pending) {
+            clearTimeout(pending.timer);
+            wsPending.delete(msg.id);
+            pending.reject(new ApiError(message, status, code));
+          }
+        }
+      }
+    });
+    socket.addEventListener('close', (event) => {
+      if (ws !== socket) return;
+      const unauthorized = event.code === 4401;
+      closeWs();
+      if (!current(epoch, account)) return;
+      if (unauthorized) {
+        invalidateIdentity('登入已失效，請重新登入。');
+        return;
+      }
+      openSseFallback();
+      if (!presenceJob) schedulePresence(backoff);
+    });
+    socket.addEventListener('error', () => {
+      if (ws !== socket) return;
+      closeWs();
+      if (!current(epoch, account)) return;
+      openSseFallback();
+      if (!presenceJob) schedulePresence(backoff);
+    });
+    return true;
+  }
   function openStream() {
-    if (stream || disposed || !identity.value || document.hidden) return;
+    if (openWs() || wsLive) return;
+    openSseFallback();
+  }
+  function openSseFallback() {
+    if (wsLive || stream || disposed || !identity.value || document.hidden) return;
     if (typeof EventSource !== 'function' || Date.now() - streamTried < STREAM_RETRY_MS) return;
     streamTried = Date.now();
     const epoch = generation,
@@ -331,7 +564,7 @@ export const useLobbyStore = defineStore('lobby', () => {
           // A failed redundant HTTP request does not invalidate a fresh live
           // scene. Without a recent accepted frame, retain the offline fallback.
           const live =
-            streamLive &&
+            liveTransport() &&
             snapshotRevision > receivedBefore &&
             monotonic() - receivedAt <= STREAM_FRESH_MS;
           // A gameplay refusal is an authoritative response, not a lost
@@ -360,7 +593,7 @@ export const useLobbyStore = defineStore('lobby', () => {
           schedulePresence(
             !connected.value
               ? backoff
-              : streamLive
+              : liveTransport()
                 ? STREAM_POLL_MS
                 : snapshot.value?.attacks.some((event) => event.hits?.some((hit) => hit.pending))
                   ? 200
@@ -373,13 +606,33 @@ export const useLobbyStore = defineStore('lobby', () => {
   function move(target: { x: number; y: number }) {
     if (!connected.value) return;
     const expanded = snapshot.value?.arena?.expanded;
-    void sync({
+    const clamped = {
       x: Math.max(expanded ? 1 : 6, Math.min(expanded ? 99 : 94, target.x)),
       y: Math.max(expanded ? 1 : 12, Math.min(expanded ? 99 : 97, target.y)),
-    });
+    };
+    if (wsLive && ws?.readyState === WebSocket.OPEN) {
+      destination.value = clamped;
+      try {
+        ws.send(JSON.stringify({ t: 'move', ...clamped }));
+        return;
+      } catch {
+        closeWs();
+      }
+    }
+    void sync(clamped);
   }
   function step(dx: number, dy: number) {
-    if (connected.value) void sync({ dx, dy });
+    if (!connected.value) return;
+    if (wsLive && ws?.readyState === WebSocket.OPEN) {
+      destination.value = null;
+      try {
+        ws.send(JSON.stringify({ t: 'step', dx, dy }));
+        return;
+      } catch {
+        closeWs();
+      }
+    }
+    void sync({ dx, dy });
   }
   async function attack(slot: AttackSlot = 'q', aim?: { x: number; y: number }) {
     if (!connected.value || attackJobs.has(slot) || disposed || document.hidden) return false;
@@ -389,16 +642,22 @@ export const useLobbyStore = defineStore('lobby', () => {
     const epoch = generation,
       account = identity.value;
     try {
-      const result = await request('/api/lobby/attack', {
+      const body = {
         requestId: crypto.randomUUID(),
         slot,
         builtinFrameId: BarrageFrames?.get().selected || 'default',
         ...(aim ? { aim } : {}),
         aspectRatio: Math.max(0.2, Math.min(5, innerWidth / innerHeight)),
-      });
-      if (current(epoch, account)) {
-        consume(result);
-        return true;
+      };
+      if (wsLive && ws?.readyState === WebSocket.OPEN) {
+        await sendWsAction({ t: 'attack', ...body });
+        if (current(epoch, account)) return true;
+      } else {
+        const result = await request('/api/lobby/attack', body);
+        if (current(epoch, account)) {
+          consume(result);
+          return true;
+        }
       }
     } catch (error) {
       if (current(epoch, account))

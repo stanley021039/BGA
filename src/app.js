@@ -111,6 +111,7 @@ const { createLobby } = require('./rooms/lobby');
 const { createRoomSpace } = require('./rooms/space');
 const { createRoomInvitations } = require('./rooms/invitations');
 const { createLobbyHandlers } = require('./http/lobby-routes');
+const { createLobbyWs } = require('./http/lobby-ws');
 const { HttpError, writeError } = require('./http/errors');
 const { clientAddress, setSecurityHeaders } = require('./http/security');
 const {
@@ -1329,23 +1330,62 @@ function initializeApp(config, dataLock, acquired) {
   // the server settles over time to show promptly, while the gap keeps a busy
   // lobby to about two views a second per visitor, like the old polling.
   const LOBBY_CHANNEL = { code: '__LOBBY__' };
+  const lobbyHandlersForContext = (user, context) =>
+    context?.training
+      ? trainingGrounds.get(user).handlers
+      : context?.arena
+        ? arenaRooms.handlers(user.id)
+        : lobbyHandlers;
+  const lobbyScopeForContext = (user, context) => {
+    if (context?.training) return 'training:' + user.id;
+    if (context?.arena) return 'arena:' + (arenaRooms.view(user.id).currentId || 'lobby');
+    return 'lobby:main';
+  };
   const lobbyStream = createStateStream({
     project: (_channel, _playerId, entry) =>
-      (entry.context?.training
-        ? trainingGrounds.get(entry.user).handlers
-        : entry.context?.arena
-          ? arenaRooms.handlers(entry.user.id)
-          : lobbyHandlers
-      ).view(entry.user, entry.context?.entrance),
+      lobbyHandlersForContext(entry.user, entry.context).view(entry.user, entry.context?.entrance),
     valid: (entry) => !!auth.sessionFrom(entry.req),
     sweepMs: 250,
-    minGapMs: 400,
+    minGapMs: 150,
     heartbeatMs: 1000,
     heartbeatEvents: true,
     roomLimit: 500,
   });
-  const lobbyChanged = (view) => {
+  const lobbyWs = createLobbyWs({
+    publicUrl: config.publicUrl,
+    authenticate: (req) => auth.sessionFrom(req),
+    resolveScope: (entry) => lobbyScopeForContext(entry.user, entry.context),
+    project: (entry) =>
+      lobbyHandlersForContext(entry.user, entry.context).view(entry.user, entry.context?.entrance),
+    rateLimitUpgrade: (user) => limitRate(roomRate, 'lobby-ws:' + user.id, 30),
+    handleAction: (entry, msg) => {
+      const user = entry.user;
+      const scoped = lobbyHandlersForContext(user, entry.context);
+      if (msg.t === 'move') {
+        limitRate(roomRate, 'lobby-ws-move:' + user.id, 300);
+        scoped.move(user, { x: msg.x, y: msg.y });
+      } else if (msg.t === 'step') {
+        limitRate(roomRate, 'lobby-ws-move:' + user.id, 300);
+        scoped.move(user, { dx: msg.dx, dy: msg.dy });
+      } else if (msg.t === 'attack') {
+        limitRate(socialRate, 'lobby-attack:' + user.id, 80);
+        const attackData = {};
+        for (const k of ['requestId', 'aspectRatio', 'slot', 'builtinFrameId', 'aim']) {
+          if (msg[k] !== undefined) attackData[k] = msg[k];
+        }
+        scoped.attack(user, attackData);
+      } else if (msg.t === 'teleport') {
+        limitAccount(user);
+        scoped.teleport(user, { entrance: msg.entrance || entry.context?.entrance });
+      }
+      lobbyStream.notify(LOBBY_CHANNEL);
+    },
+    roomLimit: 500,
+    userLimit: 3,
+  });
+  const lobbyChanged = (view, scope = '*') => {
     lobbyStream.notify(LOBBY_CHANNEL);
+    lobbyWs.notify(scope);
     return view;
   };
   const gachaAnnouncements = require('./gacha/announcements').createGachaAnnouncements(
@@ -3934,6 +3974,9 @@ function initializeApp(config, dataLock, acquired) {
     });
     res.end(JSON.stringify({ code: 'RESTARTING', error: '伺服器更新中，請稍候再試' }));
   });
+  server.on('upgrade', (req, socket, head) => {
+    if (!lobbyWs.handleUpgrade(req, socket, head)) socket.destroy();
+  });
   server.headersTimeout = 10000;
   server.requestTimeout = 30000;
   server.keepAliveTimeout = 5000;
@@ -4011,6 +4054,7 @@ function initializeApp(config, dataLock, acquired) {
       await attempt(() => mediaAudio.stop());
       await attempt(() => stateStream.close());
       await attempt(() => observerStream.close());
+      await attempt(() => lobbyWs.close());
       await attempt(() => lobbyStream.close());
       await attempt(() => gachaAnnouncements.close());
       await attempt(() => gachaSpectators.close());

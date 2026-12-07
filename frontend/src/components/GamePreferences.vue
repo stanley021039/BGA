@@ -162,6 +162,29 @@ onBeforeUnmount(() => {
       >
       <section class="vue-preference-group"
         ><label class="vue-preference-switch"
+          ><span>戰場視野（{{ Math.round(prefs.sceneFov * 100) }}%）</span
+          ><input
+            type="range"
+            min="0.8"
+            max="1.3"
+            step="0.05"
+            :value="prefs.sceneFov"
+            aria-label="戰場視野倍率"
+            @input="prefs.setSceneFov(Number(($event.target as HTMLInputElement).value))" /></label
+        ><label class="vue-preference-switch"
+          ><span>介面縮放（{{ Math.round(prefs.hudScale * 100) }}%）</span
+          ><input
+            type="range"
+            min="0.8"
+            max="1.4"
+            step="0.05"
+            :value="prefs.hudScale"
+            aria-label="介面縮放倍率"
+            @input="prefs.setHudScale(Number(($event.target as HTMLInputElement).value))" /></label
+        ><p>調整大廳與競技場視野範圍及 HUD 大小，不受螢幕長寬比影響。</p></section
+      >
+      <section class="vue-preference-group"
+        ><label class="vue-preference-switch"
           ><span>顯示彈幕框</span
           ><input
             type="checkbox"
