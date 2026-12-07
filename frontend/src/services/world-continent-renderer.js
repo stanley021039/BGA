@@ -1,12 +1,15 @@
-// Nobody Saves the World (DrinkBox Studios) comic-ink cel-shaded RPG Continent renderer
-// 9600x6600 Hoenn x OASIS six-theme overworld with 512x512 LRU chunk cache (cap 48).
+// Nobody Saves the World (DrinkBox Studios) painterly ink-and-storybook RPG Continent renderer
+// 9600x6600 overworld with 512x512 LRU chunk cache (cap 48) + per-chunk spatial culling.
+// Proportions calibrated to Nobody Saves the World: character ~58px (~7% viewport H),
+// town buildings ~165-220px (~3x char), grand landmarks ~240-300px (~4x char), trees ~145-185px (~2.7x char).
 
 export const DEFAULT_CHUNK_SIZE = 512;
 export const DEFAULT_MAX_CHUNKS = 48;
 
-const INK = '#150f24';
-const SHADOW = 'rgba(18, 10, 34, 0.36)';
-const OCEAN_BG = '#12648c';
+const INK = '#231b18';
+const INK_MID = '#3d2e26';
+const SHADOW_AO = 'rgba(20, 24, 20, 0.36)';
+const OCEAN_DEEP = '#247568';
 
 export function percentToWorld(xPct, yPct, spec) {
   const width = spec?.world?.width || 9600;
@@ -40,7 +43,7 @@ export function findNearestSpot(xPct, yPct, items, spec, radiusPadding = 36) {
   let bestDist = Infinity;
   for (const item of items) {
     const dist = Math.hypot(pos.x - item.x, pos.y - item.y);
-    const limit = (item.radius || 84) + radiusPadding;
+    const limit = (item.radius || 96) + radiusPadding;
     if (dist <= limit && dist < bestDist) {
       best = item;
       bestDist = dist;
@@ -49,15 +52,15 @@ export function findNearestSpot(xPct, yPct, items, spec, radiusPadding = 36) {
   return best ? { item: best, dist: bestDist } : null;
 }
 
-export function findNearestPortal(xPct, yPct, spec, padding = 42) {
+export function findNearestPortal(xPct, yPct, spec, padding = 64) {
   return findNearestSpot(xPct, yPct, spec?.portals || [], spec, padding);
 }
 
-export function findNearestDevice(xPct, yPct, spec, padding = 28) {
+export function findNearestDevice(xPct, yPct, spec, padding = 34) {
   return findNearestSpot(xPct, yPct, spec?.devices || [], spec, padding);
 }
 
-export function findNearestSecret(xPct, yPct, spec, padding = 34) {
+export function findNearestSecret(xPct, yPct, spec, padding = 40) {
   return findNearestSpot(xPct, yPct, spec?.secrets || [], spec, padding);
 }
 
@@ -150,7 +153,17 @@ function hashString(str) {
   return h >>> 0;
 }
 
-function strokeInk(ctx, width = 4, color = INK) {
+function inBounds(bounds, x, y, pad = 260) {
+  if (!bounds) return true;
+  return (
+    x >= bounds.minX - pad &&
+    x <= bounds.maxX + pad &&
+    y >= bounds.minY - pad &&
+    y <= bounds.maxY + pad
+  );
+}
+
+function strokeInk(ctx, width = 3.2, color = INK) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.lineJoin = 'round';
@@ -182,7 +195,7 @@ function traceSmoothPoly(ctx, pts, cx, cy, scale = 1, offY = 0) {
   ctx.closePath();
 }
 
-function traceMiniIsland(ctx, cx, cy, rx, ry, seed, lobes = 11, wobble = 0.34) {
+function traceMiniIsland(ctx, cx, cy, rx, ry, seed, lobes = 11, wobble = 0.3) {
   const rand = mulberry32(seed);
   const pts = [];
   for (let i = 0; i < lobes; i++) {
@@ -217,62 +230,224 @@ const LAMP_POSTS = [
   [4710, 4560],
 ];
 
-// --- Nobody Saves the World Comic Props ---
+// --- Nobody Saves the World Hand-Inked Architectural & Nature Primitives ---
+
+function drawGrassTuft(ctx, x, y, sc = 1, col = '#8fa33c') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-5, -8, -9, -12);
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(0, -10, 1, -15);
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(6, -8, 10, -11);
+  ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPennantFlag(ctx, x, y, col = '#b82c38', h = 62, dir = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Ground AO dot
+  ctx.fillStyle = SHADOW_AO;
+  ctx.beginPath();
+  ctx.ellipse(2, 2, 10, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Slightly crooked wooden flagpole
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(dir * 2, -h);
+  ctx.stroke();
+  ctx.strokeStyle = '#73533c';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+  // Swallowtail crimson pennant
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(dir * 2, -h + 4);
+  ctx.quadraticCurveTo(dir * 18, -h + 1, dir * 32, -h + 8);
+  ctx.lineTo(dir * 23, -h + 15);
+  ctx.lineTo(dir * 31, -h + 23);
+  ctx.quadraticCurveTo(dir * 16, -h + 21, dir * 2, -h + 24);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 2.8);
+  // Gold finial knob
+  ctx.fillStyle = '#e5b94c';
+  ctx.beginPath();
+  ctx.arc(dir * 2, -h, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+  strokeInk(ctx, 2.2);
+  ctx.restore();
+}
+
+function drawStoneBrickCourse(ctx, x, y, w, h, palette, seed = 1, brickW = 16, brickH = 11) {
+  const rand = mulberry32(seed);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  let row = 0;
+  for (let by = y; by < y + h; by += brickH) {
+    const offset = (row % 2) * (brickW * 0.5);
+    for (let bx = x - brickW; bx < x + w + brickW; bx += brickW) {
+      const col = palette[Math.floor(rand() * palette.length)];
+      const bw = brickW - 1.2;
+      const bh = brickH - 1.2;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.roundRect(bx + offset + 0.6, by + 0.6, bw, bh, 2.2);
+      ctx.fill();
+      ctx.strokeStyle = INK_MID;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    row++;
+  }
+  ctx.restore();
+}
+
+function drawCourtyardPad(ctx, x, y, rx, ry, seed = 7, palette) {
+  const stones = palette || ['#b89b72', '#a58962', '#947a58', '#c4a87e', '#8c7456'];
+  ctx.save();
+  ctx.fillStyle = SHADOW_AO;
+  ctx.beginPath();
+  ctx.ellipse(x + 6, y + 10, rx + 8, ry + 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#8b7355';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawStoneBrickCourse(ctx, x - rx, y - ry, rx * 2, ry * 2, stones, seed, 20, 14);
+  // Soft inner vignette
+  const vg = ctx.createRadialGradient(x, y, rx * 0.35, x, y, rx);
+  vg.addColorStop(0, 'rgba(255,244,214,0.08)');
+  vg.addColorStop(1, 'rgba(35,27,24,0.28)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  strokeInk(ctx, 3.6);
+  ctx.restore();
+}
+
+function drawCalamityCluster(ctx, x, y, sc = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(42, 16, 62, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(4, 10, 34, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Organic DrinkBox Calamity purple-magenta blobs & tentacles
+  const blobs = [
+    [-16, -2, 15, '#6a267a', '#9c3ea8'],
+    [16, 2, 13, '#5c1e6e', '#8e329e'],
+    [-2, -14, 18, '#7c2b8a', '#ba4cc2'],
+    [10, -14, 11, '#9c367c', '#d65ca8'],
+  ];
+  for (const [bx, by, r, dark, hi] of blobs) {
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hi;
+    ctx.beginPath();
+    ctx.arc(bx - r * 0.25, by - r * 0.25, r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    strokeInk(ctx, 3.2);
+  }
+  // Glowing magenta save-crystal core
+  ctx.fillStyle = '#e056fd';
+  ctx.beginPath();
+  ctx.moveTo(-6, 4);
+  ctx.lineTo(0, -24);
+  ctx.lineTo(7, 4);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 2.8);
+  ctx.fillStyle = '#ffd6ff';
+  ctx.beginPath();
+  ctx.moveTo(-1, -16);
+  ctx.lineTo(1, -19);
+  ctx.lineTo(2, -7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
 
 function drawCartoonRock(ctx, x, y, sc = 1, tint = 'stone') {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
-  const base = tint === 'desert' ? '#d98a4a' : tint === 'cyber' ? '#4f2c7a' : '#858ca8';
-  const hi = tint === 'desert' ? '#f7c47c' : tint === 'cyber' ? '#8c52cc' : '#bfc7de';
-  const dark = tint === 'desert' ? '#8f4c24' : tint === 'cyber' ? '#2c174d' : '#535975';
-  ctx.fillStyle = SHADOW;
+  const base = tint === 'desert' ? '#c27b48' : tint === 'cyber' ? '#58486e' : '#7b787d';
+  const hi = tint === 'desert' ? '#dfa26b' : tint === 'cyber' ? '#7d6899' : '#a49fa3';
+  const dark = tint === 'desert' ? '#854d2b' : tint === 'cyber' ? '#382d4a' : '#4e4b52';
+  ctx.fillStyle = SHADOW_AO;
   ctx.beginPath();
-  ctx.ellipse(5, 8, 20, 9, 0.08, 0, Math.PI * 2);
+  ctx.ellipse(5, 9, 26, 11, 0.08, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.beginPath();
-  ctx.moveTo(-18, 6);
-  ctx.lineTo(-14, -10);
-  ctx.lineTo(-2, -16);
-  ctx.lineTo(13, -11);
-  ctx.lineTo(19, 4);
-  ctx.lineTo(8, 10);
-  ctx.lineTo(-12, 10);
-  ctx.closePath();
+  const traceRock = () => {
+    ctx.beginPath();
+    ctx.moveTo(-24, 7);
+    ctx.lineTo(-19, -12);
+    ctx.lineTo(-3, -21);
+    ctx.lineTo(17, -14);
+    ctx.lineTo(25, 5);
+    ctx.lineTo(11, 13);
+    ctx.lineTo(-16, 12);
+    ctx.closePath();
+  };
+  traceRock();
   ctx.fillStyle = base;
   ctx.fill();
   ctx.fillStyle = hi;
   ctx.beginPath();
-  ctx.moveTo(-14, -10);
-  ctx.lineTo(-2, -16);
-  ctx.lineTo(8, -10);
-  ctx.lineTo(-3, -2);
+  ctx.moveTo(-19, -12);
+  ctx.lineTo(-3, -21);
+  ctx.lineTo(11, -13);
+  ctx.lineTo(-4, -3);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = dark;
   ctx.beginPath();
-  ctx.moveTo(8, -10);
-  ctx.lineTo(13, -11);
-  ctx.lineTo(19, 4);
-  ctx.lineTo(8, 10);
-  ctx.lineTo(4, -2);
+  ctx.moveTo(11, -13);
+  ctx.lineTo(17, -14);
+  ctx.lineTo(25, 5);
+  ctx.lineTo(11, 13);
+  ctx.lineTo(5, -2);
   ctx.closePath();
   ctx.fill();
+  traceRock();
+  strokeInk(ctx, 3.6);
+  // Hand-inked inner facet crack
   ctx.beginPath();
-  ctx.moveTo(-18, 6);
-  ctx.lineTo(-14, -10);
-  ctx.lineTo(-2, -16);
-  ctx.lineTo(13, -11);
-  ctx.lineTo(19, 4);
-  ctx.lineTo(8, 10);
-  ctx.lineTo(-12, 10);
-  ctx.closePath();
-  strokeInk(ctx, 3.8);
+  ctx.moveTo(-4, -3);
+  ctx.lineTo(6, -12);
+  ctx.moveTo(-4, -3);
+  ctx.lineTo(-9, 10);
+  strokeInk(ctx, 1.8, INK_MID);
   ctx.restore();
 }
 
-function drawCartoonFlower(ctx, x, y, col = '#ff5da2', sc = 1) {
+function drawCartoonFlower(ctx, x, y, col = '#e8688c', sc = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
@@ -280,77 +455,44 @@ function drawCartoonFlower(ctx, x, y, col = '#ff5da2', sc = 1) {
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     ctx.beginPath();
-    ctx.arc(Math.cos(a) * 5.2, Math.sin(a) * 5.2, 4.2, 0, Math.PI * 2);
+    ctx.arc(Math.cos(a) * 5, Math.sin(a) * 5, 3.8, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 2.1);
+    strokeInk(ctx, 1.8);
   }
-  ctx.fillStyle = '#ffe552';
+  ctx.fillStyle = '#f2cc59';
   ctx.beginPath();
-  ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+  ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
   ctx.fill();
-  strokeInk(ctx, 2);
+  strokeInk(ctx, 1.6);
   ctx.restore();
 }
 
-function drawCartoonMushroom(ctx, x, y, capCol = '#ff3e6c', sc = 1) {
+function drawCartoonMushroom(ctx, x, y, capCol = '#c94158', sc = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
-  ctx.fillStyle = SHADOW;
+  ctx.fillStyle = SHADOW_AO;
   ctx.beginPath();
-  ctx.ellipse(3, 7, 13, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(3, 8, 16, 7, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#fff3d6';
+  ctx.fillStyle = '#e8dcc0';
   ctx.beginPath();
-  ctx.roundRect(-5, -4, 10, 12, 4);
+  ctx.roundRect(-6, -5, 12, 14, 4);
   ctx.fill();
-  strokeInk(ctx, 3);
+  strokeInk(ctx, 2.8);
   ctx.fillStyle = capCol;
   ctx.beginPath();
-  ctx.ellipse(0, -6, 14, 10, 0, Math.PI, 0);
-  ctx.quadraticCurveTo(14, -1, 0, -1);
-  ctx.quadraticCurveTo(-14, -1, -14, -6);
+  ctx.ellipse(0, -8, 18, 12, 0, Math.PI, 0);
+  ctx.quadraticCurveTo(18, -1, 0, -1);
+  ctx.quadraticCurveTo(-18, -1, -18, -8);
   ctx.closePath();
   ctx.fill();
   strokeInk(ctx, 3.2);
-  ctx.fillStyle = '#fff9e6';
+  ctx.fillStyle = '#f7edd4';
   ctx.beginPath();
-  ctx.arc(-5, -9, 2.8, 0, Math.PI * 2);
-  ctx.arc(5, -8, 2.2, 0, Math.PI * 2);
-  ctx.arc(1, -12, 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawCalamityCrystal(ctx, x, y, sc = 1, col = '#d946ef') {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(sc, sc);
-  ctx.fillStyle = SHADOW;
-  ctx.beginPath();
-  ctx.ellipse(4, 8, 16, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const shards = [
-    [-10, 4, -14, -14, -2, -6, '#9333ea'],
-    [10, 4, 16, -12, 3, -5, '#a855f7'],
-    [-7, 6, 0, -26, 9, 6, col],
-  ];
-  for (const [x1, y1, x2, y2, x3, y3, c] of shards) {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.closePath();
-    ctx.fill();
-    strokeInk(ctx, 3.2);
-  }
-  ctx.fillStyle = '#fdf4ff';
-  ctx.beginPath();
-  ctx.moveTo(-2, -18);
-  ctx.lineTo(1, -22);
-  ctx.lineTo(2, -10);
-  ctx.closePath();
+  ctx.arc(-6, -11, 3.2, 0, Math.PI * 2);
+  ctx.arc(6, -10, 2.6, 0, Math.PI * 2);
+  ctx.arc(1, -15, 2.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -359,135 +501,228 @@ function drawCartoonSignpost(ctx, x, y, flip = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(flip, 1);
-  ctx.fillStyle = SHADOW;
+  ctx.fillStyle = SHADOW_AO;
   ctx.beginPath();
-  ctx.ellipse(4, 6, 12, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(4, 5, 14, 6, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#8b522a';
+  ctx.fillStyle = '#6e472c';
   ctx.beginPath();
-  ctx.roundRect(-4, -24, 8, 30, 2);
-  ctx.fill();
-  strokeInk(ctx, 3);
-  ctx.fillStyle = '#e0a054';
-  ctx.beginPath();
-  ctx.moveTo(-16, -22);
-  ctx.lineTo(12, -25);
-  ctx.lineTo(20, -17);
-  ctx.lineTo(12, -10);
-  ctx.lineTo(-16, -12);
+  ctx.moveTo(-4, 5);
+  ctx.lineTo(-3, -36);
+  ctx.lineTo(4, -36);
+  ctx.lineTo(5, 5);
   ctx.closePath();
   ctx.fill();
   strokeInk(ctx, 3);
+  ctx.fillStyle = '#b8834b';
+  ctx.beginPath();
+  ctx.moveTo(-22, -31);
+  ctx.lineTo(15, -35);
+  ctx.lineTo(25, -24);
+  ctx.lineTo(15, -14);
+  ctx.lineTo(-22, -17);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 3);
+  // Subtle ink woodgrain lines
+  ctx.beginPath();
+  ctx.moveTo(-14, -26);
+  ctx.lineTo(10, -28);
+  ctx.moveTo(-12, -21);
+  ctx.lineTo(8, -22);
+  strokeInk(ctx, 1.5, INK_MID);
   ctx.restore();
 }
 
-function drawTree(ctx, x, y, style = 'oak', sc = 1) {
+// Billowing DrinkBox Multi-Puff Tree (~155px tall = ~2.7x player height, exact match to screenshot!)
+function drawTree(ctx, x, y, style = 'oak', sc = 1, seed = 19) {
+  const rand = mulberry32(seed);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
+
   if (style === 'cactus') {
-    ctx.fillStyle = SHADOW;
+    ctx.fillStyle = SHADOW_AO;
     ctx.beginPath();
-    ctx.ellipse(5, 5, 13, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(8, 8, 22, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#38b54c';
+    ctx.fillStyle = '#4c7d3c';
     ctx.beginPath();
-    ctx.roundRect(-6, -28, 12, 32, 6);
-    ctx.roundRect(-16, -24, 12, 7, 3);
-    ctx.roundRect(-16, -34, 7, 15, 3);
-    ctx.roundRect(4, -22, 12, 7, 3);
-    ctx.roundRect(10, -35, 7, 17, 3);
+    ctx.roundRect(-10, -56, 20, 62, 10);
+    ctx.roundRect(-29, -46, 22, 12, 5);
+    ctx.roundRect(-29, -66, 12, 28, 6);
+    ctx.roundRect(8, -42, 22, 12, 5);
+    ctx.roundRect(18, -68, 12, 32, 6);
     ctx.fill();
-    strokeInk(ctx, 3.6);
-    ctx.fillStyle = '#7ef266';
-    ctx.fillRect(-3, -24, 4, 22);
-    // Bright comic desert blossom on top
-    ctx.fillStyle = '#ff4da6';
+    strokeInk(ctx, 3.8);
+    ctx.fillStyle = '#7ea84c';
+    ctx.fillRect(-5, -50, 6, 44);
     ctx.beginPath();
-    ctx.arc(0, -30, 5, 0, Math.PI * 2);
+    ctx.moveTo(-1, -52);
+    ctx.lineTo(-1, -4);
+    strokeInk(ctx, 1.6, INK_MID);
+    ctx.fillStyle = '#d94862';
+    ctx.beginPath();
+    ctx.arc(0, -59, 7, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 2.2);
+    strokeInk(ctx, 2.4);
     ctx.restore();
     return;
   }
 
-  // Flat graphic-novel oval shadow
-  ctx.fillStyle = SHADOW;
+  // Deep painterly ambient-occlusion shadow pool under the tree
+  const sg = ctx.createRadialGradient(4, 10, 12, 4, 10, 64);
+  sg.addColorStop(0, 'rgba(18, 28, 20, 0.54)');
+  sg.addColorStop(0.68, 'rgba(18, 28, 20, 0.28)');
+  sg.addColorStop(1, 'rgba(18, 28, 20, 0)');
+  ctx.fillStyle = sg;
   ctx.beginPath();
-  ctx.ellipse(7, 7, 23, 11, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(4, 10, 66, 32, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Chunky slightly flared cartoon trunk with thick ink outline
-  ctx.fillStyle = '#8a502c';
+  // Thick gnarled twisted DrinkBox trunk with flaring roots
+  ctx.fillStyle = '#695342';
   ctx.beginPath();
-  ctx.moveTo(-7, 6);
-  ctx.lineTo(-5, -14);
-  ctx.lineTo(5, -14);
-  ctx.lineTo(8, 6);
+  ctx.moveTo(-22, 12);
+  ctx.quadraticCurveTo(-13, -4, -12, -32);
+  ctx.lineTo(13, -32);
+  ctx.quadraticCurveTo(14, -4, 24, 12);
+  ctx.quadraticCurveTo(8, 6, 0, 13);
+  ctx.quadraticCurveTo(-9, 6, -22, 12);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#b57141';
-  ctx.fillRect(-4, -12, 4, 16);
+  // Shaded right half of trunk
+  ctx.fillStyle = '#47362b';
   ctx.beginPath();
-  ctx.moveTo(-7, 6);
-  ctx.lineTo(-5, -14);
-  ctx.lineTo(5, -14);
-  ctx.lineTo(8, 6);
+  ctx.moveTo(2, -32);
+  ctx.lineTo(13, -32);
+  ctx.quadraticCurveTo(14, -4, 24, 12);
+  ctx.quadraticCurveTo(10, 6, 2, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-22, 12);
+  ctx.quadraticCurveTo(-13, -4, -12, -32);
+  ctx.lineTo(13, -32);
+  ctx.quadraticCurveTo(14, -4, 24, 12);
+  ctx.quadraticCurveTo(8, 6, 0, 13);
+  ctx.quadraticCurveTo(-9, 6, -22, 12);
   ctx.closePath();
   strokeInk(ctx, 3.6);
+  // Hand-inked bark lines
+  ctx.beginPath();
+  ctx.moveTo(-6, -24);
+  ctx.quadraticCurveTo(-8, -8, -11, 6);
+  ctx.moveTo(3, -22);
+  ctx.quadraticCurveTo(5, -6, 9, 5);
+  strokeInk(ctx, 1.8, INK_MID);
 
   if (style === 'pine') {
     const tiers = [
-      [0, -10, 24, 20, '#1e6e53', '#39b57a'],
-      [0, -24, 19, 18, '#268762', '#52cf88'],
-      [0, -37, 14, 16, '#32a873', '#8cf09e'],
+      [0, -24, 46, 36, '#1f3e32', '#356145', '#5d8a4b'],
+      [0, -52, 38, 34, '#244a3a', '#43754d', '#739e4b'],
+      [0, -78, 28, 30, '#2c5942', '#568a52', '#8eb34d'],
     ];
-    for (const [cx, cy, rw, rh, dark, hi] of tiers) {
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - rh);
-      ctx.quadraticCurveTo(cx + rw * 0.7, cy - rh * 0.2, cx + rw, cy + 5);
-      ctx.quadraticCurveTo(cx, cy + 10, cx - rw, cy + 5);
-      ctx.quadraticCurveTo(cx - rw * 0.7, cy - rh * 0.2, cx, cy - rh);
-      ctx.closePath();
-      ctx.fillStyle = dark;
+    for (const [cx, cy, rw, rh, deep, mid, hi] of tiers) {
+      const traceTier = () => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - rh);
+        ctx.quadraticCurveTo(cx + rw * 0.65, cy - rh * 0.25, cx + rw, cy + 8);
+        ctx.quadraticCurveTo(cx + rw * 0.5, cy + 16, cx + rw * 0.2, cy + 10);
+        ctx.quadraticCurveTo(cx, cy + 18, cx - rw * 0.2, cy + 10);
+        ctx.quadraticCurveTo(cx - rw * 0.5, cy + 16, cx - rw, cy + 8);
+        ctx.quadraticCurveTo(cx - rw * 0.65, cy - rh * 0.25, cx, cy - rh);
+        ctx.closePath();
+      };
+      traceTier();
+      ctx.fillStyle = deep;
       ctx.fill();
       ctx.save();
       ctx.clip();
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.ellipse(cx - rw * 0.14, cy - rh * 0.18, rw * 0.85, rh * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = hi;
       ctx.beginPath();
-      ctx.ellipse(cx - rw * 0.35, cy - rh * 0.25, rw * 0.75, rh * 0.85, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(cx - rw * 0.26, cy - rh * 0.36, rw * 0.48, rh * 0.45, -0.25, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      strokeInk(ctx, 3.8);
+      traceTier();
+      strokeInk(ctx, 3.6);
     }
   } else {
-    // DrinkBox-style puffy inked oak canopy (bold silhouette + cel-shaded bands)
-    const traceCanopy = () => {
+    // Authentic DrinkBox billowing multi-puff oak canopy (just like the screenshot!)
+    const puffs = [];
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2 + (rand() - 0.5) * 0.2;
+      const rr = 34 + rand() * 14;
+      puffs.push([Math.cos(ang) * rr * 1.12, -62 + Math.sin(ang) * rr * 0.86, 17 + rand() * 7]);
+    }
+    // 1. Thick outer ink silhouette pass
+    ctx.fillStyle = INK;
+    for (const [px, py, pr] of puffs) {
       ctx.beginPath();
-      ctx.arc(-11, -19, 15, Math.PI * 0.65, Math.PI * 1.85);
-      ctx.arc(0, -30, 17, Math.PI * 1.05, Math.PI * 1.98);
-      ctx.arc(13, -19, 15, Math.PI * 1.25, Math.PI * 0.45);
-      ctx.arc(1, -13, 15, 0, Math.PI);
-      ctx.closePath();
-    };
-    traceCanopy();
-    ctx.fillStyle = '#257d3b';
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    // Mid cel-shade
-    ctx.fillStyle = '#48bd4a';
+      ctx.arc(px, py, pr + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(-4, -26, 25, 0, Math.PI * 2);
+    ctx.arc(0, -64, 42, 0, Math.PI * 2);
     ctx.fill();
-    // Crisp bright acid-lime comic highlight
-    ctx.fillStyle = '#92f25c';
+
+    // 2. Deep forest-teal underside canopy
+    ctx.fillStyle = '#264234';
+    for (const [px, py, pr] of puffs) {
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.ellipse(-9, -33, 13, 8, -0.35, 0, Math.PI * 2);
+    ctx.arc(0, -64, 39, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
-    traceCanopy();
-    strokeInk(ctx, 4.2);
+
+    // 3. Mid mossy sage leaf puffs with subtle scalloped ink arcs
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const px = Math.cos(ang) * 28 - 3;
+      const py = -67 + Math.sin(ang) * 21;
+      const pr = 14 + (i % 3) * 3;
+      ctx.fillStyle = py < -68 ? '#698538' : '#436339';
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(35, 27, 24, 0.55)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+
+    // 4. Warm golden-olive sunlit upper crown puffs (DrinkBox signature!)
+    const topPuffs = [
+      [-16, -80, 16, '#8da13e'],
+      [4, -84, 17, '#95a840'],
+      [20, -76, 13, '#7b913a'],
+      [-6, -72, 15, '#7c943c'],
+      [-22, -68, 13, '#6e8738'],
+    ];
+    for (const [px, py, pr, col] of topPuffs) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(35, 27, 24, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0.25, Math.PI - 0.35);
+      ctx.stroke();
+    }
+    // Warm top-left sunlit olive highlight dots
+    ctx.fillStyle = '#b4c253';
+    ctx.beginPath();
+    ctx.ellipse(-10, -86, 11, 5.5, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(8, -89, 8, 4.5, 0.1, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -496,914 +731,1138 @@ function drawMountain(ctx, x, y, sc = 1) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
-  ctx.fillStyle = SHADOW;
+  ctx.fillStyle = SHADOW_AO;
   ctx.beginPath();
-  ctx.ellipse(12, 8, 52, 17, 0, 0, Math.PI * 2);
+  ctx.ellipse(12, 10, 62, 22, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Main angular comic peak
-  ctx.beginPath();
-  ctx.moveTo(0, -54);
-  ctx.lineTo(-50, 8);
-  ctx.lineTo(4, 14);
-  ctx.lineTo(50, 8);
-  ctx.closePath();
-  ctx.fillStyle = '#d49a6a';
+  const tracePeak = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -68);
+    ctx.lineTo(-62, 10);
+    ctx.lineTo(4, 18);
+    ctx.lineTo(62, 10);
+    ctx.closePath();
+  };
+  tracePeak();
+  ctx.fillStyle = '#9e785a';
   ctx.fill();
 
-  // Sunlit left facet
-  ctx.fillStyle = '#f2c78a';
+  ctx.fillStyle = '#c49b72';
   ctx.beginPath();
-  ctx.moveTo(0, -54);
-  ctx.lineTo(-50, 8);
-  ctx.lineTo(-10, 11);
-  ctx.lineTo(2, -16);
-  ctx.closePath();
-  ctx.fill();
-
-  // Cool purple-brown DrinkBox shadow facet
-  ctx.fillStyle = '#6c4966';
-  ctx.beginPath();
-  ctx.moveTo(0, -54);
-  ctx.lineTo(50, 8);
-  ctx.lineTo(4, 14);
-  ctx.lineTo(-2, -18);
+  ctx.moveTo(0, -68);
+  ctx.lineTo(-62, 10);
+  ctx.lineTo(-10, 14);
+  ctx.lineTo(2, -20);
   ctx.closePath();
   ctx.fill();
 
-  // Stylized cream snowcap with comic zig-zag rim
-  ctx.fillStyle = '#fff5dc';
+  ctx.fillStyle = '#5c4a54';
   ctx.beginPath();
-  ctx.moveTo(0, -54);
-  ctx.lineTo(-18, -31);
-  ctx.lineTo(-8, -24);
-  ctx.lineTo(-1, -30);
-  ctx.lineTo(8, -24);
-  ctx.lineTo(18, -31);
+  ctx.moveTo(0, -68);
+  ctx.lineTo(62, 10);
+  ctx.lineTo(4, 18);
+  ctx.lineTo(-2, -22);
   ctx.closePath();
   ctx.fill();
-  strokeInk(ctx, 3.2);
 
-  // Outer silhouette ink
+  ctx.fillStyle = '#efe3c8';
   ctx.beginPath();
-  ctx.moveTo(0, -54);
-  ctx.lineTo(-50, 8);
-  ctx.lineTo(4, 14);
-  ctx.lineTo(50, 8);
+  ctx.moveTo(0, -68);
+  ctx.lineTo(-22, -38);
+  ctx.lineTo(-9, -30);
+  ctx.lineTo(-1, -37);
+  ctx.lineTo(10, -30);
+  ctx.lineTo(22, -38);
   ctx.closePath();
-  strokeInk(ctx, 4.8);
-
-  // Inner comic ridge line
-  ctx.beginPath();
-  ctx.moveTo(0, -30);
-  ctx.lineTo(-2, -12);
-  ctx.lineTo(4, 14);
+  ctx.fill();
   strokeInk(ctx, 3);
+
+  tracePeak();
+  strokeInk(ctx, 4.6);
+
+  ctx.beginPath();
+  ctx.moveTo(0, -36);
+  ctx.lineTo(-2, -14);
+  ctx.lineTo(4, 17);
+  ctx.moveTo(-26, -12);
+  ctx.lineTo(-14, -4);
+  ctx.moveTo(22, -16);
+  ctx.lineTo(34, -2);
+  strokeInk(ctx, 2.4, INK_MID);
   ctx.restore();
 }
 
+// 3/4-View Painterly Hand-Inked Storybook Building (sized to ~2.7-3.2x character height!)
 function drawBuilding(ctx, x, y, opts) {
   const {
-    w = 60,
-    h = 44,
-    roof = '#e03e52',
-    roofHi = '#ff7b72',
-    wall = '#fff5dc',
-    trim = '#6b3b28',
-    glow = '#ffe761',
+    w = 112,
+    h = 74,
+    roof = '#9e3b3b',
+    roofHi = '#c95c4d',
+    wall = '#e6d7b8',
+    trim = '#5e3c28',
+    glow = '#ffcf5c',
     awning = null,
+    stone = false,
+    flag = null,
+    seed = 42,
   } = opts;
   ctx.save();
   ctx.translate(x, y);
 
-  // Hard offset graphic-novel shadow
-  ctx.fillStyle = SHADOW;
+  // Soft ambient-occlusion shadow pool under walls
+  ctx.fillStyle = SHADOW_AO;
   ctx.beginPath();
-  ctx.roundRect(-w / 2 + 10, -h / 2 + 14, w + 4, h, 8);
+  ctx.ellipse(6, h / 2 + 4, w * 0.62, 22, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Quirky slightly tapered storybook wall
-  ctx.beginPath();
-  ctx.moveTo(-w / 2 + 3, h / 2);
-  ctx.lineTo(-w / 2, -4);
-  ctx.lineTo(w / 2, -4);
-  ctx.lineTo(w / 2 - 3, h / 2);
-  ctx.closePath();
+  // Slightly slanted asymmetric DrinkBox walls
+  const wallTop = -8;
+  const wallBot = h / 2;
+  const traceWall = () => {
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + 4, wallBot);
+    ctx.lineTo(-w / 2 - 2, wallTop);
+    ctx.lineTo(w / 2 + 2, wallTop);
+    ctx.lineTo(w / 2 - 4, wallBot);
+    ctx.closePath();
+  };
+  traceWall();
   ctx.fillStyle = wall;
   ctx.fill();
-  // Stone plinth shadow band
-  ctx.fillStyle = 'rgba(42, 28, 66, 0.22)';
-  ctx.fillRect(-w / 2 + 2, h / 2 - 9, w - 4, 9);
-  // Corner timber beams
-  ctx.fillStyle = trim;
-  ctx.fillRect(-w / 2, -4, 6, h / 2 + 4);
-  ctx.fillRect(w / 2 - 6, -4, 6, h / 2 + 4);
-  ctx.beginPath();
-  ctx.moveTo(-w / 2 + 3, h / 2);
-  ctx.lineTo(-w / 2, -4);
-  ctx.lineTo(w / 2, -4);
-  ctx.lineTo(w / 2 - 3, h / 2);
-  ctx.closePath();
-  strokeInk(ctx, 4.2);
+  ctx.save();
+  ctx.clip();
+  if (stone) {
+    drawStoneBrickCourse(
+      ctx,
+      -w / 2 - 4,
+      wallTop,
+      w + 8,
+      wallBot - wallTop,
+      ['#9e939e', '#8c808f', '#b09d8b', '#7b7182', '#a6968a'],
+      seed,
+      18,
+      11,
+    );
+  } else {
+    // Timber-frame storybook plaster + stone foundation plinth
+    ctx.fillStyle = '#857870';
+    ctx.fillRect(-w / 2 - 4, wallBot - 12, w + 8, 14);
+    ctx.strokeStyle = INK_MID;
+    ctx.lineWidth = 1.6;
+    for (let sx = -w / 2; sx < w / 2; sx += 16) {
+      ctx.strokeRect(sx, wallBot - 12, 16, 12);
+    }
+    // Dark wood corner & cross beams
+    ctx.fillStyle = trim;
+    ctx.fillRect(-w / 2 - 2, wallTop, 8, wallBot - wallTop);
+    ctx.fillRect(w / 2 - 6, wallTop, 8, wallBot - wallTop);
+    ctx.fillRect(-w / 2, wallTop + 14, w, 4);
+  }
+  // Right-side shadow wash
+  ctx.fillStyle = 'rgba(28, 20, 32, 0.18)';
+  ctx.fillRect(w * 0.18, wallTop, w * 0.4, wallBot - wallTop);
+  ctx.restore();
+  traceWall();
+  strokeInk(ctx, 3.8);
 
-  // Chunky arched wooden door with ink outline
-  ctx.fillStyle = '#5c2f1b';
+  // Stone entry steps + tall arched wooden/stone doorway (sized for a 58px character!)
+  ctx.fillStyle = '#b59d7a';
   ctx.beginPath();
-  ctx.roundRect(-9, h / 2 - 20, 18, 20, [9, 9, 0, 0]);
+  ctx.roundRect(-20, wallBot - 3, 40, 10, 3);
+  ctx.fill();
+  strokeInk(ctx, 2.8);
+
+  ctx.fillStyle = '#4a2b1d';
+  ctx.beginPath();
+  ctx.roundRect(-14, wallBot - 33, 28, 33, [14, 14, 0, 0]);
   ctx.fill();
   strokeInk(ctx, 3.2);
-  ctx.fillStyle = '#ffd644';
+  // Dark interior arch rim & door planks
+  ctx.strokeStyle = INK_MID;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(4, h / 2 - 9, 2.2, 0, Math.PI * 2);
+  ctx.moveTo(-4, wallBot - 31);
+  ctx.lineTo(-4, wallBot);
+  ctx.moveTo(4, wallBot - 31);
+  ctx.lineTo(4, wallBot);
+  ctx.stroke();
+  ctx.fillStyle = '#e5b94c';
+  ctx.beginPath();
+  ctx.arc(8, wallBot - 15, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Bold cartoon windows with diagonal white shine
-  for (const wx of [-w / 2 + 9, w / 2 - 20]) {
+  // Warm amber arched windows with soft glow halo
+  for (const wx of [-w / 2 + 16, w / 2 - 32]) {
+    const wg = ctx.createRadialGradient(wx + 8, 8, 2, wx + 8, 8, 24);
+    wg.addColorStop(0, 'rgba(255, 210, 95, 0.45)');
+    wg.addColorStop(1, 'rgba(255, 210, 95, 0)');
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.arc(wx + 8, 8, 24, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.roundRect(wx, 3, 11, 11, 2);
+    ctx.roundRect(wx, 0, 16, 17, [8, 8, 2, 2]);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    strokeInk(ctx, 2.6);
     ctx.beginPath();
-    ctx.moveTo(wx + 2, 12);
-    ctx.lineTo(wx + 8, 4);
-    ctx.lineTo(wx + 10, 4);
-    ctx.lineTo(wx + 4, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.roundRect(wx, 3, 11, 11, 2);
-    strokeInk(ctx, 2.8);
+    ctx.moveTo(wx + 8, 1);
+    ctx.lineTo(wx + 8, 17);
+    ctx.moveTo(wx, 9);
+    ctx.lineTo(wx + 16, 9);
+    strokeInk(ctx, 1.5, INK_MID);
   }
 
-  // Optional striped comic awning
+  // Optional striped scalloped awning
   if (awning) {
     ctx.fillStyle = awning;
     ctx.beginPath();
-    ctx.roundRect(-w / 2 + 3, -3, w - 6, 8, 3);
+    ctx.roundRect(-w / 2 + 4, wallTop - 1, w - 8, 11, 3);
     ctx.fill();
-    strokeInk(ctx, 2.8);
+    strokeInk(ctx, 2.6);
   }
 
-  // Expressive cel-shaded storybook roof with thick ink contour
-  ctx.beginPath();
-  ctx.moveTo(-w / 2 - 9, 1);
-  ctx.lineTo(-w / 2 + 5, -h / 2 - 11);
-  ctx.lineTo(w / 2 - 5, -h / 2 - 11);
-  ctx.lineTo(w / 2 + 9, 1);
-  ctx.closePath();
+  // Hand-inked scalloped shingled roof with quirky slight peak sway
+  const roofPeakY = -h / 2 - 22;
+  const traceRoof = () => {
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 - 14, wallTop + 4);
+    ctx.quadraticCurveTo(-w / 2 - 2, roofPeakY + 8, -w / 2 + 16, roofPeakY);
+    ctx.quadraticCurveTo(0, roofPeakY - 5, w / 2 - 14, roofPeakY + 2);
+    ctx.quadraticCurveTo(w / 2 + 4, roofPeakY + 10, w / 2 + 14, wallTop + 4);
+    ctx.quadraticCurveTo(0, wallTop + 9, -w / 2 - 14, wallTop + 4);
+    ctx.closePath();
+  };
+  traceRoof();
   ctx.fillStyle = roof;
   ctx.fill();
   ctx.save();
   ctx.clip();
-  // Crisp top cel-highlight band
-  ctx.fillStyle = roofHi;
-  ctx.fillRect(-w / 2 - 10, -h / 2 - 12, w + 20, (h / 2 + 12) * 0.46);
-  // Subtle darker lower eaves band
-  ctx.fillStyle = 'rgba(21, 15, 36, 0.22)';
-  ctx.fillRect(-w / 2 - 10, -5, w + 20, 7);
+  // Sunlit upper slope gradient
+  const rg = ctx.createLinearGradient(0, roofPeakY, 0, wallTop + 6);
+  rg.addColorStop(0, roofHi);
+  rg.addColorStop(0.55, roof);
+  rg.addColorStop(1, 'rgba(30, 18, 22, 0.35)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(-w / 2 - 16, roofPeakY - 8, w + 32, wallTop - roofPeakY + 20);
+  // Hand-inked scalloped shingle rows
+  ctx.strokeStyle = 'rgba(35, 27, 24, 0.42)';
+  ctx.lineWidth = 1.6;
+  for (let sy = roofPeakY + 10; sy < wallTop + 2; sy += 11) {
+    ctx.beginPath();
+    for (let sx = -w / 2 - 12; sx < w / 2 + 12; sx += 14) {
+      ctx.arc(sx + 7, sy, 7, 0.15, Math.PI - 0.15);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
-  ctx.beginPath();
-  ctx.moveTo(-w / 2 - 9, 1);
-  ctx.lineTo(-w / 2 + 5, -h / 2 - 11);
-  ctx.lineTo(w / 2 - 5, -h / 2 - 11);
-  ctx.lineTo(w / 2 + 9, 1);
-  ctx.closePath();
-  strokeInk(ctx, 4.6);
+  traceRoof();
+  strokeInk(ctx, 4.2);
 
-  // Cute comic chimney
-  ctx.fillStyle = trim;
+  // Quirky crooked stone chimney
+  ctx.fillStyle = '#7e7378';
   ctx.beginPath();
-  ctx.roundRect(w / 2 - 17, -h / 2 - 18, 10, 12, 2);
+  ctx.moveTo(w / 2 - 26, roofPeakY + 4);
+  ctx.lineTo(w / 2 - 29, roofPeakY - 14);
+  ctx.lineTo(w / 2 - 12, roofPeakY - 16);
+  ctx.lineTo(w / 2 - 11, roofPeakY + 5);
+  ctx.closePath();
   ctx.fill();
   strokeInk(ctx, 3);
 
+  if (flag) {
+    drawPennantFlag(ctx, -w / 2 + 16, roofPeakY + 2, flag, 34, 1);
+  }
   ctx.restore();
 }
 
-function drawBlendedRoad(ctx, road) {
-  const { from, ctrl, to, cFrom, cMid, cTo, dash, dashCol } = road;
-  const width = 30;
+// Authentic Nobody Saves the World Striped Stitched Circus/Market Tent!
+function drawCircusTent(ctx, x, y, w = 136, h = 112, stripeA = '#c93847', stripeB = '#f0e2c4') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = SHADOW_AO;
+  ctx.beginPath();
+  ctx.ellipse(6, h * 0.36, w * 0.62, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const baseY = h * 0.32;
+  const topY = -h * 0.52;
+  const traceBody = () => {
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.48, baseY);
+    ctx.quadraticCurveTo(-w * 0.44, -8, 0, topY);
+    ctx.quadraticCurveTo(w * 0.44, -8, w * 0.48, baseY);
+    ctx.quadraticCurveTo(0, baseY + 12, -w * 0.48, baseY);
+    ctx.closePath();
+  };
+  traceBody();
+  ctx.fillStyle = stripeB;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Alternating curved tent stripes
+  const stripes = 7;
+  for (let i = 0; i < stripes; i++) {
+    if (i % 2 === 0) {
+      const t0 = -0.52 + (i / stripes) * 1.04;
+      const t1 = -0.52 + ((i + 1) / stripes) * 1.04;
+      ctx.fillStyle = stripeA;
+      ctx.beginPath();
+      ctx.moveTo(0, topY);
+      ctx.lineTo(w * t0, baseY + 18);
+      ctx.lineTo(w * t1, baseY + 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Painterly shade on right side
+  ctx.fillStyle = 'rgba(28, 18, 32, 0.24)';
+  ctx.fillRect(w * 0.14, topY, w * 0.4, h);
+  ctx.restore();
+  traceBody();
+  strokeInk(ctx, 4.2);
+
+  // Scalloped horizontal valance band
+  ctx.fillStyle = stripeA;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.5, -2);
+  for (let i = 0; i < 6; i++) {
+    const sx = -w * 0.5 + (i / 6) * w;
+    const nx = -w * 0.5 + ((i + 1) / 6) * w;
+    ctx.quadraticCurveTo((sx + nx) / 2, 12, nx, -2);
+  }
+  ctx.lineTo(w * 0.48, -12);
+  ctx.lineTo(-w * 0.48, -12);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 3);
+
+  // Open theatrical archway + red carpet
+  ctx.fillStyle = '#231624';
+  ctx.beginPath();
+  ctx.roundRect(-22, baseY - 38, 44, 40, [22, 22, 0, 0]);
+  ctx.fill();
+  strokeInk(ctx, 3.4);
+  ctx.fillStyle = '#d44858';
+  ctx.beginPath();
+  ctx.moveTo(-14, baseY + 2);
+  ctx.lineTo(14, baseY + 2);
+  ctx.lineTo(20, baseY + 22);
+  ctx.lineTo(-20, baseY + 22);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 2.6);
+
+  drawPennantFlag(ctx, 0, topY + 2, '#e5b94c', 36, 1);
+  ctx.restore();
+}
+
+// Authentic Nobody Saves the World Stone Castle Keep / Turret (like screenshot #3!)
+function drawCastleTower(ctx, x, y, w = 78, h = 112, roofCol = '#685b7a', flagCol = '#b82c38') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = SHADOW_AO;
+  ctx.beginPath();
+  ctx.ellipse(5, h * 0.42, w * 0.62, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const topY = -h * 0.36;
+  const botY = h * 0.4;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.46, botY);
+  ctx.lineTo(-w * 0.5, topY);
+  ctx.lineTo(w * 0.5, topY);
+  ctx.lineTo(w * 0.46, botY);
+  ctx.closePath();
+  ctx.fillStyle = '#8f8394';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawStoneBrickCourse(
+    ctx,
+    -w * 0.52,
+    topY,
+    w * 1.04,
+    botY - topY,
+    ['#9c8fa1', '#887b8f', '#ad9c8a', '#74697d', '#96877d'],
+    Math.abs(Math.round(x + y)) + 3,
+    18,
+    12,
+  );
+  ctx.fillStyle = 'rgba(26, 20, 34, 0.22)';
+  ctx.fillRect(w * 0.14, topY, w * 0.4, botY - topY);
+  ctx.restore();
+  strokeInk(ctx, 4);
+
+  // Stone crenellated battlements
+  const bw = w * 1.12;
+  ctx.fillStyle = '#9c8fa1';
+  ctx.beginPath();
+  ctx.roundRect(-bw / 2, topY - 12, bw, 16, 4);
+  ctx.fill();
+  strokeInk(ctx, 3.6);
+  for (const mx of [-bw * 0.36, 0, bw * 0.36]) {
+    ctx.fillStyle = '#b0a2b5';
+    ctx.beginPath();
+    ctx.roundRect(mx - 8, topY - 22, 16, 12, 2);
+    ctx.fill();
+    strokeInk(ctx, 2.8);
+  }
+
+  // Conical shingled turret roof
+  ctx.fillStyle = roofCol;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.48, topY - 12);
+  ctx.quadraticCurveTo(-4, topY - 62, 0, topY - 68);
+  ctx.quadraticCurveTo(6, topY - 62, w * 0.48, topY - 12);
+  ctx.closePath();
+  ctx.fill();
+  strokeInk(ctx, 4);
+
+  // Glowing arched arrow-slit window
+  ctx.fillStyle = '#ffcf5c';
+  ctx.beginPath();
+  ctx.roundRect(-7, topY + 20, 14, 22, [7, 7, 2, 2]);
+  ctx.fill();
+  strokeInk(ctx, 2.6);
+
+  if (flagCol) {
+    drawPennantFlag(ctx, 0, topY - 66, flagCol, 34, 1);
+  }
+  ctx.restore();
+}
+
+// Staggered Individual-Brick Cobblestone Road (sampled smoothly along quadratic spline!)
+function drawBlendedRoad(ctx, road, bounds) {
+  const { from, ctrl, to, cFrom, cTo } = road;
+  const minX = Math.min(from[0], ctrl[0], to[0]) - 80;
+  const maxX = Math.max(from[0], ctrl[0], to[0]) + 80;
+  const minY = Math.min(from[1], ctrl[1], to[1]) - 80;
+  const maxY = Math.max(from[1], ctrl[1], to[1]) + 80;
+  if (
+    bounds &&
+    (maxX < bounds.minX || minX > bounds.maxX || maxY < bounds.minY || minY > bounds.maxY)
+  ) {
+    return;
+  }
+
+  const width = 54;
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Comic ink outer border
+  // Soft mossy earthy road verge
   ctx.beginPath();
   ctx.moveTo(from[0], from[1]);
   ctx.quadraticCurveTo(ctrl[0], ctrl[1], to[0], to[1]);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = width + 10;
+  ctx.strokeStyle = 'rgba(42, 34, 24, 0.34)';
+  ctx.lineWidth = width + 18;
   ctx.stroke();
 
-  // Warm comic road fill
+  // Dark charcoal-brown outer ink edge
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = width + 7;
+  ctx.stroke();
+
+  // Warm painted dirt/cobble base fill
   const rg = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-  rg.addColorStop(0, cFrom);
-  if (cMid) rg.addColorStop(0.5, cMid);
-  rg.addColorStop(1, cTo);
+  rg.addColorStop(0, cFrom || '#b3956b');
+  rg.addColorStop(1, cTo || '#9e825c');
   ctx.strokeStyle = rg;
   ctx.lineWidth = width;
   ctx.stroke();
 
-  // Subtle sunlit inner lane band
-  ctx.strokeStyle = 'rgba(255, 250, 232, 0.26)';
-  ctx.lineWidth = width * 0.46;
-  ctx.stroke();
+  // Stamp staggered hand-inked cobblestone slabs along the spline!
+  const approxLen =
+    Math.hypot(ctrl[0] - from[0], ctrl[1] - from[1]) + Math.hypot(to[0] - ctrl[0], to[1] - ctrl[1]);
+  const stepDist = 24;
+  const steps = Math.max(4, Math.floor(approxLen / stepDist));
+  const stonePalette = ['#c4a77d', '#b3956c', '#9e825c', '#8f7556', '#bda17a'];
+  const rand = mulberry32(Math.round(from[0] * 13 + to[1] * 7));
 
-  // Bold comic cobblestones / lane dashes
-  if (dash && dashCol) {
-    ctx.strokeStyle = dashCol;
-    ctx.lineWidth = 4.5;
-    ctx.setLineDash(dash);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  } else {
-    ctx.strokeStyle = 'rgba(21, 15, 36, 0.2)';
-    ctx.lineWidth = 5;
-    ctx.setLineDash([4, 24]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    const px = mt * mt * from[0] + 2 * mt * t * ctrl[0] + t * t * to[0];
+    const py = mt * mt * from[1] + 2 * mt * t * ctrl[1] + t * t * to[1];
+    if (!inBounds(bounds, px, py, 70)) continue;
+    const tx = 2 * mt * (ctrl[0] - from[0]) + 2 * t * (to[0] - ctrl[0]);
+    const ty = 2 * mt * (ctrl[1] - from[1]) + 2 * t * (to[1] - ctrl[1]);
+    const ang = Math.atan2(ty, tx);
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(ang);
+    const lanes = i % 2 === 0 ? [-15, 0, 15] : [-8, 8];
+    for (const ly of lanes) {
+      ctx.fillStyle = stonePalette[Math.floor(rand() * stonePalette.length)];
+      ctx.beginPath();
+      ctx.roundRect(-9, ly - 6, 18, 12, 3);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(42, 31, 26, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
 
-function drawBridge(ctx, bridge) {
+// Authentic Nobody Saves the World Cobblestone River Bridge (exact homage to screenshot #3!)
+function drawBridge(ctx, bridge, bounds) {
   const [x1, y1] = bridge.from;
   const [x2, y2] = bridge.to;
-  const style = bridge.style || 'wood';
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.hypot(dx, dy);
-  const ang = Math.atan2(dy, dx);
+  const midX = (x1 + x2) / 2;
+  const midY = (y1 + y2) / 2;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (!inBounds(bounds, midX, midY, len * 0.6 + 120)) return;
+
+  const style = bridge.style || 'stone';
+  const ang = Math.atan2(y2 - y1, x2 - x1);
+  const deckW = 74;
+
   ctx.save();
   ctx.translate(x1, y1);
   ctx.rotate(ang);
 
-  // Hard water shadow
-  ctx.fillStyle = SHADOW;
+  // Soft water drop shadow below bridge
+  ctx.fillStyle = 'rgba(14, 48, 46, 0.45)';
   ctx.beginPath();
-  ctx.roundRect(-2, -10, len + 4, 38, 6);
+  ctx.roundRect(-4, -deckW / 2 + 12, len + 8, deckW + 6, 6);
   ctx.fill();
 
-  const fillCol =
-    style === 'cycle'
-      ? '#64748b'
-      : style === 'space'
-        ? '#5b21b6'
-        : style === 'cyber'
-          ? '#24144a'
-          : style === 'city'
-            ? '#475569'
-            : style === 'stone'
-              ? '#e8dcc0'
-              : '#d98a42';
-  const railCol =
+  // Bridge stone deck + staggered individual bricks
+  ctx.beginPath();
+  ctx.roundRect(0, -deckW / 2, len, deckW, 4);
+  ctx.fillStyle =
     style === 'space'
-      ? '#c084fc'
+      ? '#4b3b6e'
       : style === 'cyber'
-        ? '#ff3ea5'
-        : style === 'cycle' || style === 'city'
-          ? '#ffe047'
-          : style === 'stone'
-            ? '#fff5dc'
-            : '#f7c177';
-
-  // Bridge deck with bold comic outline
-  ctx.fillStyle = fillCol;
-  ctx.beginPath();
-  ctx.roundRect(0, -18, len, 36, 4);
+        ? '#3f325c'
+        : style === 'wood'
+          ? '#9e6b42'
+          : '#a68d70';
   ctx.fill();
-  strokeInk(ctx, 4.5);
 
-  // Bold cartoon planks
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.6;
-  for (let x = 16; x < len - 6; x += 20) {
-    ctx.beginPath();
-    ctx.moveTo(x, -17);
-    ctx.lineTo(x, 17);
-    ctx.stroke();
-  }
+  const palette =
+    style === 'space'
+      ? ['#695494', '#55427d', '#7b63a8', '#463669']
+      : style === 'cyber'
+        ? ['#5c477d', '#493769', '#6e5694', '#3c2c59']
+        : style === 'wood'
+          ? ['#b87e4b', '#a36c3e', '#8f5d34', '#c48d5a']
+          : ['#bda484', '#a89074', '#967f66', '#c7b091', '#8c7660'];
+  drawStoneBrickCourse(ctx, 0, -deckW / 2, len, deckW, palette, Math.round(x1 + y2), 20, 13);
 
-  // Thick cartoon side rails
-  for (const ry of [-20, 14]) {
+  ctx.beginPath();
+  ctx.roundRect(0, -deckW / 2, len, deckW, 4);
+  strokeInk(ctx, 4.2);
+
+  // Dark-iron side balustrades with small riveted posts (exact match to screenshot #3!)
+  const railCol = style === 'space' ? '#b388eb' : style === 'cyber' ? '#45d9e8' : '#6b727d';
+  for (const ry of [-deckW / 2 - 4, deckW / 2 - 4]) {
     ctx.fillStyle = railCol;
     ctx.beginPath();
-    ctx.roundRect(-2, ry, len + 4, 6, 3);
+    ctx.roundRect(-2, ry, len + 4, 8, 2);
     ctx.fill();
-    strokeInk(ctx, 3);
-  }
-  // End bollard posts
-  for (const px of [0, len]) {
-    for (const py of [-18, 18]) {
-      ctx.fillStyle = railCol;
+    strokeInk(ctx, 2.8);
+    for (let px = 14; px < len - 10; px += 24) {
+      ctx.fillStyle = '#9aa3ad';
       ctx.beginPath();
-      ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+      ctx.roundRect(px - 3, ry - 2, 6, 12, 2);
       ctx.fill();
-      strokeInk(ctx, 3.2);
+      strokeInk(ctx, 2.2);
+    }
+  }
+
+  // Chunky stone bridge-end bollards
+  for (const px of [0, len]) {
+    for (const py of [-deckW / 2, deckW / 2]) {
+      ctx.fillStyle = '#8c858f';
+      ctx.beginPath();
+      ctx.roundRect(px - 8, py - 8, 16, 16, 4);
+      ctx.fill();
+      strokeInk(ctx, 3);
     }
   }
   ctx.restore();
+
+  // Crimson pennant flags flanking the ends of the bridge (just like screenshot #3!)
+  const nx = -(y2 - y1) / Math.max(1, len);
+  const ny = (x2 - x1) / Math.max(1, len);
+  drawPennantFlag(ctx, x1 + nx * 46, y1 + ny * 46, '#b82c38', 54, 1);
+  drawPennantFlag(ctx, x2 + nx * 46, y2 + ny * 46, '#b82c38', 54, 1);
 }
 
-function drawPortalLandmark(ctx, p) {
+// Grand 3/4-View Nobody Saves the World Landmarks (True 2.7-4.2x character scale!)
+function drawPortalLandmark(ctx, p, bounds) {
+  if (!inBounds(bounds, p.x, p.y, 340)) return;
   const { bld } = p;
   const x = 0;
   const y = 0;
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.scale(0.68, 0.68);
+  ctx.scale(1.16, 1.16);
+
   if (bld === 'shrine') {
-    ctx.fillStyle = SHADOW;
-    ctx.beginPath();
-    ctx.ellipse(x + 8, y + 18, 98, 60, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f5dea6';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 12, 96, 60, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.strokeStyle = '#d4a259';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 12, 74, 44, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Grand Crenellated Castle Keep Courtyard (Central Spawn Plaza!)
+    drawCourtyardPad(ctx, x, y + 18, 128, 76, 101);
+    drawCastleTower(ctx, x - 68, y - 18, 62, 92, '#7d3948', '#b82c38');
+    drawCastleTower(ctx, x + 68, y - 18, 62, 92, '#7d3948', '#b82c38');
     drawBuilding(ctx, x, y - 4, {
-      w: 72,
-      h: 52,
-      roof: '#d97706',
-      roofHi: '#ffe552',
-      wall: '#fff8e1',
-      glow: '#fff08a',
+      w: 118,
+      h: 82,
+      roof: '#b36b24',
+      roofHi: '#e3a544',
+      wall: '#d9ccb2',
+      glow: '#ffdb6e',
+      stone: true,
+      flag: '#b82c38',
+      seed: 102,
     });
   } else if (bld === 'tavern') {
+    drawCourtyardPad(ctx, x, y + 22, 94, 54, 103);
     drawBuilding(ctx, x, y, {
-      w: 64,
-      h: 44,
-      roof: '#c2410c',
-      roofHi: '#ff9642',
-      wall: '#fff2d6',
-      awning: '#ff5c47',
+      w: 114,
+      h: 74,
+      roof: '#9e3b24',
+      roofHi: '#d46a3e',
+      wall: '#e8d9bc',
+      awning: '#b83830',
+      flag: '#d98a36',
+      seed: 104,
     });
   } else if (bld === 'library') {
-    drawBuilding(ctx, x, y, {
-      w: 64,
-      h: 44,
-      roof: '#1d4ed8',
-      roofHi: '#60b5ff',
-      wall: '#eef5ff',
-      glow: '#9be7ff',
+    drawCourtyardPad(ctx, x, y + 22, 98, 56, 105);
+    drawCastleTower(ctx, x - 56, y - 14, 50, 80, '#2c588c', null);
+    drawBuilding(ctx, x + 10, y, {
+      w: 108,
+      h: 74,
+      roof: '#2d588f',
+      roofHi: '#5a8dc4',
+      wall: '#e3dec8',
+      glow: '#9ee8ff',
+      stone: true,
+      seed: 106,
     });
   } else if (bld === 'gift') {
-    drawBuilding(ctx, x, y, {
-      w: 60,
-      h: 44,
-      roof: '#db2777',
-      roofHi: '#ff7ec3',
-      wall: '#fff2f8',
-      awning: '#ff4da6',
-    });
-    ctx.fillStyle = '#ffe047';
-    ctx.beginPath();
-    ctx.roundRect(x - 5, y - 34, 10, 34, 2);
-    ctx.fill();
-    strokeInk(ctx, 3);
+    // DrinkBox Striped Circus Gift Tent!
+    drawCourtyardPad(ctx, x, y + 26, 102, 56, 107);
+    drawCircusTent(ctx, x, y - 4, 146, 118, '#c9385f', '#f0e3c7');
   } else if (bld === 'majority') {
-    drawBuilding(ctx, x, y, {
-      w: 68,
-      h: 44,
-      roof: '#dc2626',
-      roofHi: '#3b82f6',
-      wall: '#fffbeb',
-      awning: '#ff4d4f',
-    });
+    drawCourtyardPad(ctx, x, y + 22, 98, 56, 108);
+    drawCircusTent(ctx, x, y - 4, 140, 112, '#b8333a', '#3c68a3');
   } else if (bld === 'bluff') {
-    ctx.fillStyle = '#48d6ff';
+    drawCourtyardPad(ctx, x, y + 20, 96, 54, 109);
+    // Warm desert oasis pond beside tavern
+    ctx.fillStyle = '#3bb898';
     ctx.beginPath();
-    ctx.ellipse(x + 48, y + 12, 32, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 76, y + 18, 36, 22, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 4.2);
-    ctx.fillStyle = '#b5f5ff';
+    strokeInk(ctx, 3.6);
+    ctx.fillStyle = 'rgba(205, 255, 236, 0.55)';
     ctx.beginPath();
-    ctx.ellipse(x + 42, y + 8, 12, 5, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(x + 68, y + 14, 14, 6, -0.2, 0, Math.PI * 2);
     ctx.fill();
-    drawBuilding(ctx, x, y, {
-      w: 60,
-      h: 40,
-      roof: '#b45309',
-      roofHi: '#ffb536',
-      wall: '#fff5d1',
-      awning: '#f59e0b',
+    drawBuilding(ctx, x - 8, y, {
+      w: 108,
+      h: 70,
+      roof: '#944a24',
+      roofHi: '#d48238',
+      wall: '#ebd8b0',
+      awning: '#c9762e',
+      seed: 110,
     });
   } else if (bld === 'arena') {
-    ctx.fillStyle = SHADOW;
+    // Grand Crenellated Stone Colosseum
+    ctx.fillStyle = SHADOW_AO;
     ctx.beginPath();
-    ctx.ellipse(x + 10, y + 14, 138, 88, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 10, y + 16, 148, 94, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f2d9a2';
     ctx.beginPath();
-    ctx.ellipse(x, y, 134, 86, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 6);
-    ctx.fillStyle = '#d49a5a';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 98, 60, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 4.5);
-    ctx.fillStyle = '#ffe5ad';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 82, 48, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#38b54c';
-    for (const [bx, by] of [
-      [-46, -10],
-      [46, 10],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(x + bx, y + by, 14, 0, Math.PI * 2);
-      ctx.fill();
-      strokeInk(ctx, 3);
-    }
-    ctx.fillStyle = '#ff6b2c';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 19, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 3.5);
-    for (const wx of [-76, 76]) {
-      ctx.fillStyle = '#38e8ff';
-      ctx.beginPath();
-      ctx.arc(x + wx, y, 11, 0, Math.PI * 2);
-      ctx.fill();
-      strokeInk(ctx, 3.5);
-    }
-  } else if (bld === 'thunder') {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 44;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 160, 76, -0.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#3b3248';
-    ctx.lineWidth = 34;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 160, 76, -0.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 5;
-    ctx.setLineDash([16, 12]);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 160, 76, -0.1, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    drawBuilding(ctx, x, y - 10, {
-      w: 60,
-      h: 40,
-      roof: '#d9480f',
-      roofHi: '#ff922b',
-      wall: '#f5d0a9',
-    });
-  } else if (bld === 'track') {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 44;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 160, 80, 0.14, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#ff3864';
-    ctx.lineWidth = 34;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 160, 80, 0.14, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 170, 88, 0.14, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x, y, 150, 72, 0.14, 0, Math.PI * 2);
-    ctx.stroke();
-    drawBuilding(ctx, x, y - 8, {
-      w: 60,
-      h: 40,
-      roof: '#059669',
-      roofHi: '#4ade80',
-      wall: '#ffffff',
-    });
-  } else if (bld === 'draw') {
-    drawBuilding(ctx, x, y, {
-      w: 68,
-      h: 48,
-      roof: '#0284c7',
-      roofHi: '#4ce6ff',
-      wall: '#ffffff',
-      awning: '#ff5da2',
-    });
-  } else if (bld === 'crystal') {
-    ctx.strokeStyle = '#ff66d9';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 6, 80, 30, -0.22, 0, Math.PI * 2);
-    ctx.stroke();
-    strokeInk(ctx, 2.5);
-    drawBuilding(ctx, x, y, {
-      w: 58,
-      h: 46,
-      roof: '#6d28d9',
-      roofHi: '#d87aff',
-      wall: '#2c1957',
-      trim: '#38e8ff',
-      glow: '#ff66d9',
-    });
-    ctx.fillStyle = '#38e8ff';
-    ctx.beginPath();
-    ctx.moveTo(x, y - 54);
-    ctx.lineTo(x + 15, y - 24);
-    ctx.lineTo(x - 15, y - 24);
-    ctx.closePath();
-    ctx.fill();
-    strokeInk(ctx, 3.6);
-  } else if (bld === 'minimal') {
-    drawBuilding(ctx, x, y, {
-      w: 54,
-      h: 40,
-      roof: '#ef4444',
-      roofHi: '#ff8787',
-      wall: '#ffffff',
-    });
-    ctx.fillStyle = '#ffe047';
-    ctx.beginPath();
-    ctx.arc(x - 36, y + 12, 13, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 4);
-  } else if (bld === 'mail') {
-    drawBuilding(ctx, x, y, {
-      w: 54,
-      h: 40,
-      roof: '#d97706',
-      roofHi: '#ffe552',
-      wall: '#fff9db',
-    });
-  } else if (bld === 'quacks') {
-    drawBuilding(ctx, x, y - 48, {
-      w: 68,
-      h: 44,
-      roof: '#7c3aed',
-      roofHi: '#c084fc',
-      wall: '#f7efd6',
-    });
-    // Bubbling comic cauldron
-    ctx.fillStyle = '#251a3d';
-    ctx.beginPath();
-    ctx.arc(x, y + 20, 40, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.fillStyle = '#3ef08a';
-    ctx.beginPath();
-    ctx.arc(x, y + 20, 28, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 3);
-    ctx.fillStyle = '#b9ff9e';
-    ctx.beginPath();
-    ctx.arc(x - 8, y + 14, 7, 0, Math.PI * 2);
-    ctx.arc(x + 10, y + 24, 5, 0, Math.PI * 2);
-    ctx.fill();
-    for (const [c, dx, dy] of [
-      ['#ffffff', -60, 12],
-      ['#ff7a29', 60, 12],
-      ['#38bdf8', -52, 52],
-      ['#ffe047', 52, 52],
-    ]) {
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.arc(x + dx, y + dy, 12, 0, Math.PI * 2);
-      ctx.fill();
-      strokeInk(ctx, 3.6);
-    }
-  } else if (bld === 'radar') {
-    ctx.fillStyle = SHADOW;
-    ctx.beginPath();
-    ctx.roundRect(x - 102, y - 60, 216, 136, 22);
-    ctx.fill();
-    ctx.fillStyle = '#1b113d';
-    ctx.beginPath();
-    ctx.roundRect(x - 108, y - 68, 216, 136, 22);
-    ctx.fill();
-    strokeInk(ctx, 5.5);
-    ctx.strokeStyle = '#00e5ff';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(x - 98, y - 58, 196, 116, 16);
-    ctx.stroke();
-    drawBuilding(ctx, x, y, {
-      w: 72,
-      h: 48,
-      roof: '#0891b2',
-      roofHi: '#38f5ff',
-      wall: '#2b244d',
-      trim: '#00e5ff',
-      glow: '#5eff8a',
-    });
-  } else if (bld === 'bar') {
-    drawBuilding(ctx, x, y, {
-      w: 72,
-      h: 48,
-      roof: '#be185d',
-      roofHi: '#ff4da6',
-      wall: '#2d1647',
-      trim: '#ff66d9',
-      glow: '#ffe047',
-      awning: '#ff3ea5',
-    });
-  } else if (bld === 'vinyl') {
-    ctx.fillStyle = SHADOW;
-    ctx.beginPath();
-    ctx.arc(x + 8, y + 10, 70, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1d1430';
-    ctx.beginPath();
-    ctx.arc(x, y, 68, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 5.5);
-    ctx.strokeStyle = '#ff3ea5';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(x, y, 56, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#00e5ff';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(x, y, 40, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#ffe047';
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 3.6);
-  } else if (bld === 'poker') {
-    drawBuilding(ctx, x, y, {
-      w: 80,
-      h: 52,
-      roof: '#059669',
-      roofHi: '#4ade80',
-      wall: '#f0fff4',
-      awning: '#ffe047',
-    });
-  } else if (bld === 'ceo') {
-    ctx.fillStyle = SHADOW;
-    ctx.beginPath();
-    ctx.roundRect(x - 24, y - 48, 66, 86, 6);
-    ctx.fill();
-    ctx.fillStyle = '#252c4a';
-    ctx.beginPath();
-    ctx.roundRect(x - 34, y - 62, 68, 86, 6);
-    ctx.fill();
-    ctx.fillStyle = '#3d4775';
-    ctx.fillRect(x - 30, y - 58, 22, 78);
-    ctx.beginPath();
-    ctx.roundRect(x - 34, y - 62, 68, 86, 6);
-    strokeInk(ctx, 5);
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 3.5;
-    ctx.strokeRect(x - 28, y - 56, 56, 74);
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 3; c++) {
-        ctx.fillStyle = '#ffe552';
-        ctx.fillRect(x - 22 + c * 18, y - 48 + r * 16, 10, 9);
-        strokeInk(ctx, 2);
-      }
-    }
-  } else if (bld === 'market') {
-    ctx.fillStyle = SHADOW;
-    ctx.beginPath();
-    ctx.roundRect(x - 48, y - 36, 114, 90, 8);
-    ctx.fill();
-    ctx.fillStyle = '#1f2544';
-    ctx.beginPath();
-    ctx.roundRect(x - 56, y - 44, 112, 88, 8);
-    ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.strokeStyle = '#ffe047';
-    ctx.lineWidth = 3.5;
-    ctx.strokeRect(x - 49, y - 37, 98, 74);
-    for (const [dx, dy, ch, up] of [
-      [-40, 0, 30, true],
-      [-18, -16, 44, true],
-      [4, -4, 26, false],
-      [26, -26, 48, true],
-    ]) {
-      ctx.fillStyle = up ? '#ff4757' : '#2ed573';
-      ctx.beginPath();
-      ctx.roundRect(x + dx, y + dy, 13, ch, 2);
-      ctx.fill();
-      strokeInk(ctx, 2.6);
-    }
-  } else if (bld === 'lighthouse') {
-    ctx.fillStyle = '#c47b3b';
-    ctx.beginPath();
-    ctx.roundRect(x - 96, y - 16, 192, 48, 6);
-    ctx.fill();
-    strokeInk(ctx, 4.5);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    for (let px = x - 76; px <= x + 76; px += 20) {
-      ctx.beginPath();
-      ctx.moveTo(px, y - 16);
-      ctx.lineTo(px, y + 32);
-      ctx.stroke();
-    }
-    drawBuilding(ctx, x - 52, y - 36, {
-      w: 48,
-      h: 36,
-      roof: '#475569',
-      roofHi: '#94a3b8',
-      wall: '#f1f5f9',
-    });
-    // Tapered cartoon lighthouse tower
-    ctx.beginPath();
-    ctx.moveTo(x - 18, y);
-    ctx.lineTo(x - 13, y - 98);
-    ctx.lineTo(x + 13, y - 98);
-    ctx.lineTo(x + 18, y);
-    ctx.closePath();
-    ctx.fillStyle = '#fff9ed';
+    ctx.ellipse(x, y, 144, 92, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#998b8f';
     ctx.fill();
     ctx.save();
     ctx.clip();
-    ctx.fillStyle = '#ff3855';
-    ctx.fillRect(x - 20, y - 82, 40, 16);
-    ctx.fillRect(x - 20, y - 48, 40, 16);
+    drawStoneBrickCourse(
+      ctx,
+      -150,
+      -96,
+      300,
+      192,
+      ['#a89a99', '#94868c', '#baaa99', '#80747d'],
+      111,
+      22,
+      14,
+    );
     ctx.restore();
-    strokeInk(ctx, 4.5);
-    ctx.fillStyle = '#252c4a';
     ctx.beginPath();
-    ctx.roundRect(x - 21, y - 106, 42, 10, 4);
-    ctx.fill();
-    strokeInk(ctx, 3.6);
-    ctx.fillStyle = '#ffe552';
+    ctx.ellipse(x, y, 144, 92, 0, 0, Math.PI * 2);
+    strokeInk(ctx, 5);
+
+    ctx.fillStyle = '#d4b887';
     ctx.beginPath();
-    ctx.roundRect(x - 13, y - 122, 26, 16, 3);
+    ctx.ellipse(x, y, 98, 60, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 3.6);
-  } else if (bld === 'coc') {
-    ctx.fillStyle = 'rgba(45, 212, 191, 0.24)';
+    strokeInk(ctx, 4);
+
+    // Arena runes & glowing center sigil
+    ctx.strokeStyle = '#c4582e';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(x, y, 62, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#2ef2d6';
-    ctx.lineWidth = 5;
+    ctx.ellipse(x, y, 42, 24, 0, 0, Math.PI * 2);
     ctx.stroke();
-    for (const [dx, dy] of [
-      [-44, -36],
-      [44, -36],
-      [-44, 28],
-      [44, 28],
-    ]) {
-      ctx.fillStyle = '#22a699';
-      ctx.beginPath();
-      ctx.roundRect(x + dx - 8, y + dy - 20, 16, 32, 3);
-      ctx.fill();
-      ctx.fillStyle = '#75ffea';
-      ctx.fillRect(x + dx - 5, y + dy - 17, 6, 22);
-      ctx.beginPath();
-      ctx.roundRect(x + dx - 8, y + dy - 20, 16, 32, 3);
-      strokeInk(ctx, 3.6);
-    }
-    ctx.fillStyle = '#2ef2d6';
+    ctx.fillStyle = '#d46032';
     ctx.beginPath();
-    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 18, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeInk(ctx, 2.8);
+    for (const wx of [-74, 74]) {
+      ctx.fillStyle = '#4ad8c4';
+      ctx.beginPath();
+      ctx.arc(x + wx, y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      strokeInk(ctx, 3);
+    }
+    drawPennantFlag(ctx, -110, -48, '#b82c38', 48, 1);
+    drawPennantFlag(ctx, 110, -48, '#2f6ea8', 48, -1);
+  } else if (bld === 'thunder') {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 46;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 166, 82, -0.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#6b5344';
+    ctx.lineWidth = 36;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 166, 82, -0.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#e5b94c';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([16, 14]);
+    ctx.beginPath();
+    ctx.ellipse(x, y, 166, 82, -0.1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    drawBuilding(ctx, x, y - 10, {
+      w: 102,
+      h: 68,
+      roof: '#b34c24',
+      roofHi: '#df8342',
+      wall: '#dfc399',
+      flag: '#e5b94c',
+      seed: 112,
+    });
+  } else if (bld === 'track') {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 46;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 166, 84, 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#b8424a';
+    ctx.lineWidth = 36;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 166, 84, 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#f2e8d0';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 176, 92, 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(x, y, 156, 76, 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+    drawBuilding(ctx, x, y - 8, {
+      w: 102,
+      h: 68,
+      roof: '#2d7a56',
+      roofHi: '#59a874',
+      wall: '#efe8d5',
+      flag: '#b82c38',
+      seed: 113,
+    });
+  } else if (bld === 'draw') {
+    drawCourtyardPad(ctx, x, y + 22, 98, 56, 114);
+    drawBuilding(ctx, x, y, {
+      w: 114,
+      h: 76,
+      roof: '#2d78a6',
+      roofHi: '#62b2d9',
+      wall: '#f5efe0',
+      awning: '#c94e72',
+      flag: '#e5b94c',
+      seed: 115,
+    });
+  } else if (bld === 'crystal') {
+    // Cosmic Wizard Observatory Tower + Calamity Amethyst Crystals
+    drawCourtyardPad(ctx, x, y + 22, 102, 58, 116, ['#5a4a7a', '#4a3c69', '#6c5a8f', '#3d3057']);
+    ctx.strokeStyle = '#c87cf0';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6, 86, 32, -0.22, 0, Math.PI * 2);
+    ctx.stroke();
+    drawCastleTower(ctx, x, y - 10, 76, 108, '#5f328f', '#c87cf0');
+    drawCalamityCluster(ctx, x + 56, y + 22, 0.72);
+  } else if (bld === 'minimal') {
+    drawCourtyardPad(ctx, x, y + 20, 90, 52, 117);
+    drawBuilding(ctx, x, y, {
+      w: 104,
+      h: 68,
+      roof: '#b83838',
+      roofHi: '#de6a5d',
+      wall: '#f2ead8',
+      seed: 118,
+    });
+  } else if (bld === 'mail') {
+    drawCourtyardPad(ctx, x, y + 20, 92, 52, 119);
+    drawBuilding(ctx, x, y, {
+      w: 106,
+      h: 70,
+      roof: '#b58328',
+      roofHi: '#e3b84f',
+      wall: '#f2e8cc',
+      flag: '#b82c38',
+      seed: 120,
+    });
+  } else if (bld === 'quacks') {
+    // Alchemist Guild Hall + Giant Bubbling Emerald Cauldron!
+    drawCourtyardPad(ctx, x, y + 14, 116, 74, 121);
+    drawBuilding(ctx, x, y - 34, {
+      w: 112,
+      h: 72,
+      roof: '#5c3c82',
+      roofHi: '#8a62b5',
+      wall: '#e6dbc2',
+      stone: true,
+      seed: 122,
+    });
+    // Giant iron cauldron in front courtyard
+    ctx.fillStyle = '#332b38';
+    ctx.beginPath();
+    ctx.arc(x, y + 34, 34, 0, Math.PI * 2);
     ctx.fill();
     strokeInk(ctx, 4.2);
+    ctx.fillStyle = '#4ad48a';
+    ctx.beginPath();
+    ctx.arc(x, y + 34, 24, 0, Math.PI * 2);
+    ctx.fill();
+    strokeInk(ctx, 2.6);
+    ctx.fillStyle = '#b4ff9e';
+    ctx.beginPath();
+    ctx.arc(x - 7, y + 29, 6, 0, Math.PI * 2);
+    ctx.arc(x + 8, y + 38, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (bld === 'radar') {
+    drawCourtyardPad(ctx, x, y + 18, 118, 68, 123, ['#463a66', '#3a3057', '#584a7a', '#2e2547']);
+    drawCastleTower(ctx, x + 56, y - 16, 52, 86, '#267d8c', '#45d9e8');
+    drawBuilding(ctx, x - 10, y, {
+      w: 112,
+      h: 74,
+      roof: '#216e7a',
+      roofHi: '#42b8c9',
+      wall: '#484066',
+      trim: '#45d9e8',
+      glow: '#78f0a4',
+      stone: true,
+      seed: 124,
+    });
+  } else if (bld === 'bar') {
+    drawCourtyardPad(ctx, x, y + 20, 102, 58, 125, ['#4a3559', '#3b294a', '#5c426e', '#2f203d']);
+    drawBuilding(ctx, x, y, {
+      w: 116,
+      h: 76,
+      roof: '#8c2658',
+      roofHi: '#c94b82',
+      wall: '#453054',
+      trim: '#d668b3',
+      glow: '#ffcf5c',
+      awning: '#b83574',
+      stone: true,
+      seed: 126,
+    });
+  } else if (bld === 'vinyl') {
+    drawCourtyardPad(ctx, x, y + 14, 102, 62, 127, ['#4a3559', '#3b294a', '#5c426e']);
+    ctx.fillStyle = '#241c30';
+    ctx.beginPath();
+    ctx.arc(x, y, 68, 0, Math.PI * 2);
+    ctx.fill();
+    strokeInk(ctx, 5);
+    ctx.strokeStyle = '#d65ca8';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 54, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#45d9e8';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(x, y, 38, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#e5b94c';
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    strokeInk(ctx, 3.2);
+  } else if (bld === 'poker') {
+    drawCourtyardPad(ctx, x, y + 22, 106, 60, 128);
+    drawBuilding(ctx, x, y, {
+      w: 122,
+      h: 78,
+      roof: '#246e52',
+      roofHi: '#4da37c',
+      wall: '#ebe3cf',
+      awning: '#d4a238',
+      flag: '#b82c38',
+      seed: 129,
+    });
+  } else if (bld === 'ceo') {
+    drawCourtyardPad(ctx, x, y + 22, 104, 58, 130, ['#736e7d', '#625d6e', '#847e8f']);
+    drawCastleTower(ctx, x - 48, y - 22, 54, 96, '#484a69', '#e5b94c');
+    drawCastleTower(ctx, x + 48, y - 22, 54, 96, '#484a69', '#e5b94c');
+    drawBuilding(ctx, x, y - 4, {
+      w: 98,
+      h: 82,
+      roof: '#3a3d59',
+      roofHi: '#62678f',
+      wall: '#787285',
+      glow: '#ffdb6e',
+      stone: true,
+      seed: 131,
+    });
+  } else if (bld === 'market') {
+    drawCourtyardPad(ctx, x, y + 22, 114, 62, 132, ['#78707d', '#67606e', '#8a828f']);
+    drawBuilding(ctx, x, y - 4, {
+      w: 130,
+      h: 82,
+      roof: '#424766',
+      roofHi: '#6c7399',
+      wall: '#dfd5c0',
+      awning: '#c99732',
+      stone: true,
+      flag: '#e5b94c',
+      seed: 133,
+    });
+    // Painted candlestick guild sign on roof front
+    for (const [dx, dy, ch, up] of [
+      [-26, -24, 16, true],
+      [-10, -32, 24, true],
+      [6, -26, 14, false],
+      [22, -36, 28, true],
+    ]) {
+      ctx.fillStyle = up ? '#c93c47' : '#3ba864';
+      ctx.beginPath();
+      ctx.roundRect(x + dx, y + dy, 10, ch, 2);
+      ctx.fill();
+      strokeInk(ctx, 2);
+    }
+  } else if (bld === 'lighthouse') {
+    // Timber coastal pier + tall striped stone lighthouse
+    ctx.fillStyle = '#9c6b42';
+    ctx.beginPath();
+    ctx.roundRect(x - 104, y - 14, 208, 52, 5);
+    ctx.fill();
+    strokeInk(ctx, 4);
+    ctx.strokeStyle = INK_MID;
+    ctx.lineWidth = 2;
+    for (let px = x - 84; px <= x + 84; px += 18) {
+      ctx.beginPath();
+      ctx.moveTo(px, y - 14);
+      ctx.lineTo(px, y + 38);
+      ctx.stroke();
+    }
+    drawBuilding(ctx, x - 56, y - 34, {
+      w: 76,
+      h: 54,
+      roof: '#48596e',
+      roofHi: '#748ba6',
+      wall: '#e3dcd0',
+      seed: 134,
+    });
+    // Tapered lighthouse tower
+    ctx.beginPath();
+    ctx.moveTo(x - 24, y + 6);
+    ctx.lineTo(x - 16, y - 112);
+    ctx.lineTo(x + 16, y - 112);
+    ctx.lineTo(x + 24, y + 6);
+    ctx.closePath();
+    ctx.fillStyle = '#f2ead8';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#bf3942';
+    ctx.fillRect(x - 26, y - 92, 52, 18);
+    ctx.fillRect(x - 26, y - 54, 52, 18);
+    ctx.restore();
+    strokeInk(ctx, 4.2);
+    ctx.fillStyle = '#363b4d';
+    ctx.beginPath();
+    ctx.roundRect(x - 24, y - 122, 48, 12, 4);
+    ctx.fill();
+    strokeInk(ctx, 3.4);
+    ctx.fillStyle = '#ffe073';
+    ctx.beginPath();
+    ctx.roundRect(x - 15, y - 140, 30, 18, 3);
+    ctx.fill();
+    strokeInk(ctx, 3.2);
+  } else if (bld === 'coc') {
+    // Ancient Mossy Eldritch Stone Monolith Shrine
+    drawCourtyardPad(ctx, x, y + 8, 96, 62, 135, ['#5c7370', '#4a5e5c', '#6e8783']);
+    ctx.strokeStyle = '#4ad8c4';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    for (const [dx, dy] of [
+      [-48, -38],
+      [48, -38],
+      [-48, 28],
+      [48, 28],
+    ]) {
+      ctx.fillStyle = '#4f6e6b';
+      ctx.beginPath();
+      ctx.roundRect(x + dx - 10, y + dy - 26, 20, 40, 3);
+      ctx.fill();
+      ctx.fillStyle = '#75ebd8';
+      ctx.fillRect(x + dx - 4, y + dy - 18, 8, 20);
+      ctx.beginPath();
+      ctx.roundRect(x + dx - 10, y + dy - 26, 20, 40, 3);
+      strokeInk(ctx, 3.4);
+    }
+    drawCalamityCluster(ctx, x, y - 6, 1.05);
   }
   ctx.restore();
 }
 
+// Painterly Stepped Overhanging Mossy Landmass (matching screenshot #3 cliffs & banks!)
 function paintLandmassBase(ctx, pts, opts = {}) {
   const { crater = null, theme = 'grassland' } = opts;
   const [cx, cy] = polyCenter(pts);
   if (theme === 'space') {
     traceSmoothPoly(ctx, pts, cx, cy, 1.12, 0);
-    ctx.fillStyle = 'rgba(217, 70, 239, 0.24)';
+    ctx.fillStyle = 'rgba(156, 78, 214, 0.24)';
     ctx.fill();
     traceSmoothPoly(ctx, pts, cx, cy, 1.03, 24);
-    ctx.fillStyle = '#12082b';
+    ctx.fillStyle = '#1b1233';
     ctx.fill();
     strokeInk(ctx, 5);
     traceSmoothPoly(ctx, pts, cx, cy, 1.0, 0);
-    ctx.fillStyle = '#261452';
+    ctx.fillStyle = '#2d2052';
     ctx.fill();
-    ctx.strokeStyle = '#d87aff';
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#b978eb';
+    ctx.lineWidth = 6;
     ctx.stroke();
-    strokeInk(ctx, 4.5);
+    strokeInk(ctx, 4.2);
     return;
   }
 
   const turfColor =
     theme === 'cyberpunk'
-      ? '#24134a'
+      ? '#32244a'
       : theme === 'city'
-        ? '#3b4366'
+        ? '#585366'
         : crater
-          ? '#2e8a7d'
-          : '#58bf4c';
+          ? '#3d786b'
+          : '#698236';
   const rimColor =
     theme === 'cyberpunk'
-      ? '#00e5ff'
+      ? '#5b4482'
       : theme === 'city'
-        ? '#cbd5e1'
+        ? '#8f8899'
         : crater
-          ? '#f1f5f9'
-          : '#ffe399';
-  const cliffDeep = theme === 'cyberpunk' || theme === 'city' ? '#232842' : '#6e3d24';
-  const cliffMid = theme === 'cyberpunk' || theme === 'city' ? '#3d456b' : '#a86336';
+          ? '#c7ccc8'
+          : '#8a9c40';
+  const cliffDeep = theme === 'cyberpunk' || theme === 'city' ? '#2c2738' : '#4a382c';
+  const cliffMid = theme === 'cyberpunk' || theme === 'city' ? '#463f57' : '#6e5440';
 
-  // Stylized DrinkBox cartoon turquoise foam rings
-  traceSmoothPoly(ctx, pts, cx, cy, 1.065, 0);
-  ctx.fillStyle = theme === 'cyberpunk' ? 'rgba(255, 62, 165, 0.34)' : '#39b8d9';
-  ctx.fill();
-  traceSmoothPoly(ctx, pts, cx, cy, 1.032, 0);
-  ctx.fillStyle = theme === 'cyberpunk' ? 'rgba(0, 229, 255, 0.38)' : '#a8f4ff';
+  // Soft dark-teal water depth shadow hugging shoreline (just like screenshot #3!)
+  traceSmoothPoly(ctx, pts, cx, cy, 1.045, 10);
+  ctx.fillStyle = 'rgba(16, 58, 54, 0.42)';
   ctx.fill();
 
-  // Solid comic ocean drop shadow
-  traceSmoothPoly(ctx, pts, cx, cy, 1.01, 30);
-  ctx.fillStyle = SHADOW;
+  // Translucent mint foam rim
+  traceSmoothPoly(ctx, pts, cx, cy, 1.022, 2);
+  ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
   ctx.fill();
 
-  // Chunky 2-step cartoon cliff wall with thick comic outline
-  traceSmoothPoly(ctx, pts, cx, cy, 1.005, 22);
+  // Warm dark-inked 2-tier earthen cliff wall
+  traceSmoothPoly(ctx, pts, cx, cy, 1.006, 22);
   ctx.fillStyle = cliffDeep;
   ctx.fill();
-  strokeInk(ctx, 6);
+  strokeInk(ctx, 5.5);
 
   traceSmoothPoly(ctx, pts, cx, cy, 1.005, 11);
   ctx.fillStyle = cliffMid;
   ctx.fill();
-  strokeInk(ctx, 4.5);
+  strokeInk(ctx, 4);
 
-  // Sandy beach / neon collar + outer ink outline
+  // Overhanging sunlit mossy grass lip + thick ink border
   traceSmoothPoly(ctx, pts, cx, cy, 1.004, 0);
   ctx.fillStyle = rimColor;
   ctx.fill();
-  strokeInk(ctx, 5.5);
+  strokeInk(ctx, 4.8);
 
-  // Main elevated turf plateau with crisp cartoon ink border
-  traceSmoothPoly(ctx, pts, cx, cy, 0.96, 0);
+  // Main warm painterly turf ground
+  traceSmoothPoly(ctx, pts, cx, cy, 0.968, 0);
   ctx.fillStyle = turfColor;
   ctx.fill();
-  strokeInk(ctx, 4.5);
 
   if (crater) {
-    ctx.fillStyle = '#f1f5f9';
+    ctx.fillStyle = '#cbd4cf';
     ctx.beginPath();
     ctx.ellipse(crater.x, crater.y, crater.rx + 32, crater.ry + 28, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.fillStyle = '#0e7c7b';
+    strokeInk(ctx, 4.6);
+    ctx.fillStyle = '#257d72';
     ctx.beginPath();
     ctx.ellipse(crater.x, crater.y, crater.rx + 6, crater.ry + 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 4);
-    ctx.fillStyle = '#18b8b2';
+    strokeInk(ctx, 3.8);
+    ctx.fillStyle = '#40b89c';
     ctx.beginPath();
     ctx.ellipse(crater.x, crater.y, crater.rx - 14, crater.ry - 12, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-// Cel-shaded hand-drawn organic biome zones (flat cartoon shapes instead of fuzzy airbrush!)
-function paintSoftBiome(ctx, b) {
+// Painterly Warm Storybook Ground Washes (soft sunlit olive / terracotta / mossy slate blends!)
+function paintSoftBiome(ctx, b, bounds) {
+  if (!inBounds(bounds, b.x, b.y, Math.max(b.rx || 300, b.ry || 240) + 120)) return;
   const seed = hashString(b.id || b.label);
   const paletteByTheme = {
-    grassland: { outer: '#63cc4e', inner: '#7ee359', accent: '#3da342' },
-    desert: { outer: '#e3883b', inner: '#f7ba54', accent: '#c96228' },
-    city: { outer: '#3a4266', inner: '#4f5a87', accent: '#2c3252' },
-    cyberpunk: { outer: '#281352', inner: '#3d1c75', accent: '#ff3ea5' },
-    space: { outer: '#1d1042', inner: '#311a6e', accent: '#c084fc' },
-    ocean: { outer: '#279e92', inner: '#3ec7b4', accent: '#1a7570' },
+    grassland: { outer: 'rgba(138, 158, 58, 0.72)', inner: 'rgba(162, 178, 68, 0.65)' },
+    desert: { outer: 'rgba(186, 122, 62, 0.88)', inner: 'rgba(217, 162, 92, 0.85)' },
+    city: { outer: 'rgba(84, 78, 102, 0.9)', inner: 'rgba(110, 102, 128, 0.88)' },
+    cyberpunk: { outer: 'rgba(52, 34, 78, 0.92)', inner: 'rgba(72, 46, 104, 0.88)' },
+    space: { outer: 'rgba(40, 26, 74, 0.92)', inner: 'rgba(64, 40, 114, 0.88)' },
+    ocean: { outer: 'rgba(66, 138, 112, 0.8)', inner: 'rgba(96, 168, 130, 0.75)' },
   };
-  const pal = paletteByTheme[b.theme] || { outer: b.mid || '#58bf4c', inner: b.inner || '#7ce05a' };
+  const pal = paletteByTheme[b.theme] || {
+    outer: 'rgba(128, 150, 56, 0.7)',
+    inner: 'rgba(156, 174, 68, 0.65)',
+  };
   const isSketch = b.id === 'sketch';
 
   ctx.save();
-  // Outer cel-shaded organic region lobe
-  traceMiniIsland(ctx, b.x, b.y, b.rx * 0.96, b.ry * 0.96, seed, 14, 0.24);
-  ctx.fillStyle = isSketch ? '#f5f0dc' : pal.outer;
+  traceMiniIsland(ctx, b.x, b.y, b.rx * 0.98, b.ry * 0.98, seed, 14, 0.22);
+  ctx.fillStyle = isSketch ? '#e8e0c8' : pal.outer;
   ctx.fill();
-  ctx.strokeStyle = isSketch ? '#38bdf8' : 'rgba(21, 15, 36, 0.22)';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  // Inner sunlit cel-shaded core
+  if (isSketch) {
+    strokeInk(ctx, 3.5, '#5988a8');
+  }
   traceMiniIsland(
     ctx,
     b.x - b.rx * 0.04,
     b.y - b.ry * 0.04,
-    b.rx * 0.66,
-    b.ry * 0.64,
+    b.rx * 0.68,
+    b.ry * 0.65,
     seed + 7,
     12,
-    0.22,
+    0.2,
   );
-  ctx.fillStyle = isSketch ? '#fffdf5' : pal.inner;
+  ctx.fillStyle = isSketch ? '#f5efe0' : pal.inner;
   ctx.fill();
   ctx.restore();
 }
@@ -1442,140 +1901,118 @@ function drawFeatheredStitchTile(ctx, biome, img) {
   scratch.height = 0;
 }
 
-function renderStaticWorldLayer(ctx, spec, stitchImages) {
+function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   const W = spec.world.width;
   const H = spec.world.height;
   const rand = mulberry32(3022026);
 
-  // Vivid DrinkBox comic turquoise-cobalt sea
+  // Painterly luminous emerald-turquoise Nobody Saves the World sea!
   const og = ctx.createLinearGradient(0, 0, W, H);
-  og.addColorStop(0, '#1d8bb5');
-  og.addColorStop(0.55, '#156f99');
-  og.addColorStop(1, OCEAN_BG);
+  og.addColorStop(0, '#46bf9c');
+  og.addColorStop(0.55, '#339c86');
+  og.addColorStop(1, OCEAN_DEEP);
   ctx.fillStyle = og;
   ctx.fillRect(0, 0, W, H);
 
-  // Cel-shaded ocean current ribbons
-  ctx.fillStyle = 'rgba(86, 212, 240, 0.14)';
-  for (const [cx, cy, rx, ry, rot] of [
-    [1800, 4800, 900, 260, -0.2],
-    [6200, 1200, 1100, 280, 0.15],
-    [7900, 5200, 1050, 310, -0.18],
-    [4100, 5950, 960, 240, 0.1],
-  ]) {
+  // Swirling translucent mint water caustics (exact signature from screenshot #3!)
+  for (let i = 0; i < 360; i++) {
+    const wx = rand() * W;
+    const wy = rand() * H;
+    const rx = 50 + rand() * 110;
+    const ry = 22 + rand() * 48;
+    const rot = (rand() - 0.5) * 1.4;
+    if (Math.hypot(wx - 1470, wy - 1230) < 1180) continue;
+    if (!inBounds(bounds, wx, wy, rx + 40)) continue;
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(wx, wy);
     ctx.rotate(rot);
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(196, 255, 232, 0.26)' : 'rgba(138, 235, 206, 0.2)';
+    ctx.lineWidth = 7 + (i % 3) * 3;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(0, 0, rx * 0.55, 0.2, 2.2);
+    ctx.stroke();
     ctx.restore();
   }
 
-  // NW Outer Space Nebula Rift (Comic-book cosmic vortex!)
-  traceMiniIsland(ctx, 1470, 1230, 1420, 1160, 801, 14, 0.22);
-  ctx.fillStyle = '#2d1466';
-  ctx.fill();
-  strokeInk(ctx, 7, '#a855f7');
-  traceMiniIsland(ctx, 1470, 1230, 1080, 880, 802, 12, 0.2);
-  ctx.fillStyle = '#180a3d';
-  ctx.fill();
-  ctx.strokeStyle = '#ff4fd8';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-
-  // Chunky cartoon 4-point stars
-  for (let i = 0; i < 160; i++) {
-    const sx = rand() * 2775;
-    const sy = rand() * 2400;
-    if (Math.hypot(sx - 1470, sy - 1230) > 1300) continue;
-    const sz = 4 + rand() * 5;
-    ctx.fillStyle = i % 5 === 0 ? '#ff66d9' : i % 3 === 0 ? '#38f5ff' : '#fff5a5';
-    if (i % 4 === 0) {
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - sz * 1.6);
-      ctx.lineTo(sx + sz * 0.4, sy - sz * 0.4);
-      ctx.lineTo(sx + sz * 1.6, sy);
-      ctx.lineTo(sx + sz * 0.4, sy + sz * 0.4);
-      ctx.lineTo(sx, sy + sz * 1.6);
-      ctx.lineTo(sx - sz * 0.4, sy + sz * 0.4);
-      ctx.lineTo(sx - sz * 1.6, sy);
-      ctx.lineTo(sx - sz * 0.4, sy - sz * 0.4);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(sx, sy, sz * 0.55, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  // NW Outer Space Nebula Rift (Painterly Storybook Calamity Cosmos!)
+  if (inBounds(bounds, 1470, 1230, 1550)) {
+    traceMiniIsland(ctx, 1470, 1230, 1420, 1160, 801, 14, 0.22);
+    ctx.fillStyle = '#2d1b4d';
+    ctx.fill();
+    strokeInk(ctx, 6, '#9c5ad4');
+    traceMiniIsland(ctx, 1470, 1230, 1080, 880, 802, 12, 0.2);
+    ctx.fillStyle = '#1b1133';
+    ctx.fill();
+    ctx.strokeStyle = '#d468c8';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
   }
 
-  // Comic ringed planet with thick black ink outline
-  ctx.save();
-  ctx.translate(930, 930);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 22;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 134, 34, -0.3, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#ffe047';
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 134, 34, -0.3, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#a855f7';
-  ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ff66d9';
-  ctx.beginPath();
-  ctx.arc(-18, -18, 42, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, Math.PI * 2);
-  strokeInk(ctx, 6);
-  // Front arc of ring
-  ctx.strokeStyle = '#ffe047';
-  ctx.lineWidth = 12;
-  ctx.beginPath();
-  ctx.ellipse(0, 8, 134, 34, -0.3, 0.1, Math.PI - 0.1);
-  ctx.stroke();
-  ctx.restore();
+  for (let i = 0; i < 150; i++) {
+    const sx = rand() * 2775;
+    const sy = rand() * 2400;
+    const sz = 4 + rand() * 4.5;
+    if (Math.hypot(sx - 1470, sy - 1230) > 1300) continue;
+    if (!inBounds(bounds, sx, sy, 30)) continue;
+    ctx.fillStyle = i % 5 === 0 ? '#e380d8' : i % 3 === 0 ? '#85e8f2' : '#f7eab2';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sz * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // Stylized cartoon Dive Trenches
+  if (inBounds(bounds, 930, 930, 220)) {
+    ctx.save();
+    ctx.translate(930, 930);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 20;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 134, 34, -0.3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#e5be5c';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 134, 34, -0.3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#7e48a6';
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ba6ec4';
+    ctx.beginPath();
+    ctx.arc(-18, -18, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    strokeInk(ctx, 5.5);
+    ctx.strokeStyle = '#e5be5c';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 134, 34, -0.3, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Deep Turquoise Dive Trenches
   for (const [tx, ty, rx, ry] of [
     [7020, 3480, 315, 180],
     [8430, 4440, 360, 195],
     [6780, 5790, 290, 165],
     [5190, 6180, 345, 155],
   ]) {
-    ctx.fillStyle = '#093c5e';
+    if (!inBounds(bounds, tx, ty, rx + 40)) continue;
+    ctx.fillStyle = 'rgba(18, 66, 66, 0.62)';
     ctx.beginPath();
     ctx.ellipse(tx, ty, rx, ry, 0.25, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#38d8f5';
+    ctx.strokeStyle = 'rgba(130, 232, 206, 0.42)';
     ctx.lineWidth = 4;
     ctx.setLineDash([18, 14]);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // Stylized comic wave curls across ocean
-  for (let i = 0; i < 420; i++) {
-    const wx = rand() * W;
-    const wy = rand() * H;
-    if (Math.hypot(wx - 1470, wy - 1230) < 1180) continue;
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(215, 252, 255, 0.42)' : 'rgba(130, 228, 255, 0.28)';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(wx - 16, wy);
-    ctx.quadraticCurveTo(wx - 8, wy - 8, wx, wy);
-    ctx.quadraticCurveTo(wx + 8, wy - 8, wx + 16, wy);
-    ctx.stroke();
-  }
-
-  // Decorative comic reef islets with thick ink outlines
+  // Decorative Reef Islets
   for (const [ix, iy, rx, ry, sd] of [
     [2340, 5790, 86, 46, 11],
     [3840, 5670, 76, 42, 12],
@@ -1584,21 +2021,21 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
     [7290, 6240, 92, 52, 15],
     [720, 4290, 74, 44, 16],
   ]) {
-    traceMiniIsland(ctx, ix, iy, rx + 26, ry + 18, sd);
-    ctx.fillStyle = '#5ee8ff';
+    if (!inBounds(bounds, ix, iy, rx + 50)) continue;
+    traceMiniIsland(ctx, ix, iy, rx + 22, ry + 16, sd);
+    ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
     ctx.fill();
     traceMiniIsland(ctx, ix, iy + 13, rx, ry, sd);
-    ctx.fillStyle = '#754228';
+    ctx.fillStyle = '#5c4636';
     ctx.fill();
-    strokeInk(ctx, 4.5);
+    strokeInk(ctx, 4.2);
     traceMiniIsland(ctx, ix, iy, rx, ry, sd);
-    ctx.fillStyle = '#ffe399';
+    ctx.fillStyle = '#8b9e42';
     ctx.fill();
-    strokeInk(ctx, 4.5);
+    strokeInk(ctx, 4.2);
     traceMiniIsland(ctx, ix, iy - 2, rx * 0.7, ry * 0.7, sd);
-    ctx.fillStyle = '#58bf4c';
+    ctx.fillStyle = '#688236';
     ctx.fill();
-    strokeInk(ctx, 3.2);
   }
 
   paintLandmassBase(ctx, spec.mainland, { theme: 'grassland' });
@@ -1608,113 +2045,135 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
 
   const [mcx, mcy] = polyCenter(spec.mainland);
   ctx.save();
-  traceSmoothPoly(ctx, spec.mainland, mcx, mcy, 0.958, 0);
+  traceSmoothPoly(ctx, spec.mainland, mcx, mcy, 0.968, 0);
   ctx.clip();
 
   for (const b of spec.biomes || []) {
     if (b.theme === 'ocean' || b.id === 'music' || b.id === 'space') continue;
-    paintSoftBiome(ctx, b);
+    paintSoftBiome(ctx, b, bounds);
   }
 
-  // Subtle cartoon grass-clump & ground-stipple accents across mainland
-  for (let i = 0; i < 240; i++) {
+  // Painterly sunlit olive / deep forest dappled ground washes (exact DrinkBox feel!)
+  for (let i = 0; i < 160; i++) {
+    const px = 780 + rand() * 6500;
+    const py = 650 + rand() * 4550;
+    const pr = 90 + rand() * 140;
+    const sunny = rand() < 0.55;
+    if (px > 4400 && py > 3480) continue;
+    if (px > 6050 && py > 2150 && py < 3400) continue;
+    if (px < 2800 && py > 2250 && py < 4050) continue;
+    if (px > 2500 && px < 5200 && py < 1780) continue;
+    if (!inBounds(bounds, px, py, pr + 20)) continue;
+    const g = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
+    g.addColorStop(0, sunny ? 'rgba(176, 192, 74, 0.28)' : 'rgba(26, 56, 40, 0.24)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hand-inked 3-blade grass tufts across meadows
+  for (let i = 0; i < 320; i++) {
     const gx = 820 + rand() * 6450;
     const gy = 720 + rand() * 4400;
+    const sc = 0.8 + rand() * 0.45;
     if (gx > 4450 && gy > 3500) continue;
     if (gx > 6100 && gy > 2150 && gy < 3380) continue;
     if (gx < 2750 && gy > 2280 && gy < 4020) continue;
     if (gx > 2500 && gx < 5200 && gy < 1750) continue;
-    ctx.strokeStyle = '#2d823b';
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(gx, gy);
-    ctx.lineTo(gx - 5, gy - 9);
-    ctx.moveTo(gx + 6, gy);
-    ctx.lineTo(gx + 9, gy - 10);
-    ctx.stroke();
+    if (!inBounds(bounds, gx, gy, 30)) continue;
+    drawGrassTuft(ctx, gx, gy, sc, i % 2 === 0 ? '#9ab044' : '#718c38');
   }
 
-  // Sketchbook graph-paper valley (comic notebook style!)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(1980, 3180, 1080, 810, 0, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
-  ctx.lineWidth = 2.5;
-  for (let x = 840; x <= 3120; x += 64) {
+  // Sketchbook Parchment Grid Valley
+  if (inBounds(bounds, 1980, 3180, 1200)) {
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(x, 2310);
-    ctx.lineTo(x, 4050);
-    ctx.stroke();
-  }
-  for (let y = 2310; y <= 4050; y += 64) {
+    ctx.ellipse(1980, 3180, 1080, 810, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(84, 136, 173, 0.34)';
+    ctx.lineWidth = 2.2;
+    for (let x = 840; x <= 3120; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 2310);
+      ctx.lineTo(x, 4050);
+      ctx.stroke();
+    }
+    for (let y = 2310; y <= 4050; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(840, y);
+      ctx.lineTo(3120, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(196, 68, 86, 0.55)';
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(840, y);
-    ctx.lineTo(3120, y);
+    ctx.moveTo(1380, 2310);
+    ctx.lineTo(1380, 4050);
     ctx.stroke();
+    ctx.restore();
   }
-  ctx.strokeStyle = '#ff4d6d';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(1380, 2310);
-  ctx.lineTo(1380, 4050);
-  ctx.stroke();
-  ctx.restore();
 
-  // Desert sand dune ink contour ridges
-  ctx.strokeStyle = '#8c3d19';
-  ctx.lineWidth = 4.5;
+  // Desert hand-inked terracotta dune ridges
+  ctx.strokeStyle = '#7d4423';
+  ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   for (let i = 0; i < 42; i++) {
     const dx = 2475 + rand() * 3525;
     const dy = 540 + rand() * 1170;
+    const rad = 52 + rand() * 70;
+    if (!inBounds(bounds, dx, dy, rad + 20)) continue;
     ctx.beginPath();
-    ctx.arc(dx, dy, 52 + rand() * 70, 0.35, 1.75);
+    ctx.arc(dx, dy, rad, 0.35, 1.75);
     ctx.stroke();
   }
 
-  // Metropolis City Avenue Grid (bold comic street blocks)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(5370, 4350, 1000, 700, 0, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255, 224, 71, 0.28)';
-  ctx.lineWidth = 3;
-  for (let x = 4350; x <= 6390; x += 84) {
+  // Grand Guild City Flagstone Plaza Grid
+  if (inBounds(bounds, 5370, 4350, 1100)) {
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(x, 3600);
-    ctx.lineTo(x, 5100);
-    ctx.stroke();
+    ctx.ellipse(5370, 4350, 1000, 700, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(35, 27, 24, 0.24)';
+    ctx.lineWidth = 2.4;
+    for (let x = 4350; x <= 6390; x += 72) {
+      ctx.beginPath();
+      ctx.moveTo(x, 3600);
+      ctx.lineTo(x, 5100);
+      ctx.stroke();
+    }
+    for (let y = 3600; y <= 5100; y += 72) {
+      ctx.beginPath();
+      ctx.moveTo(4350, y);
+      ctx.lineTo(6390, y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  for (let y = 3600; y <= 5100; y += 84) {
-    ctx.beginPath();
-    ctx.moveTo(4350, y);
-    ctx.lineTo(6390, y);
-    ctx.stroke();
-  }
-  ctx.restore();
 
-  // Cyberpunk Neon Circuit Grid (East Cliff)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(6810, 2730, 760, 520, 0, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(0, 229, 255, 0.38)';
-  ctx.lineWidth = 3;
-  for (let x = 6030; x <= 7590; x += 68) {
+  // Cyberpunk Alchemical-Neon Circuit Grid (East Cliff)
+  if (inBounds(bounds, 6810, 2730, 860)) {
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(x, 2190);
-    ctx.lineTo(x, 3270);
-    ctx.stroke();
+    ctx.ellipse(6810, 2730, 760, 520, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(69, 217, 232, 0.28)';
+    ctx.lineWidth = 2.6;
+    for (let x = 6030; x <= 7590; x += 68) {
+      ctx.beginPath();
+      ctx.moveTo(x, 2190);
+      ctx.lineTo(x, 3270);
+      ctx.stroke();
+    }
+    for (let y = 2190; y <= 3270; y += 68) {
+      ctx.beginPath();
+      ctx.moveTo(6030, y);
+      ctx.lineTo(7590, y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  for (let y = 2190; y <= 3270; y += 68) {
-    ctx.beginPath();
-    ctx.moveTo(6030, y);
-    ctx.lineTo(7590, y);
-    ctx.stroke();
-  }
-  ctx.restore();
 
   if (stitchImages && stitchImages.size) {
     for (const b of spec.biomes || []) {
@@ -1725,70 +2184,62 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
     }
   }
 
-  // Winding 119 Hoenn River with bold comic ink banks!
-  ctx.fillStyle = '#187ca8';
-  ctx.beginPath();
-  ctx.ellipse(5490, 1320, 92, 52, 0, 0, Math.PI * 2);
-  ctx.fill();
-  strokeInk(ctx, 5);
-  ctx.fillStyle = '#4ad8f5';
-  ctx.beginPath();
-  ctx.ellipse(5490, 1320, 62, 34, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Winding 119 Emerald River (matching screenshot #3 turquoise water + overhanging dark-inked banks!)
+  if (inBounds(bounds, 4680, 2860, 1750)) {
+    ctx.fillStyle = '#339e85';
+    ctx.beginPath();
+    ctx.ellipse(5490, 1320, 96, 54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    strokeInk(ctx, 5);
+    ctx.fillStyle = '#52cfa8';
+    ctx.beginPath();
+    ctx.ellipse(5490, 1320, 64, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(5490, 1350);
-  ctx.bezierCurveTo(5160, 2280, 4410, 2490, 3870, 4380);
-  ctx.strokeStyle = '#ffe399';
-  ctx.lineWidth = 80;
-  ctx.stroke();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 62;
-  ctx.stroke();
-  ctx.strokeStyle = '#1c8db8';
-  ctx.lineWidth = 50;
-  ctx.stroke();
-  ctx.strokeStyle = '#4ee0fa';
-  ctx.lineWidth = 28;
-  ctx.stroke();
-  ctx.strokeStyle = '#e0fcff';
-  ctx.lineWidth = 6;
-  ctx.setLineDash([22, 28]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(5490, 1350);
+    ctx.bezierCurveTo(5160, 2280, 4410, 2490, 3870, 4380);
+    ctx.strokeStyle = '#4e3c2e';
+    ctx.lineWidth = 104;
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 90;
+    ctx.stroke();
+    ctx.strokeStyle = '#257d70';
+    ctx.lineWidth = 78;
+    ctx.stroke();
+    ctx.strokeStyle = '#48c49e';
+    ctx.lineWidth = 56;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(202, 255, 234, 0.55)';
+    ctx.lineWidth = 9;
+    ctx.setLineDash([28, 32]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
 
   for (const road of spec.roads || []) {
     if (road.from[0] > 7650) continue;
-    drawBlendedRoad(ctx, road);
+    drawBlendedRoad(ctx, road, bounds);
   }
 
-  // Inked cartoon tall-grass patches
+  // Lush hand-inked tall grass patches
   for (const g of spec.tallGrass || []) {
-    ctx.fillStyle = '#257d3b';
+    if (!inBounds(bounds, g.x, g.y, Math.max(g.rx, g.ry) + 40)) continue;
+    ctx.fillStyle = '#2f5434';
     ctx.beginPath();
     ctx.ellipse(g.x, g.y, g.rx, g.ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 4);
-    for (let k = 0; k < 22; k++) {
+    strokeInk(ctx, 3.6);
+    for (let k = 0; k < 20; k++) {
       const ang = rand() * Math.PI * 2;
       const rr = Math.sqrt(rand());
       const gx = g.x + Math.cos(ang) * g.rx * 0.82 * rr;
       const gy = g.y + Math.sin(ang) * g.ry * 0.82 * rr;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 6.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(gx, gy + 7);
-      ctx.lineTo(gx - 7, gy - 11);
-      ctx.moveTo(gx, gy + 7);
-      ctx.lineTo(gx + 7, gy - 11);
-      ctx.stroke();
-      ctx.strokeStyle = k % 2 === 0 ? '#52cf58' : '#9ef76a';
-      ctx.lineWidth = 3.2;
-      ctx.stroke();
+      drawGrassTuft(ctx, gx, gy, 1.15, k % 2 === 0 ? '#79993c' : '#9eb84c');
     }
   }
 
@@ -1802,47 +2253,50 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
     [3480, 810, 1.2],
     [3660, 750, 1.05],
   ]) {
-    drawMountain(ctx, mx, my, sc);
+    if (inBounds(bounds, mx, my, 150)) drawMountain(ctx, mx, my, sc);
   }
 
-  // Spacious Mainland Flora + Quirky DrinkBox Props (mushrooms, rocks, crystals, wildflowers)
+  // Spacious Mainland Flora + Quirky DrinkBox Props (generous clearings around all 22 grand landmarks!)
   const avoidSpots = [...(spec.portals || []), ...(spec.devices || []), ...(spec.secrets || [])];
-  const flowerCols = ['#ff5da2', '#ffe047', '#4ce6ff', '#d68cff'];
-  for (let i = 0; i < 420; i++) {
+  const flowerCols = ['#e66789', '#f2cc59', '#75d8e8', '#c682e3'];
+  for (let i = 0; i < 360; i++) {
     const tx = 750 + rand() * 6600;
     const ty = 630 + rand() * 4650;
+    const roll = rand();
+    const sc = 0.82 + rand() * 0.34;
+    const subRoll = rand();
+    const treeSeed = 1000 + i * 31;
     let skip = false;
     for (const s of avoidSpots) {
-      if (Math.hypot(tx - s.x, ty - s.y) < (s.radius || 96) + 215) {
+      if (Math.hypot(tx - s.x, ty - s.y) < (s.radius || 100) + 255) {
         skip = true;
         break;
       }
     }
     if (skip) continue;
-    if ((spec.tallGrass || []).some((g) => Math.hypot(tx - g.x, ty - g.y) < 150)) continue;
+    if ((spec.tallGrass || []).some((g) => Math.hypot(tx - g.x, ty - g.y) < 165)) continue;
     if (tx > 4500 && ty > 3525) continue;
     if (tx > 6150 && ty > 2175 && ty < 3375) continue;
     if (tx < 2775 && ty > 2280 && ty < 4020) continue;
+    if (!inBounds(bounds, tx, ty, 190)) continue;
 
-    const roll = rand();
-    const sc = 0.85 + rand() * 0.32;
     if (tx > 2550 && tx < 5100 && ty < 1800) {
-      if (roll < 0.34) drawTree(ctx, tx, ty, 'cactus', sc);
-      else if (roll < 0.48) drawCartoonRock(ctx, tx, ty, sc * 0.9, 'desert');
+      if (roll < 0.32) drawTree(ctx, tx, ty, 'cactus', sc, treeSeed);
+      else if (roll < 0.5) drawCartoonRock(ctx, tx, ty, sc * 0.9, 'desert');
     } else if (tx < 2700 && ty > 4050) {
-      if (roll < 0.65) drawTree(ctx, tx, ty, 'pine', sc);
-      else if (roll < 0.82) drawCartoonMushroom(ctx, tx, ty, '#c084fc', sc);
-      else drawCalamityCrystal(ctx, tx, ty, sc * 0.9, '#e879f9');
+      if (roll < 0.55) drawTree(ctx, tx, ty, 'pine', sc, treeSeed);
+      else if (roll < 0.74) drawCartoonMushroom(ctx, tx, ty, '#9e4cb8', sc);
+      else drawCalamityCluster(ctx, tx, ty, sc * 0.85);
     } else {
-      if (roll < 0.56) drawTree(ctx, tx, ty, rand() < 0.28 ? 'pine' : 'oak', sc);
-      else if (roll < 0.7) drawCartoonRock(ctx, tx, ty, sc * 0.85, 'stone');
-      else if (roll < 0.82)
-        drawCartoonMushroom(ctx, tx, ty, rand() < 0.5 ? '#ff3e6c' : '#ff9f1c', sc);
+      if (roll < 0.5) drawTree(ctx, tx, ty, subRoll < 0.25 ? 'pine' : 'oak', sc, treeSeed);
+      else if (roll < 0.66) drawCartoonRock(ctx, tx, ty, sc * 0.88, 'stone');
+      else if (roll < 0.8)
+        drawCartoonMushroom(ctx, tx, ty, subRoll < 0.5 ? '#c94158' : '#d48238', sc);
       else drawCartoonFlower(ctx, tx, ty, flowerCols[i % flowerCols.length], sc);
     }
   }
 
-  // Quirky crooked RPG signposts near key road junctions
+  // Quirky crooked wooden RPG signposts near road junctions
   for (const [sx, sy, fl] of [
     [4180, 3040, 1],
     [4780, 2600, -1],
@@ -1850,73 +2304,49 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
     [4520, 3880, -1],
     [5940, 2860, 1],
   ]) {
-    drawCartoonSignpost(ctx, sx, sy, fl);
+    if (inBounds(bounds, sx, sy, 60)) drawCartoonSignpost(ctx, sx, sy, fl);
   }
 
-  // Cartoon Windmill tower
-  ctx.fillStyle = SHADOW;
-  ctx.beginPath();
-  ctx.ellipse(4716, 2740, 28, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fff3d6';
-  ctx.beginPath();
-  ctx.moveTo(4690, 2736);
-  ctx.lineTo(4698, 2668);
-  ctx.lineTo(4722, 2668);
-  ctx.lineTo(4730, 2736);
-  ctx.closePath();
-  ctx.fill();
-  strokeInk(ctx, 4.2);
-  ctx.fillStyle = '#ff4757';
-  ctx.beginPath();
-  ctx.arc(4710, 2668, 16, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
-  strokeInk(ctx, 4);
+  // Storybook Stone Windmill Tower (4710, 2736)
+  if (inBounds(bounds, 4710, 2700, 140)) {
+    ctx.fillStyle = SHADOW_AO;
+    ctx.beginPath();
+    ctx.ellipse(4716, 2742, 34, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8dbc0';
+    ctx.beginPath();
+    ctx.moveTo(4684, 2738);
+    ctx.lineTo(4694, 2658);
+    ctx.lineTo(4726, 2658);
+    ctx.lineTo(4736, 2738);
+    ctx.closePath();
+    ctx.fill();
+    strokeInk(ctx, 4);
+    ctx.fillStyle = '#a83c38';
+    ctx.beginPath();
+    ctx.arc(4710, 2658, 20, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    strokeInk(ctx, 3.8);
+  }
 
   // Secret Treehouse Base on 119 riverbank (5370, 1830)
-  ctx.save();
-  ctx.translate(5370, 1830);
-  ctx.scale(0.85, 0.85);
-  ctx.fillStyle = SHADOW;
-  ctx.beginPath();
-  ctx.ellipse(8, 26, 50, 22, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#8a502c';
-  ctx.beginPath();
-  ctx.roundRect(-22, -10, 44, 36, 6);
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.fillStyle = '#ffe552';
-  ctx.beginPath();
-  ctx.arc(0, 12, 11, Math.PI, 0);
-  ctx.lineTo(11, 25);
-  ctx.lineTo(-11, 25);
-  ctx.closePath();
-  ctx.fill();
-  strokeInk(ctx, 3.2);
-  ctx.fillStyle = '#ff4757';
-  ctx.beginPath();
-  ctx.roundRect(-15, 27, 30, 9, 3);
-  ctx.fill();
-  strokeInk(ctx, 3);
-  ctx.fillStyle = '#38b54c';
-  ctx.beginPath();
-  ctx.arc(-28, -16, 28, 0, Math.PI * 2);
-  ctx.arc(28, -16, 28, 0, Math.PI * 2);
-  ctx.arc(0, -32, 34, 0, Math.PI * 2);
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.fillStyle = '#8cf25e';
-  for (const [cx, cy, r] of [
-    [-12, -34, 16],
-    [14, -24, 13],
-  ]) {
+  if (inBounds(bounds, 5370, 1830, 160)) {
+    ctx.save();
+    ctx.translate(5370, 1830);
+    drawTree(ctx, 0, 8, 'oak', 1.15, 5370);
+    ctx.fillStyle = '#ffcf5c';
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.roundRect(-12, -20, 24, 26, [12, 12, 0, 0]);
     ctx.fill();
+    strokeInk(ctx, 3);
+    ctx.fillStyle = '#b82c38';
+    ctx.beginPath();
+    ctx.roundRect(-16, 10, 32, 9, 3);
+    ctx.fill();
+    strokeInk(ctx, 2.8);
+    ctx.restore();
   }
-  ctx.restore();
 
   ctx.restore();
 
@@ -1924,11 +2354,11 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
   for (const isl of spec.islands || []) {
     const [icx, icy] = polyCenter(isl.pts);
     ctx.save();
-    traceSmoothPoly(ctx, isl.pts, icx, icy, 0.955, 0);
+    traceSmoothPoly(ctx, isl.pts, icx, icy, 0.96, 0);
     ctx.clip();
     if (isl.theme === 'cyberpunk') {
-      ctx.strokeStyle = 'rgba(255, 62, 165, 0.36)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(214, 92, 168, 0.28)';
+      ctx.lineWidth = 2.6;
       for (let x = 7590; x <= 9240; x += 68) {
         ctx.beginPath();
         ctx.moveTo(x, 1830);
@@ -1942,7 +2372,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
         ctx.stroke();
       }
       for (const road of spec.roads || []) {
-        if (road.from[0] > 7650) drawBlendedRoad(ctx, road);
+        if (road.from[0] > 7650) drawBlendedRoad(ctx, road, bounds);
       }
       if (stitchImages?.has('music')) {
         drawFeatheredStitchTile(
@@ -1952,25 +2382,29 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
         );
       }
     } else if (isl.theme === 'city') {
-      ctx.strokeStyle = 'rgba(255, 224, 71, 0.28)';
-      ctx.lineWidth = 3;
-      for (let x = 5250; x <= 7440; x += 68) {
+      ctx.strokeStyle = 'rgba(35, 27, 24, 0.22)';
+      ctx.lineWidth = 2.4;
+      for (let x = 5250; x <= 7440; x += 72) {
         ctx.beginPath();
         ctx.moveTo(x, 3900);
         ctx.lineTo(x, 6030);
         ctx.stroke();
       }
-      for (let y = 3900; y <= 6030; y += 68) {
+      for (let y = 3900; y <= 6030; y += 72) {
         ctx.beginPath();
         ctx.moveTo(5250, y);
         ctx.lineTo(7440, y);
         ctx.stroke();
       }
     } else if (isl.theme === 'space') {
-      for (let i = 0; i < 84; i++) {
-        ctx.fillStyle = i % 3 === 0 ? '#ff66d9' : '#38f5ff';
+      for (let i = 0; i < 80; i++) {
+        const sx = 1230 + rand() * 1050;
+        const sy = 930 + rand() * 870;
+        const sr = 2.5 + rand() * 2.2;
+        if (!inBounds(bounds, sx, sy, 20)) continue;
+        ctx.fillStyle = i % 3 === 0 ? '#d882e8' : '#85e8f2';
         ctx.beginPath();
-        ctx.arc(1230 + rand() * 1050, 930 + rand() * 870, 2.5 + rand() * 2.4, 0, Math.PI * 2);
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
         ctx.fill();
       }
       if (stitchImages?.has('space')) {
@@ -1996,169 +2430,167 @@ function renderStaticWorldLayer(ctx, spec, stitchImages) {
     ctx.restore();
   }
 
-  for (const bridge of spec.bridges || []) drawBridge(ctx, bridge);
+  for (const bridge of spec.bridges || []) drawBridge(ctx, bridge, bounds);
 
   for (const p of spec.portals || []) {
-    if (!stitchImages?.has(p.biome)) drawPortalLandmark(ctx, p);
+    if (!stitchImages?.has(p.biome)) drawPortalLandmark(ctx, p, bounds);
   }
 
-  // Inked cartoon streetlamps
+  // Tall Slender Dark-Iron Street Lantern Posts (~82px tall = ~1.4x char height, matching screenshot #3!)
   for (const [lx, ly] of LAMP_POSTS) {
-    ctx.fillStyle = '#475569';
+    if (!inBounds(bounds, lx, ly, 120)) continue;
+    ctx.fillStyle = SHADOW_AO;
     ctx.beginPath();
-    ctx.roundRect(lx - 3.5, ly - 20, 7, 24, 2);
+    ctx.ellipse(lx + 3, ly + 4, 14, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 2.6);
-    ctx.fillStyle = '#252c4a';
+    ctx.fillStyle = '#3b353c';
     ctx.beginPath();
-    ctx.roundRect(lx - 7, ly - 25, 14, 7, 3);
+    ctx.roundRect(lx - 4, ly - 72, 8, 76, 3);
     ctx.fill();
-    strokeInk(ctx, 2.6);
-  }
-
-  // Abandoned Ship (3090, 5910)
-  ctx.save();
-  ctx.translate(3090, 5910);
-  ctx.rotate(-0.18);
-  ctx.scale(0.85, 0.85);
-  ctx.strokeStyle = '#a8f4ff';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.ellipse(0, 6, 62, 28, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = '#8c4a2b';
-  ctx.beginPath();
-  ctx.moveTo(-54, -10);
-  ctx.lineTo(42, -16);
-  ctx.lineTo(58, 2);
-  ctx.lineTo(36, 18);
-  ctx.lineTo(-46, 14);
-  ctx.closePath();
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.fillStyle = '#f5ebd6';
-  ctx.beginPath();
-  ctx.roundRect(-20, -12, 32, 16, 3);
-  ctx.fill();
-  strokeInk(ctx, 3);
-  ctx.beginPath();
-  ctx.moveTo(16, 0);
-  ctx.lineTo(30, -34);
-  strokeInk(ctx, 5);
-  ctx.restore();
-
-  // Sealed Braille Chamber (4560, 6060)
-  traceMiniIsland(ctx, 4560, 6060, 72, 44, 95);
-  ctx.fillStyle = '#5ee8ff';
-  ctx.fill();
-  traceMiniIsland(ctx, 4560, 6060, 54, 34, 95);
-  ctx.fillStyle = '#7e8ba8';
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.save();
-  ctx.translate(4560, 6060);
-  ctx.scale(0.85, 0.85);
-  ctx.fillStyle = '#4f5a78';
-  ctx.beginPath();
-  ctx.arc(0, -6, 32, Math.PI, 0);
-  ctx.lineTo(32, 20);
-  ctx.lineTo(-32, 20);
-  ctx.closePath();
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(0, 4, 16, Math.PI, 0);
-  ctx.lineTo(16, 20);
-  ctx.lineTo(-16, 20);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#38f5ff';
-  for (const [bx, by] of [
-    [-10, -18],
-    [0, -18],
-    [10, -18],
-    [-10, -10],
-    [0, -10],
-    [10, -10],
-  ]) {
+    strokeInk(ctx, 2.8);
+    ctx.fillStyle = '#29242b';
     ctx.beginPath();
-    ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // Cracked Sky Pillar (8760, 5880)
-  traceMiniIsland(ctx, 8760, 5880, 68, 44, 91);
-  ctx.fillStyle = '#5ee8ff';
-  ctx.fill();
-  traceMiniIsland(ctx, 8760, 5880, 50, 32, 91);
-  ctx.fillStyle = '#9aa6bf';
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  ctx.fillStyle = '#586585';
-  ctx.beginPath();
-  ctx.roundRect(8740, 5832, 40, 52, 4);
-  ctx.fill();
-  strokeInk(ctx, 4.2);
-  ctx.fillStyle = '#7c8aa8';
-  ctx.beginPath();
-  ctx.roundRect(8746, 5810, 28, 28, 4);
-  ctx.fill();
-  strokeInk(ctx, 4);
-  ctx.fillStyle = '#2ef2a4';
-  ctx.beginPath();
-  ctx.arc(8760, 5810, 13, 0, Math.PI * 2);
-  ctx.fill();
-  strokeInk(ctx, 3.5);
-
-  // Shoal Shell Cove (8130, 1110)
-  traceMiniIsland(ctx, 8130, 1110, 68, 44, 92);
-  ctx.fillStyle = '#8ef0ff';
-  ctx.fill();
-  traceMiniIsland(ctx, 8130, 1110, 50, 32, 92);
-  ctx.fillStyle = '#fff0c7';
-  ctx.fill();
-  strokeInk(ctx, 4.5);
-  for (const [c, sx, sy] of [
-    ['#ff5da2', 8114, 1104],
-    ['#38f5ff', 8144, 1100],
-    ['#d87aff', 8134, 1122],
-  ]) {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 7, 0, Math.PI * 2);
+    ctx.roundRect(lx - 11, ly - 80, 22, 10, 4);
     ctx.fill();
     strokeInk(ctx, 2.8);
   }
-  ctx.fillStyle = '#c47b3b';
-  ctx.beginPath();
-  ctx.roundRect(8121, 1107, 16, 11, 2);
-  ctx.fill();
-  strokeInk(ctx, 2.8);
 
-  // 4 Corner Expansion Islands wrapped in chunky cartoon clouds!
+  // Abandoned Ship (3090, 5910)
+  if (inBounds(bounds, 3090, 5910, 140)) {
+    ctx.save();
+    ctx.translate(3090, 5910);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = 'rgba(196, 255, 232, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 72, 32, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#784c35';
+    ctx.beginPath();
+    ctx.moveTo(-64, -12);
+    ctx.lineTo(48, -18);
+    ctx.lineTo(68, 2);
+    ctx.lineTo(42, 22);
+    ctx.lineTo(-54, 16);
+    ctx.closePath();
+    ctx.fill();
+    strokeInk(ctx, 4.4);
+    ctx.fillStyle = '#e8dbc0';
+    ctx.beginPath();
+    ctx.roundRect(-24, -14, 38, 19, 3);
+    ctx.fill();
+    strokeInk(ctx, 3);
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(34, -40);
+    strokeInk(ctx, 5);
+    ctx.restore();
+  }
+
+  // Sealed Braille Chamber (4560, 6060)
+  if (inBounds(bounds, 4560, 6060, 140)) {
+    traceMiniIsland(ctx, 4560, 6060, 84, 52, 95);
+    ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
+    ctx.fill();
+    traceMiniIsland(ctx, 4560, 6060, 64, 40, 95);
+    ctx.fillStyle = '#7b7885';
+    ctx.fill();
+    strokeInk(ctx, 4.4);
+    ctx.save();
+    ctx.translate(4560, 6060);
+    ctx.fillStyle = '#585466';
+    ctx.beginPath();
+    ctx.arc(0, -8, 36, Math.PI, 0);
+    ctx.lineTo(36, 24);
+    ctx.lineTo(-36, 24);
+    ctx.closePath();
+    ctx.fill();
+    strokeInk(ctx, 4.2);
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0, 5, 18, Math.PI, 0);
+    ctx.lineTo(18, 24);
+    ctx.lineTo(-18, 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#6be8f0';
+    for (const [bx, by] of [
+      [-12, -20],
+      [0, -20],
+      [12, -20],
+      [-12, -10],
+      [0, -10],
+      [12, -10],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Cracked Sky Pillar (8760, 5880)
+  if (inBounds(bounds, 8760, 5880, 150)) {
+    traceMiniIsland(ctx, 8760, 5880, 80, 50, 91);
+    ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
+    ctx.fill();
+    traceMiniIsland(ctx, 8760, 5880, 60, 38, 91);
+    ctx.fillStyle = '#8b8e99';
+    ctx.fill();
+    strokeInk(ctx, 4.4);
+    drawCastleTower(ctx, 8760, 5856, 54, 88, '#38856b', '#4ad48a');
+  }
+
+  // Shoal Shell Cove (8130, 1110)
+  if (inBounds(bounds, 8130, 1110, 140)) {
+    traceMiniIsland(ctx, 8130, 1110, 76, 48, 92);
+    ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
+    ctx.fill();
+    traceMiniIsland(ctx, 8130, 1110, 56, 36, 92);
+    ctx.fillStyle = '#ebdcba';
+    ctx.fill();
+    strokeInk(ctx, 4.2);
+    for (const [c, sx, sy] of [
+      ['#e06c8e', 8114, 1104],
+      ['#56c9c4', 8144, 1100],
+      ['#b57cd9', 8134, 1122],
+    ]) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      strokeInk(ctx, 2.8);
+    }
+    ctx.fillStyle = '#9c6638';
+    ctx.beginPath();
+    ctx.roundRect(8120, 1106, 18, 13, 3);
+    ctx.fill();
+    strokeInk(ctx, 2.8);
+  }
+
+  // 4 Corner Expansion Islands wrapped in painterly storybook clouds
   const expSeeds = [71, 72, 73, 74];
   (spec.expansions || []).forEach((z, idx) => {
-    traceMiniIsland(ctx, z.x, z.y, 122, 82, expSeeds[idx % 4]);
-    ctx.fillStyle = z.theme === 'space' ? 'rgba(217, 70, 239, 0.28)' : '#4fd8f2';
+    if (!inBounds(bounds, z.x, z.y, 180)) return;
+    traceMiniIsland(ctx, z.x, z.y, 126, 84, expSeeds[idx % 4]);
+    ctx.fillStyle = z.theme === 'space' ? 'rgba(168, 92, 214, 0.28)' : 'rgba(176, 245, 222, 0.4)';
     ctx.fill();
-    traceMiniIsland(ctx, z.x, z.y, 92, 64, expSeeds[idx % 4]);
-    ctx.fillStyle = z.theme === 'space' ? '#2c175e' : '#4a5578';
+    traceMiniIsland(ctx, z.x, z.y, 96, 66, expSeeds[idx % 4]);
+    ctx.fillStyle = z.theme === 'space' ? '#2c1f52' : '#4f5d66';
     ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.fillStyle = '#f8fafc';
+    strokeInk(ctx, 4.6);
+    ctx.fillStyle = '#f2ece0';
     for (const [dx, dy, rr] of [
-      [-28, -8, 26],
-      [26, -10, 24],
-      [0, -20, 28],
-      [-16, 12, 22],
-      [18, 10, 22],
+      [-30, -8, 28],
+      [28, -10, 26],
+      [0, -22, 30],
+      [-16, 14, 24],
+      [18, 12, 24],
     ]) {
       ctx.beginPath();
       ctx.arc(z.x + dx, z.y + dy, rr, 0, Math.PI * 2);
       ctx.fill();
-      strokeInk(ctx, 3.6);
+      strokeInk(ctx, 3.2);
     }
   });
 }
@@ -2184,9 +2616,16 @@ export function createContinentRenderer(spec, options = {}) {
     chunk.height = chunkSize;
     const cctx = chunk.getContext('2d');
     if (cctx) {
+      const ox = cx * chunkSize;
+      const oy = cy * chunkSize;
       cctx.save();
-      cctx.translate(-cx * chunkSize, -cy * chunkSize);
-      renderStaticWorldLayer(cctx, spec, stitchImages);
+      cctx.translate(-ox, -oy);
+      renderStaticWorldLayer(cctx, spec, stitchImages, {
+        minX: ox,
+        minY: oy,
+        maxX: ox + chunkSize,
+        maxY: oy + chunkSize,
+      });
       cctx.restore();
     }
     return cache.set(key, chunk);
@@ -2202,7 +2641,7 @@ export function createContinentRenderer(spec, options = {}) {
     if (mctx) {
       mctx.save();
       mctx.scale(width / spec.world.width, height / spec.world.height);
-      renderStaticWorldLayer(mctx, spec, stitchImages);
+      renderStaticWorldLayer(mctx, spec, stitchImages, null);
       mctx.restore();
     }
     return minimapCanvas;
@@ -2221,7 +2660,7 @@ export function createContinentRenderer(spec, options = {}) {
   }
 
   function spawnFireworks(x, y) {
-    const cols = ['#ffe047', '#ff3e6c', '#38f5ff', '#5eff8a', '#ff66d9', '#ff922b'];
+    const cols = ['#f5cb5c', '#e05263', '#56d9c4', '#7ed46c', '#d66ee3', '#e88b48'];
     for (let burst = 0; burst < 3; burst++) {
       const bx = x + (burst - 1) * 68;
       const by = y - 80 - burst * 24;
@@ -2245,8 +2684,8 @@ export function createContinentRenderer(spec, options = {}) {
   }
 
   function spawnBeatWave(x, y) {
-    shockwaves.push({ x, y, r: 16, maxR: 230, col: '#ff3ea5', life: 0.9, maxLife: 0.9 });
-    shockwaves.push({ x, y, r: 8, maxR: 170, col: '#00e5ff', life: 0.75, maxLife: 0.75 });
+    shockwaves.push({ x, y, r: 16, maxR: 230, col: '#d65ca8', life: 0.9, maxLife: 0.9 });
+    shockwaves.push({ x, y, r: 8, maxR: 170, col: '#4ad8c4', life: 0.75, maxLife: 0.75 });
     const notes = ['♪', '♫', '♬'];
     for (let i = 0; i < 8; i++) {
       particles.push({
@@ -2256,7 +2695,7 @@ export function createContinentRenderer(spec, options = {}) {
         vy: -60 - Math.random() * 52,
         life: 1.2,
         maxLife: 1.2,
-        col: i % 2 ? '#ff5da2' : '#ffe047',
+        col: i % 2 ? '#e878b5' : '#f5cb5c',
         glyph: notes[i % 3],
         grav: -8,
       });
@@ -2272,15 +2711,15 @@ export function createContinentRenderer(spec, options = {}) {
         vy: -40 - Math.random() * 50,
         life: 0.55,
         maxLife: 0.55,
-        col: '#7ef25a',
+        col: '#9eb84c',
         sz: 5,
         grav: 96,
       });
     }
   }
 
-  function spawnWarpBurst(x, y, col = '#38f5ff') {
-    shockwaves.push({ x, y, r: 10, maxR: 115, col, life: 0.55, maxLife: 0.55 });
+  function spawnWarpBurst(x, y, col = '#c87cf0') {
+    shockwaves.push({ x, y, r: 10, maxR: 120, col, life: 0.55, maxLife: 0.55 });
   }
 
   function renderFrame(ctx, camera, state = {}) {
@@ -2298,7 +2737,7 @@ export function createContinentRenderer(spec, options = {}) {
 
     ctx.save();
     ctx.setTransform(camera.dpr, 0, 0, camera.dpr, 0, 0);
-    ctx.fillStyle = OCEAN_BG;
+    ctx.fillStyle = OCEAN_DEEP;
     ctx.fillRect(0, 0, camera.viewportW, camera.viewportH);
 
     ctx.scale(camera.scale, camera.scale);
@@ -2323,40 +2762,40 @@ export function createContinentRenderer(spec, options = {}) {
 
     const animT = reducedMotion ? 0 : tSec;
 
-    // Cartoon Waterfall into 119 River (5490, 1260)
-    ctx.fillStyle = '#5ee8ff';
+    // Animated emerald waterfall into 119 River (5490, 1260)
+    ctx.fillStyle = '#5ee0be';
     ctx.beginPath();
-    ctx.roundRect(5478, 1254, 24, 66, 4);
+    ctx.roundRect(5474, 1252, 32, 70, 5);
     ctx.fill();
-    strokeInk(ctx, 3.5);
-    ctx.fillStyle = '#ffffff';
+    strokeInk(ctx, 3.6);
+    ctx.fillStyle = 'rgba(235, 255, 246, 0.85)';
     for (let w = 0; w < 4; w++) {
-      ctx.fillRect(5482 + (w % 2) * 9, 1258 + ((animT * 48 + w * 14) % 58), 6, 9);
+      ctx.fillRect(5480 + (w % 2) * 11, 1256 + ((animT * 48 + w * 14) % 60), 7, 10);
     }
 
-    // Cartoon Windmill blades (4710, 2668)
+    // Windmill blades (4710, 2658)
     ctx.save();
-    ctx.translate(4710, 2668);
-    ctx.rotate(animT * 1.1);
+    ctx.translate(4710, 2658);
+    ctx.rotate(animT * 1.0);
     for (let b = 0; b < 4; b++) {
       ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = '#fff5dc';
+      ctx.fillStyle = '#f2e8d0';
       ctx.beginPath();
-      ctx.roundRect(2, 8, 12, 28, 3);
+      ctx.roundRect(2, 10, 14, 34, 3);
       ctx.fill();
       strokeInk(ctx, 2.8);
-      ctx.fillStyle = '#8a502c';
-      ctx.fillRect(-2.5, 0, 5, 40);
+      ctx.fillStyle = '#6e472c';
+      ctx.fillRect(-3, 0, 6, 48);
       strokeInk(ctx, 2.2);
     }
-    ctx.fillStyle = '#ffe047';
+    ctx.fillStyle = '#e5b94c';
     ctx.beginPath();
-    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
     ctx.fill();
     strokeInk(ctx, 2.8);
     ctx.restore();
 
-    // Cruising Cartoon Sailboats
+    // Cruising Storybook Sailboats
     for (const bt of [
       { cx: 2370, cy: 5790, rx: 160, ry: 54, sp: 0.28, ph: 0 },
       { cx: 7290, cy: 3570, rx: 140, ry: 74, sp: -0.22, ph: 1.8 },
@@ -2365,59 +2804,61 @@ export function createContinentRenderer(spec, options = {}) {
       const by = bt.cy + Math.sin(animT * bt.sp + bt.ph) * bt.ry;
       ctx.save();
       ctx.translate(bx, by);
-      ctx.strokeStyle = '#b5f5ff';
+      ctx.strokeStyle = 'rgba(202, 255, 234, 0.65)';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.ellipse(0, 9, 23, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 10, 28, 9, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#a85a2e';
+      ctx.fillStyle = '#8a5534';
       ctx.beginPath();
-      ctx.moveTo(-17, 0);
-      ctx.lineTo(17, 0);
-      ctx.lineTo(11, 10);
-      ctx.lineTo(-11, 10);
+      ctx.moveTo(-22, 0);
+      ctx.lineTo(22, 0);
+      ctx.lineTo(14, 12);
+      ctx.lineTo(-14, 12);
       ctx.closePath();
       ctx.fill();
-      strokeInk(ctx, 3.2);
-      ctx.fillStyle = '#fff9ed';
+      strokeInk(ctx, 3.4);
+      ctx.fillStyle = '#f5ecd8';
       ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(16, -2);
+      ctx.moveTo(0, -30);
+      ctx.lineTo(20, -2);
       ctx.lineTo(0, -2);
       ctx.closePath();
       ctx.fill();
-      strokeInk(ctx, 3);
+      strokeInk(ctx, 3.2);
       ctx.restore();
     }
 
+    // Warm Golden-Amber DrinkBox Street Lantern Halos (signature from screenshot #3!)
     if (lampsOn) {
       for (const [lx, ly] of LAMP_POSTS) {
-        const lg = ctx.createRadialGradient(lx, ly - 22, 2, lx, ly - 22, 30);
-        lg.addColorStop(0, 'rgba(255, 229, 82, 0.85)');
-        lg.addColorStop(1, 'rgba(255, 229, 82, 0)');
+        const lg = ctx.createRadialGradient(lx, ly - 74, 4, lx, ly - 74, 96);
+        lg.addColorStop(0, 'rgba(255, 224, 118, 0.72)');
+        lg.addColorStop(0.35, 'rgba(255, 196, 76, 0.28)');
+        lg.addColorStop(1, 'rgba(255, 196, 76, 0)');
         ctx.fillStyle = lg;
         ctx.beginPath();
-        ctx.arc(lx, ly - 22, 30, 0, Math.PI * 2);
+        ctx.arc(lx, ly - 74, 96, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ffe552';
+        ctx.fillStyle = '#ffe57f';
         ctx.beginPath();
-        ctx.arc(lx, ly - 22, 5, 0, Math.PI * 2);
+        ctx.roundRect(lx - 7, ly - 88, 14, 16, 5);
         ctx.fill();
-        strokeInk(ctx, 2.2);
+        strokeInk(ctx, 2.6);
       }
     }
 
-    // Lighthouse beam (1380, 5860)
+    // Lighthouse sweeping beam (1380, 5810)
     ctx.save();
-    ctx.translate(1380, 5860);
+    ctx.translate(1380, 5810);
     ctx.rotate(animT * 0.85);
-    const lhg = ctx.createLinearGradient(0, 0, 260, 0);
-    lhg.addColorStop(0, 'rgba(255, 229, 82, 0.52)');
-    lhg.addColorStop(1, 'rgba(255, 229, 82, 0)');
+    const lhg = ctx.createLinearGradient(0, 0, 310, 0);
+    lhg.addColorStop(0, 'rgba(255, 226, 120, 0.52)');
+    lhg.addColorStop(1, 'rgba(255, 226, 120, 0)');
     ctx.fillStyle = lhg;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 260, -0.22, 0.22);
+    ctx.arc(0, 0, 310, -0.22, 0.22);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -2426,170 +2867,171 @@ export function createContinentRenderer(spec, options = {}) {
     ctx.save();
     ctx.translate(6810, 2730);
     ctx.rotate(animT * 1.6);
-    const rdg = ctx.createLinearGradient(0, 0, 120, 0);
-    rdg.addColorStop(0, 'rgba(0, 229, 255, 0.5)');
-    rdg.addColorStop(1, 'rgba(0, 229, 255, 0)');
+    const rdg = ctx.createLinearGradient(0, 0, 150, 0);
+    rdg.addColorStop(0, 'rgba(69, 217, 232, 0.45)');
+    rdg.addColorStop(1, 'rgba(69, 217, 232, 0)');
     ctx.fillStyle = rdg;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 120, -0.35, 0.05);
+    ctx.arc(0, 0, 150, -0.35, 0.05);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
     // Shimmering Mirage Island (9090, 4890)
-    const mirageAlpha = 0.45 + 0.5 * (0.5 + 0.5 * Math.sin(animT * 1.15));
+    const mirageAlpha = 0.48 + 0.46 * (0.5 + 0.5 * Math.sin(animT * 1.15));
     ctx.save();
     ctx.globalAlpha = mirageAlpha;
-    traceMiniIsland(ctx, 9090, 4890, 62, 40, 93);
-    ctx.fillStyle = '#75ffca';
+    traceMiniIsland(ctx, 9090, 4890, 74, 48, 93);
+    ctx.fillStyle = 'rgba(176, 245, 222, 0.5)';
     ctx.fill();
-    traceMiniIsland(ctx, 9090, 4890, 46, 28, 93);
-    ctx.fillStyle = '#c2ffdf';
+    traceMiniIsland(ctx, 9090, 4890, 54, 34, 93);
+    ctx.fillStyle = '#9ce8b8';
     ctx.fill();
     strokeInk(ctx, 4);
-    ctx.fillStyle = '#8a502c';
-    ctx.fillRect(9086, 4878, 8, 18);
-    ctx.fillStyle = '#2ef29a';
-    ctx.beginPath();
-    ctx.arc(9090, 4870, 16, 0, Math.PI * 2);
-    ctx.fill();
-    strokeInk(ctx, 3.2);
-    ctx.fillStyle = '#ffe047';
-    ctx.beginPath();
-    ctx.arc(9084, 4868, 4.5, 0, Math.PI * 2);
-    ctx.arc(9096, 4874, 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    drawTree(ctx, 9090, 4888, 'oak', 0.62, 9090);
     ctx.restore();
 
-    // Interactive Devices (chunky comic-inked!)
+    // Interactive Devices (DrinkBox Save-Crystal Warp Pads & Hand-Inked Contraptions!)
     for (const d of spec.devices || []) {
       ctx.save();
       ctx.translate(d.x, d.y);
       if (d.type === 'boost') {
         ctx.rotate(d.dir || 0);
-        ctx.fillStyle = '#1f1638';
+        ctx.fillStyle = '#383042';
         ctx.beginPath();
-        ctx.roundRect(-34, -23, 68, 46, 10);
+        ctx.roundRect(-38, -26, 76, 52, 10);
         ctx.fill();
-        strokeInk(ctx, 4.5);
+        strokeInk(ctx, 4.2);
         ctx.strokeStyle = d.accent;
         ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.roundRect(-28, -17, 56, 34, 7);
+        ctx.roundRect(-30, -18, 60, 36, 7);
         ctx.stroke();
         for (let c = -1; c <= 1; c++) {
           const on = Math.floor(animT * 7 - c) % 3 === 0;
-          ctx.strokeStyle = on ? '#ffffff' : d.accent;
+          ctx.strokeStyle = on ? '#fff5d6' : d.accent;
           ctx.lineWidth = 5.5;
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.beginPath();
-          ctx.moveTo(c * 16 - 6, -11);
-          ctx.lineTo(c * 16 + 6, 0);
-          ctx.lineTo(c * 16 - 6, 11);
+          ctx.moveTo(c * 17 - 6, -11);
+          ctx.lineTo(c * 17 + 7, 0);
+          ctx.lineTo(c * 17 - 6, 11);
           ctx.stroke();
         }
       } else if (d.type === 'warp') {
-        const spin = animT * 2.2;
-        ctx.fillStyle = '#1b1138';
+        // DrinkBox Glowing Amethyst Save/Warp Rune Pad!
+        const spin = animT * 2.1;
+        ctx.fillStyle = '#342747';
         ctx.beginPath();
-        ctx.arc(0, 0, 36, 0, Math.PI * 2);
+        ctx.arc(0, 0, 42, 0, Math.PI * 2);
         ctx.fill();
-        strokeInk(ctx, 4.5);
+        strokeInk(ctx, 4.2);
         ctx.fillStyle = d.accent;
+        ctx.globalAlpha = 0.35;
         ctx.beginPath();
-        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 4.5;
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#f5e6ff';
+        ctx.lineWidth = 4;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(0, 0, 18, spin, spin + 4.3);
+        ctx.arc(0, 0, 22, spin, spin + 4.3);
         ctx.stroke();
-      } else if (d.type === 'firework') {
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = '#d86eff';
         ctx.beginPath();
-        ctx.ellipse(0, 8, 25, 13, 0, 0, Math.PI * 2);
-        ctx.fill();
-        strokeInk(ctx, 4);
-        ctx.fillStyle = '#ff3855';
-        ctx.beginPath();
-        ctx.roundRect(-11, -22, 22, 30, 4);
-        ctx.fill();
-        strokeInk(ctx, 4);
-        ctx.fillStyle = '#ffe047';
-        ctx.beginPath();
-        ctx.roundRect(-13, -24, 26, 7, 3);
+        ctx.moveTo(0, -18);
+        ctx.lineTo(11, 2);
+        ctx.lineTo(0, 12);
+        ctx.lineTo(-11, 2);
+        ctx.closePath();
         ctx.fill();
         strokeInk(ctx, 3);
-        ctx.fillStyle = '#fff59d';
+      } else if (d.type === 'firework') {
+        ctx.fillStyle = '#585c6b';
         ctx.beginPath();
-        ctx.arc(0, -29, 5.5 + Math.sin(animT * 9) * 2, 0, Math.PI * 2);
+        ctx.ellipse(0, 10, 28, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        strokeInk(ctx, 4);
+        ctx.fillStyle = '#b8323e';
+        ctx.beginPath();
+        ctx.roundRect(-13, -26, 26, 36, 5);
+        ctx.fill();
+        strokeInk(ctx, 4);
+        ctx.fillStyle = '#e5b94c';
+        ctx.beginPath();
+        ctx.roundRect(-15, -28, 30, 8, 3);
+        ctx.fill();
+        strokeInk(ctx, 3);
+        ctx.fillStyle = '#ffe57f';
+        ctx.beginPath();
+        ctx.arc(0, -34, 6 + Math.sin(animT * 9) * 2, 0, Math.PI * 2);
         ctx.fill();
       } else if (d.type === 'lever') {
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = '#6c727d';
         ctx.beginPath();
-        ctx.roundRect(-18, -5, 36, 18, 4);
+        ctx.roundRect(-20, -6, 40, 20, 5);
         ctx.fill();
         strokeInk(ctx, 3.8);
         ctx.beginPath();
         ctx.moveTo(0, 2);
-        ctx.lineTo(lampsOn ? 16 : -16, -22);
+        ctx.lineTo(lampsOn ? 18 : -18, -26);
         strokeInk(ctx, 7);
-        ctx.strokeStyle = '#e2e8f0';
+        ctx.strokeStyle = '#d9d2c5';
         ctx.lineWidth = 3.5;
         ctx.stroke();
-        ctx.fillStyle = lampsOn ? '#ffe047' : '#ff3855';
+        ctx.fillStyle = lampsOn ? '#f2c744' : '#c93842';
         ctx.beginPath();
-        ctx.arc(lampsOn ? 16 : -16, -22, 9, 0, Math.PI * 2);
+        ctx.arc(lampsOn ? 18 : -18, -26, 10, 0, Math.PI * 2);
         ctx.fill();
         strokeInk(ctx, 3.4);
       } else if (d.type === 'beat') {
         const p = 0.5 + 0.5 * Math.sin(animT * 6);
-        ctx.fillStyle = '#24144a';
+        ctx.fillStyle = '#33244a';
         ctx.beginPath();
-        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.arc(0, 0, 36, 0, Math.PI * 2);
         ctx.fill();
-        strokeInk(ctx, 4.5);
-        ctx.strokeStyle = '#ff3ea5';
-        ctx.lineWidth = 4.5;
+        strokeInk(ctx, 4.2);
+        ctx.strokeStyle = '#d65ca8';
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
-        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.arc(0, 0, 27, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#00e5ff';
+        ctx.fillStyle = '#4ad8c4';
         ctx.beginPath();
-        ctx.arc(0, 0, 10 + p * 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, 12 + p * 8, 0, Math.PI * 2);
         ctx.fill();
         strokeInk(ctx, 2.8);
       }
       ctx.restore();
     }
 
-    // Active room pulsing ring
+    // Active room pulsing magic circle around landmark courtyard
     const pulse = 0.5 + 0.5 * Math.sin(animT * 4);
     for (const p of spec.portals || []) {
       const count = (p.gameType && activeRoomsByType[p.gameType]) || 0;
       if (count > 0) {
-        ctx.strokeStyle = p.accent;
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#f2c744';
+        ctx.lineWidth = 5.5;
         ctx.globalAlpha = 0.45 + 0.45 * pulse;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, (p.radius || 84) * 0.78 + pulse * 14, 0, Math.PI * 2);
+        ctx.ellipse(p.x, p.y + 18, 120 + pulse * 14, 72 + pulse * 8, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
     }
 
-    // Sparkling comic 4-point secret stars
+    // Sparkling 4-point secret stars
     for (let i = 0; i < (spec.secrets || []).length; i++) {
       const s = spec.secrets[i];
       const sp = 0.45 + 0.55 * Math.sin(animT * 3.2 + i * 1.3);
       ctx.save();
-      ctx.translate(s.x + 32, s.y - 32);
-      ctx.fillStyle = discoveredSecrets.has(s.id) ? '#ffe047' : s.accent;
+      ctx.translate(s.x + 36, s.y - 42);
+      ctx.fillStyle = discoveredSecrets.has(s.id) ? '#f5cb5c' : s.accent;
       ctx.globalAlpha = 0.65 + 0.35 * sp;
-      const sz = 8 + sp * 5.5;
+      const sz = 9 + sp * 5.5;
       ctx.beginPath();
       ctx.moveTo(0, -sz);
       ctx.lineTo(sz * 0.32, -sz * 0.32);
@@ -2649,17 +3091,17 @@ export function createContinentRenderer(spec, options = {}) {
     }
 
     if (!lampsOn) {
-      ctx.fillStyle = 'rgba(18, 12, 42, 0.24)';
+      ctx.fillStyle = 'rgba(20, 18, 36, 0.28)';
       ctx.fillRect(camera.camX, camera.camY, camera.visWorldW, camera.visWorldH);
     }
 
-    // Comic-Book Inked Nameplate Badges (Nobody Saves the World UI style!)
+    // Warm Storybook Dark-Ink Nameplates (harmonized with Nobody Saves the World UI!)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const minX = camera.camX - 180;
-    const maxX = camera.camX + camera.visWorldW + 180;
-    const minY = camera.camY - 120;
-    const maxY = camera.camY + camera.visWorldH + 120;
+    const minX = camera.camX - 240;
+    const maxX = camera.camX + camera.visWorldW + 240;
+    const minY = camera.camY - 180;
+    const maxY = camera.camY + camera.visWorldH + 180;
     const camCenterX = camera.camX + camera.visWorldW / 2;
     const camCenterY = camera.camY + camera.visWorldH / 2;
 
@@ -2668,71 +3110,69 @@ export function createContinentRenderer(spec, options = {}) {
       const rooms = (p.gameType && activeRoomsByType[p.gameType]) || 0;
       const lbl =
         rooms > 0 ? `${p.icon || ''} ${p.label} · ${rooms}桌` : `${p.icon || ''} ${p.label}`;
-      ctx.font = '900 15px system-ui, sans-serif';
+      ctx.font = '800 16px system-ui, sans-serif';
       const tw = ctx.measureText(lbl).width;
-      const pw = tw + 20;
-      const ph = 26;
-      const ny = p.y + (p.radius || 84) * 0.62 + 16;
-      // Hard comic drop shadow
+      const pw = tw + 22;
+      const ph = 28;
+      const ny = p.y + Math.max(96, (p.radius || 96) * 1.05);
       ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.roundRect(p.x - pw / 2 + 3, ny - ph / 2 + 4, pw, ph, 8);
       ctx.fill();
-      // Badge body
-      ctx.fillStyle = rooms > 0 ? '#301b52' : '#1e1538';
+      ctx.fillStyle = rooms > 0 ? '#3b2620' : '#29201d';
       ctx.beginPath();
       ctx.roundRect(p.x - pw / 2, ny - ph / 2, pw, ph, 8);
       ctx.fill();
-      ctx.strokeStyle = rooms > 0 ? '#ffe047' : p.accent;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = rooms > 0 ? '#f2c744' : '#d6c198';
+      ctx.lineWidth = 2.8;
       ctx.stroke();
-      ctx.fillStyle = '#fff9e6';
+      ctx.fillStyle = '#faf0d7';
       ctx.fillText(lbl, p.x, ny + 1);
     }
 
     for (const s of spec.secrets || []) {
-      if (Math.hypot(s.x - camCenterX, s.y - camCenterY) > 720) continue;
+      if (Math.hypot(s.x - camCenterX, s.y - camCenterY) > 760) continue;
       const txt = `✦ ${s.label}`;
-      ctx.font = '900 15px system-ui, sans-serif';
+      ctx.font = '800 15px system-ui, sans-serif';
       const tw = ctx.measureText(txt).width;
-      const pw = tw + 18;
-      const ph = 25;
-      const ny = s.y + 52;
+      const pw = tw + 20;
+      const ph = 26;
+      const ny = s.y + 62;
       ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.roundRect(s.x - pw / 2 + 3, ny - ph / 2 + 4, pw, ph, 8);
       ctx.fill();
-      ctx.fillStyle = '#153830';
+      ctx.fillStyle = '#1f362e';
       ctx.beginPath();
       ctx.roundRect(s.x - pw / 2, ny - ph / 2, pw, ph, 8);
       ctx.fill();
-      ctx.strokeStyle = discoveredSecrets.has(s.id) ? '#ffe047' : s.accent;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = discoveredSecrets.has(s.id) ? '#f2c744' : '#78d9b8';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
-      ctx.fillStyle = discoveredSecrets.has(s.id) ? '#fff59d' : '#a7ffeb';
+      ctx.fillStyle = discoveredSecrets.has(s.id) ? '#fff2b2' : '#c7fae8';
       ctx.fillText(txt, s.x, ny + 1);
     }
 
     for (const d of spec.devices || []) {
-      if (Math.hypot(d.x - camCenterX, d.y - camCenterY) > 540) continue;
+      if (Math.hypot(d.x - camCenterX, d.y - camCenterY) > 560) continue;
       const txt = `${d.icon || '⚙️'} ${d.label}`;
-      ctx.font = '900 14px system-ui, sans-serif';
+      ctx.font = '800 14px system-ui, sans-serif';
       const tw = ctx.measureText(txt).width;
       const pw = tw + 18;
-      const ph = 24;
-      const ny = d.y + 44;
+      const ph = 25;
+      const ny = d.y + 52;
       ctx.fillStyle = INK;
       ctx.beginPath();
       ctx.roundRect(d.x - pw / 2 + 3, ny - ph / 2 + 3, pw, ph, 7);
       ctx.fill();
-      ctx.fillStyle = '#2b1648';
+      ctx.fillStyle = '#2e2238';
       ctx.beginPath();
       ctx.roundRect(d.x - pw / 2, ny - ph / 2, pw, ph, 7);
       ctx.fill();
-      ctx.strokeStyle = d.accent;
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#d6c198';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
-      ctx.fillStyle = '#ffe552';
+      ctx.fillStyle = '#f7e6b5';
       ctx.fillText(txt, d.x, ny + 1);
     }
 
@@ -2748,7 +3188,7 @@ export function createContinentRenderer(spec, options = {}) {
       activeRoomsByType = {},
     } = state;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = OCEAN_BG;
+    ctx.fillStyle = OCEAN_DEEP;
     ctx.fillRect(0, 0, w, h);
     const thumb = getMinimapCanvas(w, h);
     if (thumb) ctx.drawImage(thumb, 0, 0, w, h);
@@ -2758,7 +3198,7 @@ export function createContinentRenderer(spec, options = {}) {
     for (const p of spec.portals || []) {
       const count = (p.gameType && activeRoomsByType[p.gameType]) || 0;
       if (count > 0) {
-        ctx.strokeStyle = '#ffe047';
+        ctx.strokeStyle = '#f2c744';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(p.x * sx, p.y * sy, 3.2 + pulse * 2.5, 0, Math.PI * 2);
@@ -2767,14 +3207,14 @@ export function createContinentRenderer(spec, options = {}) {
     }
     for (const s of spec.secrets || []) {
       if (!discoveredSecrets.has(s.id)) continue;
-      ctx.fillStyle = '#5eff8a';
+      ctx.fillStyle = '#78e6a8';
       ctx.beginPath();
       ctx.arc(s.x * sx, s.y * sy, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     for (const v of visitors) {
       const isSelf = v.id === selfId;
-      ctx.fillStyle = isSelf ? '#ffe047' : '#38f5ff';
+      ctx.fillStyle = isSelf ? '#f5cb5c' : '#85e8f2';
       ctx.beginPath();
       ctx.arc((v.x / 100) * w, (v.y / 100) * h, isSelf ? 4 : 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -2785,7 +3225,7 @@ export function createContinentRenderer(spec, options = {}) {
       }
     }
     if (camera && camera.worldW > 0) {
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = '#faf0d7';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(
         (camera.camX / camera.worldW) * w,

@@ -176,7 +176,10 @@ const nearbyPromptStyle = computed(() => {
   const cam = backdrop.value?.readCamera();
   if (!target || !cam) return null;
   const item = target.item;
-  const anchorY = item.y - (item.radius || 90) * 0.78 - 28;
+  const anchorY =
+    target.kind === 'portal'
+      ? item.y - Math.max(118, (item.radius || 96) * 1.2) - 18
+      : item.y - (item.radius || 90) * 0.78 - 28;
   const pt = worldToScreen(item.x, anchorY, cam);
   const left = Math.max(88, Math.min(cam.viewportW - 88, pt.x));
   const top = Math.max(76, Math.min(cam.viewportH - 72, pt.y));
