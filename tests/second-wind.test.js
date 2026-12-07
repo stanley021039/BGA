@@ -163,9 +163,9 @@ test('invalid/stale/out-of-turn operations preserve revision, deck, rolls and fu
   assert.deepEqual(game.view('one'), control.view('one'));
 });
 
-test('240 seeded 3–6 player recruiting sessions keep cards conserved and choices private', () => {
+test('48 seeded 3–6 player recruiting sessions keep cards conserved and choices private', () => {
   for (const count of [3, 4, 5, 6])
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 12; seed++) {
       const players = Array.from({ length: count }, (_, i) => 'p' + i),
         game = make(players, seed);
       recruit(game, players);

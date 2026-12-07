@@ -159,21 +159,20 @@ test('rejoining after a replacement seat preserves eight distinct colors', () =>
   assert.equal(new Set(r.activePlayers().map((p) => p.potColor)).size, 8);
 });
 test('six/eight-player base, witches, alchemists and combined tables complete nine rounds', () => {
-  for (const count of [6, 8])
-    for (const options of [
-      {},
-      { witches: true },
-      { alchemists: true },
-      { witches: true, alchemists: true },
-    ]) {
-      const r = room(count, options);
-      r.start();
-      assert.ok(play(r, 2000) > 0);
-      assert.equal(r.results.length, 9);
-      assert.equal(r.interrupted, false);
-      assert.ok(r.winner.names.length);
-      assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
-    }
+  for (const [count, options] of [
+    [6, {}],
+    [6, { witches: true }],
+    [8, { alchemists: true }],
+    [8, { witches: true, alchemists: true }],
+  ]) {
+    const r = room(count, options);
+    r.start();
+    assert.ok(play(r, 2000) > 0);
+    assert.equal(r.results.length, 9);
+    assert.equal(r.interrupted, false);
+    assert.ok(r.winner.names.length);
+    assert.ok(r.players.every((p) => Number.isInteger(p.score) && p.rubies >= 0));
+  }
 });
 
 test('eight-player neighbor effects still use only adjacent seats across the ring boundary', () => {

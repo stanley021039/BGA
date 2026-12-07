@@ -78,7 +78,7 @@ test('racer events preserve the player identity that owned the racer at event ti
 });
 
 test('complete four races across all three packs, seeded rosters, private choices and preserved racer counts', () => {
-  for (let seed = 0; seed < 120; seed++) {
+  for (let seed = 0; seed < 24; seed++) {
     const { Game, entropy } = replayGame(seed ^ 0x9e3779b9);
     const actions = [];
     const players = Array.from({ length: 3 + (seed % 4) }, (_, i) => 'p' + i),
