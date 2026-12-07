@@ -5,6 +5,8 @@
 export const STANDARD_WORLD = { width: 1280, height: 960 };
 export const EXPANDED_WORLD = { width: 2560, height: 1920 };
 export const EXPANDED_VIEW = { width: 1280, height: 720 };
+export const CONTINENT_WORLD = { width: 3600, height: 2400 };
+export const CONTINENT_VIEW = { width: 1440, height: 840 };
 export const PORTRAIT_VIEW = { width: 760, height: 570 };
 
 export const SCENE_FOV_MIN = 0.8;
@@ -35,21 +37,34 @@ export function computeSceneCamera(input) {
   const viewportH = Math.max(1, Number(input.viewportH) || STANDARD_WORLD.height);
   const dpr = Math.min(2, Math.max(1, Number(input.dpr) || 1));
   const fov = clampSceneFov(input.fov ?? 1);
+  const isContinent = Boolean(input.continent) && !input.expanded;
 
-  const worldW = input.expanded ? EXPANDED_WORLD.width : STANDARD_WORLD.width;
-  const worldH = input.expanded ? EXPANDED_WORLD.height : STANDARD_WORLD.height;
+  const worldW = input.expanded
+    ? EXPANDED_WORLD.width
+    : isContinent
+      ? CONTINENT_WORLD.width
+      : STANDARD_WORLD.width;
+  const worldH = input.expanded
+    ? EXPANDED_WORLD.height
+    : isContinent
+      ? CONTINENT_WORLD.height
+      : STANDARD_WORLD.height;
 
   const isNarrowPortrait = !input.expanded && viewportW < 640 && viewportH > viewportW;
   const viewW = input.expanded
     ? EXPANDED_VIEW.width
     : isNarrowPortrait
       ? PORTRAIT_VIEW.width
-      : STANDARD_WORLD.width;
+      : isContinent
+        ? CONTINENT_VIEW.width
+        : STANDARD_WORLD.width;
   const minViewH = input.expanded
     ? EXPANDED_VIEW.height
     : isNarrowPortrait
       ? PORTRAIT_VIEW.height
-      : STANDARD_WORLD.height;
+      : isContinent
+        ? CONTINENT_VIEW.height
+        : STANDARD_WORLD.height;
 
   const rawScale = Math.min(viewportW / (viewW * fov), viewportH / (minViewH * fov));
   const scale = Math.max(0.1, rawScale);

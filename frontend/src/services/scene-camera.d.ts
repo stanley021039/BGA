@@ -1,6 +1,8 @@
 export declare const STANDARD_WORLD: { readonly width: 1280; readonly height: 960 };
 export declare const EXPANDED_WORLD: { readonly width: 2560; readonly height: 1920 };
 export declare const EXPANDED_VIEW: { readonly width: 1280; readonly height: 720 };
+export declare const CONTINENT_WORLD: { readonly width: 3600; readonly height: 2400 };
+export declare const CONTINENT_VIEW: { readonly width: 1440; readonly height: 840 };
 export declare const PORTRAIT_VIEW: { readonly width: 760; readonly height: 570 };
 export declare const SCENE_FOV_MIN: number;
 export declare const SCENE_FOV_MAX: number;
@@ -11,6 +13,7 @@ export interface SceneCameraInput {
   viewportW: number;
   viewportH: number;
   expanded: boolean;
+  continent?: boolean;
   focusX: number;
   focusY: number;
   fov?: number;

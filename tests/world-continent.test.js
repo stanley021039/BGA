@@ -1,0 +1,146 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const root = path.resolve(__dirname, '..');
+const specPath = path.join(root, 'public/shared/world-continent.json');
+const roomContractPath = path.join(root, 'frontend/src/contracts/room.ts');
+const rendererUrl = pathToFileURL(
+  path.join(root, 'frontend/src/services/world-continent-renderer.js'),
+).href;
+const cameraUrl = pathToFileURL(path.join(root, 'frontend/src/services/scene-camera.js')).href;
+
+const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+
+function readRoomGameTypes() {
+  const source = fs.readFileSync(roomContractPath, 'utf8');
+  const match = source.match(/export const gameTypes = \[([\s\S]*?)\] as const;/);
+  assert.ok(match, 'room.ts must declare gameTypes');
+  return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
+test('world-continent.json defines all 6 OASIS themes and 3600x2400 Hoenn dimensions', () => {
+  assert.equal(spec.world.width, 3600);
+  assert.equal(spec.world.height, 2400);
+  assert.equal(spec.world.chunkSize, 512);
+
+  const themeIds = new Set(spec.themes.map((t) => t.id));
+  for (const required of ['grassland', 'desert', 'space', 'city', 'cyberpunk', 'ocean']) {
+    assert.ok(themeIds.has(required), `Missing OASIS theme: ${required}`);
+  }
+  assert.ok(spec.mainland.length >= 25, 'Mainland should have rich irregular coastline');
+  assert.ok(spec.islands.length >= 5, 'Should include multiple Hoenn-style separate islands');
+});
+
+test('world-continent.json covers 100% of room gameTypes plus market, /arena, /gacha, and /rules', () => {
+  const gameTypes = readRoomGameTypes();
+  const portalGameTypes = new Set(spec.portals.map((p) => p.gameType).filter(Boolean));
+  const portalRoutes = new Set(spec.portals.map((p) => p.route).filter(Boolean));
+  const biomeIds = new Set(spec.biomes.map((b) => b.id));
+  const seenIds = new Set();
+
+  for (const gt of gameTypes) {
+    assert.ok(portalGameTypes.has(gt), `Missing portal for gameType "${gt}"`);
+  }
+  assert.ok(portalGameTypes.has('market') || portalRoutes.has('/market'), 'Missing market portal');
+  for (const route of ['/arena', '/gacha', '/rules']) {
+    assert.ok(portalRoutes.has(route), `Missing core facility route "${route}"`);
+  }
+
+  for (const p of spec.portals) {
+    assert.ok(!seenIds.has(p.id), `Duplicate portal id: ${p.id}`);
+    seenIds.add(p.id);
+    assert.ok(biomeIds.has(p.biome), `Portal ${p.id} references unknown biome ${p.biome}`);
+    assert.ok(p.x > 0 && p.x < spec.world.width, `Portal ${p.id} x out of bounds`);
+    assert.ok(p.y > 0 && p.y < spec.world.height, `Portal ${p.id} y out of bounds`);
+    assert.ok(Math.abs(p.xPct - (p.x / spec.world.width) * 100) < 0.1, `Portal ${p.id} xPct drift`);
+    assert.ok(
+      Math.abs(p.yPct - (p.y / spec.world.height) * 100) < 0.1,
+      `Portal ${p.id} yPct drift`,
+    );
+  }
+});
+
+test('world-continent.json interactive devices, Emerald secrets, and expansion slots are valid', () => {
+  assert.ok(spec.devices.length >= 6);
+  const devIds = new Set(spec.devices.map((d) => d.id));
+  for (const d of spec.devices) {
+    if (d.type === 'warp') {
+      assert.ok(devIds.has(d.pair), `Warp device ${d.id} has invalid pair ${d.pair}`);
+    }
+  }
+  assert.equal(spec.secrets.length, 6, 'Should include all 6 Pokémon Emerald Easter-egg spots');
+  for (const s of spec.secrets) {
+    assert.ok(s.lore && s.lore.length > 10, `Secret ${s.id} should include lore`);
+  }
+  assert.ok(spec.expansions.length >= 4, 'Should reserve expansion islands for future games');
+  assert.ok(spec.expansions.every((e) => e.locked === true));
+});
+
+test('world-continent-renderer proximity queries and LRU chunk cache eviction work cleanly', async () => {
+  const mod = await import(rendererUrl);
+
+  const gacha = spec.portals.find((p) => p.id === 'gacha');
+  const hitPortal = mod.findNearestPortal(gacha.xPct, gacha.yPct, spec);
+  assert.equal(hitPortal?.item.id, 'gacha');
+
+  const mirage = spec.secrets.find((s) => s.id === 'egg-mirage');
+  const hitSecret = mod.findNearestSecret(mirage.xPct, mirage.yPct, spec);
+  assert.equal(hitSecret?.item.id, 'egg-mirage');
+
+  const firework = spec.devices.find((d) => d.id === 'dev-firework');
+  const hitDevice = mod.findNearestDevice(firework.xPct, firework.yPct, spec);
+  assert.equal(hitDevice?.item.id, 'dev-firework');
+
+  const spacePortal = spec.portals.find((p) => p.id === 'brainwave');
+  const spaceBiome = mod.findBiomeAt(spacePortal.xPct, spacePortal.yPct, spec);
+  assert.equal(spaceBiome?.theme, 'space');
+
+  const grass = spec.tallGrass[0];
+  const grassPct = mod.worldToPercent(grass.x, grass.y, spec);
+  assert.ok(mod.isInTallGrass(grassPct.x, grassPct.y, spec));
+
+  // Verify LRU eviction zeroes evicted canvas dimensions
+  const cache = mod.createChunkCache(4);
+  const canvases = [];
+  for (let i = 0; i < 6; i++) {
+    const fake = { width: 512, height: 512 };
+    canvases.push(fake);
+    cache.set(`c:${i}`, fake);
+  }
+  assert.equal(cache.size, 4);
+  assert.equal(canvases[0].width, 0);
+  assert.equal(canvases[1].height, 0);
+  assert.equal(canvases[5].width, 512);
+  cache.clear();
+  assert.equal(cache.size, 0);
+  assert.equal(canvases[5].width, 0);
+});
+
+test('computeSceneCamera supports 3600x2400 continent mode across desktop, 4K, and mobile', async () => {
+  const { computeSceneCamera, CONTINENT_WORLD } = await import(cameraUrl);
+  for (const [vw, vh] of [
+    [1920, 1080],
+    [3840, 2160],
+    [390, 844],
+  ]) {
+    const cam = computeSceneCamera({
+      viewportW: vw,
+      viewportH: vh,
+      expanded: false,
+      continent: true,
+      focusX: 36.67,
+      focusY: 49.17,
+      dpr: 2,
+    });
+    assert.equal(cam.worldW, CONTINENT_WORLD.width);
+    assert.equal(cam.worldH, CONTINENT_WORLD.height);
+    assert.equal(cam.panning, true);
+    assert.ok(cam.camX >= 0 && cam.camX <= cam.worldW - cam.visWorldW + 1);
+    assert.ok(cam.camY >= 0 && cam.camY <= cam.worldH - cam.visWorldH + 1);
+  }
+});

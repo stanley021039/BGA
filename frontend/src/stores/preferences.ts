@@ -153,6 +153,19 @@ export const usePreferencesStore = defineStore('preferences', () => {
   };
   const sceneFov = ref(clampSceneFov(readStorage('ah-scene-fov') ?? 1));
   const hudScale = ref(clampHudScale(readStorage('ah-hud-scale') ?? 1));
+  const initialLobbyMode = (): 'continent' | 'classic' => {
+    if (
+      typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('classic') === '1'
+    )
+      return 'classic';
+    return readStorage('ah-lobby-mode') === 'classic' ? 'classic' : 'continent';
+  };
+  const lobbyMode = ref<'continent' | 'classic'>(initialLobbyMode());
+  function setLobbyMode(mode: 'continent' | 'classic') {
+    lobbyMode.value = mode;
+    writeStorage('ah-lobby-mode', mode);
+  }
   const applyHudScaleVar = (v: number) => {
     if (typeof document !== 'undefined')
       document.documentElement.style.setProperty('--hud-scale', String(v));
@@ -231,6 +244,8 @@ export const usePreferencesStore = defineStore('preferences', () => {
     hudScale,
     setSceneFov,
     setHudScale,
+    lobbyMode,
+    setLobbyMode,
     setFrame,
     setMotion: (enabled: boolean) => MotionPolicy?.set({ enabled }),
     setEntryIntro: (enabled: boolean) => EntryPreferences?.set(enabled),

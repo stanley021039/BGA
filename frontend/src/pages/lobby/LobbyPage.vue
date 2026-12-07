@@ -22,8 +22,193 @@ import UiField from '../../components/UiField.vue';
 import UiPanel from '../../components/UiPanel.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import '../../styles/lobby-create.scss';
+import '../../styles/world-continent.scss';
+import { usePreferencesStore } from '../../stores/preferences';
+import WorldMinimap from './WorldMinimap.vue';
+import WorldPortalSheet from './WorldPortalSheet.vue';
+import rawContinentSpec from '../../../../public/shared/world-continent.json';
+import {
+  findBiomeAt,
+  findNearestDevice,
+  findNearestPortal,
+  findNearestSecret,
+  isInTallGrass,
+  type ContinentDevice,
+  type ContinentPortal,
+  type ContinentSecret,
+  type ContinentSpec,
+} from '../../services/world-continent-renderer';
+const continentSpec = rawContinentSpec as unknown as ContinentSpec;
 const lobby = useLobbyStore(),
-  session = useSessionStore();
+  session = useSessionStore(),
+  prefs = usePreferencesStore();
+const continentMode = computed(() => prefs.lobbyMode === 'continent');
+const continentLampsOn = ref(true);
+const loadDiscoveredSecrets = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem('ah-continent-secrets');
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+};
+const discoveredSecrets = ref<Set<string>>(loadDiscoveredSecrets());
+const playerPos = ref({ x: continentSpec.world.spawn.xPct, y: continentSpec.world.spawn.yPct });
+const activePortal = ref<ContinentPortal | null>(null);
+const activeSecret = ref<ContinentSecret | null>(null);
+const worldToast = ref('');
+let worldToastTimer: ReturnType<typeof setTimeout> | null = null;
+let lastWarpAt = 0;
+let lastBeatAt = 0;
+let lastGrassAt = 0;
+const GRASS_GAGS = [
+  '❗ 野生的「302 摸魚鴿子」跳出來看了一眼又飛走了！',
+  '❗ 草叢裡滾出一顆「永遠擲出 1 點的詛咒骰子」！',
+  '❗ 野生的「蛇紋熊（撿到一塊籌碼）」竄過去了！',
+  '❗ 你在豐緣草叢撿到一片發亮的樹葉，除了可愛毫無用處！',
+];
+function showWorldToast(message: string, ms = 2800) {
+  worldToast.value = message;
+  if (worldToastTimer) clearTimeout(worldToastTimer);
+  worldToastTimer = setTimeout(() => {
+    worldToast.value = '';
+  }, ms);
+}
+const activeRoomsByType = computed(() => {
+  const counts: Record<string, number> = {};
+  for (const room of lobby.rooms) {
+    counts[room.type] = (counts[room.type] || 0) + 1;
+  }
+  return counts;
+});
+const currentBiome = computed(() =>
+  findBiomeAt(playerPos.value.x, playerPos.value.y, continentSpec),
+);
+const currentThemeLabel = computed(() => {
+  const themeId = currentBiome.value?.theme || 'ocean';
+  return continentSpec.themes.find((t) => t.id === themeId)?.label || '豐緣群島海';
+});
+const nearbyTarget = computed<
+  | { kind: 'portal'; item: ContinentPortal }
+  | { kind: 'device'; item: ContinentDevice }
+  | { kind: 'secret'; item: ContinentSecret }
+  | null
+>(() => {
+  if (!continentMode.value) return null;
+  const dev = findNearestDevice(playerPos.value.x, playerPos.value.y, continentSpec, 28);
+  if (dev) return { kind: 'device', item: dev.item };
+  const secret = findNearestSecret(playerPos.value.x, playerPos.value.y, continentSpec, 34);
+  if (secret) return { kind: 'secret', item: secret.item };
+  const portal = findNearestPortal(playerPos.value.x, playerPos.value.y, continentSpec, 42);
+  if (portal) return { kind: 'portal', item: portal.item };
+  return null;
+});
+function recordSecret(secret: ContinentSecret) {
+  if (!discoveredSecrets.value.has(secret.id)) {
+    const next = new Set(discoveredSecrets.value);
+    next.add(secret.id);
+    discoveredSecrets.value = next;
+    try {
+      localStorage.setItem('ah-continent-secrets', JSON.stringify([...next]));
+    } catch {
+      /* ignore */
+    }
+  }
+  activeSecret.value = secret;
+}
+function triggerDevice(dev: ContinentDevice) {
+  if (dev.type === 'firework') {
+    backdrop.value?.spawnFireworks(dev.x, dev.y);
+    showWorldToast('🎆 302 廣場施放了慶祝煙火！');
+  } else if (dev.type === 'lever') {
+    continentLampsOn.value = !continentLampsOn.value;
+    showWorldToast(
+      continentLampsOn.value ? '🏮 橋燈與街燈暖金點亮！' : '🌑 已切換為星夜微光模式！',
+    );
+  } else if (dev.type === 'beat') {
+    backdrop.value?.spawnBeatWave(dev.x, dev.y);
+    showWorldToast('🎵 賽博黑膠音浪全開！');
+  } else if (dev.type === 'warp' && dev.pair) {
+    const dest = continentSpec.devices.find((d) => d.id === dev.pair);
+    if (!dest) return;
+    lastWarpAt = performance.now();
+    backdrop.value?.spawnWarpBurst(dev.x, dev.y, dev.accent);
+    backdrop.value?.walkToPercent(dest.xPct, Math.min(96, dest.yPct + 1.5));
+    backdrop.value?.spawnWarpBurst(dest.x, dest.y, dest.accent);
+    showWorldToast('🌀 跨海星門傳送 → ' + dest.label + '！');
+  } else if (dev.type === 'boost') {
+    backdrop.value?.spawnWarpBurst(dev.x, dev.y, dev.accent);
+    showWorldToast('⚡ 踏上加速板！衝刺前進！', 1800);
+  }
+}
+function onContinentPlayerMove(pos: { x: number; y: number }) {
+  playerPos.value = pos;
+  const now = performance.now();
+  const dev = findNearestDevice(pos.x, pos.y, continentSpec, 0);
+  if (dev) {
+    if (dev.item.type === 'warp' && now - lastWarpAt > 2600) triggerDevice(dev.item);
+    else if (dev.item.type === 'beat' && now - lastBeatAt > 2600) {
+      lastBeatAt = now;
+      triggerDevice(dev.item);
+    } else if (dev.item.type === 'boost' && now - lastBeatAt > 2200) {
+      lastBeatAt = now;
+      triggerDevice(dev.item);
+    }
+  }
+  const grass = isInTallGrass(pos.x, pos.y, continentSpec);
+  if (grass && now - lastGrassAt > 1800) {
+    lastGrassAt = now;
+    backdrop.value?.spawnGrassRustle(
+      (pos.x / 100) * continentSpec.world.width,
+      (pos.y / 100) * continentSpec.world.height,
+    );
+    if (Math.random() < 0.35) {
+      showWorldToast(GRASS_GAGS[Math.floor(Math.random() * GRASS_GAGS.length)], 3000);
+    }
+  }
+}
+function interactNearby() {
+  const target = nearbyTarget.value;
+  if (!target) return;
+  if (target.kind === 'secret') {
+    recordSecret(target.item);
+  } else if (target.kind === 'device') {
+    triggerDevice(target.item);
+  } else {
+    activeSecret.value = null;
+    activePortal.value = target.item;
+  }
+}
+const flyTarget = ref('');
+watch(flyTarget, (id) => {
+  if (!id) return;
+  flyTarget.value = '';
+  const portal = continentSpec.portals.find((p) => p.id === id);
+  if (portal) {
+    activeSecret.value = null;
+    backdrop.value?.walkToPercent(portal.xPct, Math.min(96, portal.yPct + 1.8));
+    activePortal.value = portal;
+    return;
+  }
+  const dev = continentSpec.devices.find((d) => d.id === id);
+  if (dev) {
+    activeSecret.value = null;
+    backdrop.value?.walkToPercent(dev.xPct, Math.min(96, dev.yPct + 1.5));
+    triggerDevice(dev);
+    return;
+  }
+  const secret = continentSpec.secrets.find((item) => item.id === id);
+  if (secret) {
+    backdrop.value?.walkToPercent(secret.xPct, Math.min(96, secret.yPct + 1.5));
+    recordSecret(secret);
+  }
+});
+function handlePortalCreate(payload: { type: GameType; roomName: string }) {
+  void lobby.enter({ type: payload.type, roomName: payload.roomName });
+}
+function handlePortalJoin(code: string) {
+  void lobby.enter({ code });
+}
 const self = computed(() => lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId));
 const pickupTime = ref(0);
 const pageVisible = ref(!document.hidden);
@@ -187,11 +372,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', syncPageVisibility);
   disposed = true;
+  if (worldToastTimer) clearTimeout(worldToastTimer);
   for (const animation of entrance) animation.cancel();
 });
 </script>
 <template>
-  <div ref="scene" class="vue-lobby">
+  <div ref="scene" class="vue-lobby" :class="{ 'is-continent-mode': continentMode }">
     <div class="vue-lobby-stats">
       <SceneKda
         :value="self?.kda"
@@ -201,10 +387,10 @@ onBeforeUnmount(() => {
       />
     </div>
     <div class="vue-lobby-floor" aria-hidden="true"></div>
-    <div class="library-heading"
+    <div v-if="!continentMode" class="library-heading"
       ><div><h1>今晚，玩哪一桌？</h1><p>選個遊戲，開好房間，等朋友入座。</p></div></div
     >
-    <GameCarousel v-model="selected" @create="open" @join="openJoin()"
+    <GameCarousel v-if="!continentMode" v-model="selected" @create="open" @join="openJoin()"
       ><template #lobby-action
         ><UiButton
           icon="chat"
@@ -223,13 +409,34 @@ onBeforeUnmount(() => {
           icon="shield" /><LobbyBackgroundPicker compact /><UiLink
           href="/rules"
           label="遊戲規則"
-          icon="book"
+          icon="book" /><UiButton
+          caption="🗺️ RPG 大陸"
+          label="切換為 RPG 大陸大廳"
+          @click="prefs.setLobbyMode('continent')"
       /></template>
     </GameCarousel>
-    <LobbyBackdrop ref="backdrop" /><StatusSlot
-      :message="lobby.attackStatus"
-      :error="!!lobby.attackStatus"
+    <LobbyBackdrop
+      ref="backdrop"
+      :continent-mode="continentMode"
+      :continent-lamps-on="continentLampsOn"
+      :discovered-secrets="discoveredSecrets"
+      :active-rooms-by-type="activeRoomsByType"
+      :has-nearby-target="!!nearbyTarget"
+      @player-position="onContinentPlayerMove"
+      @interact="interactNearby"
     />
+    <WorldPortalSheet
+      :portal="activePortal"
+      :rooms="lobby.rooms"
+      :rooms-loading="lobby.roomsLoading"
+      :entry-pending="lobby.entryPending"
+      :entry-status="lobby.entryStatus"
+      :signed-in="!!session.user"
+      @refresh="lobby.refreshRooms()"
+      @create-room="handlePortalCreate"
+      @join-room="handlePortalJoin"
+      @closed="activePortal = null"
+    /><StatusSlot :message="lobby.attackStatus" :error="!!lobby.attackStatus" />
     <UiDialog ref="join" class="vue-lobby-join-dialog" title="正在進行的遊戲"
       ><div class="vue-lobby-join"
         ><section class="vue-lobby-room-browser" data-ping-anchor="room-list" aria-label="目前房間"
@@ -465,6 +672,109 @@ onBeforeUnmount(() => {
     <RoomPings />
   </div>
   <Teleport to="body">
+    <div v-if="continentMode" class="world-hud-layer" aria-label="RPG 大陸導覽介面">
+      <div class="world-hud-top-left">
+        <div class="world-rpg-win world-region-banner">
+          <span class="world-region-title">📍 {{ currentBiome?.label || '豐緣群島海' }}</span>
+          <span class="world-region-meta">
+            {{ currentThemeLabel }} · 👥 {{ lobby.snapshot?.visitors.length || 0 }} 人冒險中
+          </span>
+        </div>
+        <div class="world-hud-actions">
+          <UiButton
+            icon="users"
+            :caption="lobby.rooms.length + ' 間房間'"
+            label="查看目前進行中的房間"
+            @click="openJoin()"
+          />
+          <UiButton
+            icon="chat"
+            caption="對話"
+            label="對話"
+            :disabled="!lobby.connected"
+            @click="backdrop?.openChat()"
+          />
+        </div>
+      </div>
+
+      <div v-if="worldToast" class="world-rpg-win world-hud-toast" role="status">
+        {{ worldToast }}
+      </div>
+
+      <div class="world-hud-top-right">
+        <WorldMinimap
+          v-if="backdrop"
+          :visitors="lobby.snapshot?.visitors || []"
+          :self-id="lobby.snapshot?.selfId"
+          :render-minimap="(ctx, w, h, st) => backdrop!.renderMinimapFrame(ctx, w, h, st)"
+          :discovered-secrets="discoveredSecrets"
+          :active-rooms-by-type="activeRoomsByType"
+          @navigate="(pos) => backdrop?.walkToPercent(pos.x, pos.y)"
+        />
+        <div class="world-hud-right-tools">
+          <UiField v-model="flyTarget" class="world-fly-field" label="飛空傳送" control="select">
+            <option value="">🕊️ 飛空傳送 (22館)…</option>
+            <optgroup label="🎮 全部 22 款遊戲與設施">
+              <option v-for="p in continentSpec.portals" :key="p.id" :value="p.id">
+                {{ p.icon || '🏰' }} {{ p.label }}
+              </option>
+            </optgroup>
+            <optgroup label="⚙️ 互動地圖裝置">
+              <option v-for="d in continentSpec.devices" :key="d.id" :value="d.id">
+                {{ d.icon || '⚙️' }} {{ d.label }}
+              </option>
+            </optgroup>
+            <optgroup label="✨ 綠寶石彩蛋秘境">
+              <option v-for="sec in continentSpec.secrets" :key="sec.id" :value="sec.id">
+                ✦ {{ sec.label }}
+              </option>
+            </optgroup>
+          </UiField>
+          <span class="world-egg-pill">
+            ✨ 彩蛋 {{ discoveredSecrets.size }}/{{ continentSpec.secrets.length }}
+          </span>
+          <UiButton
+            caption="📋 經典列表"
+            label="切換回經典卡牌列表"
+            @click="prefs.setLobbyMode('classic')"
+          />
+        </div>
+      </div>
+
+      <div v-if="nearbyTarget && !activeSecret && !activePortal" class="world-hud-prompt-wrap">
+        <UiButton
+          variant="primary"
+          :caption="
+            (nearbyTarget.kind === 'secret'
+              ? '▶ 按 E 調查彩蛋'
+              : nearbyTarget.kind === 'device'
+                ? '▶ 按 E 啟動裝置'
+                : '▶ 按 E 進入') +
+            '【' +
+            nearbyTarget.item.label +
+            '】▼'
+          "
+          :label="'互動：' + nearbyTarget.item.label"
+          @click="interactNearby"
+        />
+      </div>
+
+      <div
+        v-if="activeSecret"
+        class="world-rpg-win world-secret-dialog"
+        role="dialog"
+        aria-label="彩蛋秘境故事"
+      >
+        <div>
+          <div class="world-secret-head">
+            <span>✦ {{ activeSecret.label }}</span>
+            <span class="world-secret-homage">{{ activeSecret.homage }}</span>
+          </div>
+          <p class="world-secret-lore">{{ activeSecret.lore }}</p>
+        </div>
+        <UiButton caption="關閉 ▼" label="關閉彩蛋對話" @click="activeSecret = null" />
+      </div>
+    </div>
     <aside class="lobby-scene-stats" aria-label="場景戰鬥資訊">
       <SceneKda
         :value="self?.kda"
