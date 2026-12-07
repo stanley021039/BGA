@@ -1550,9 +1550,22 @@ export function createAttackStage(surface, { readCamera } = {}) {
       set: (value) => blur.set.call(ctx, value * fx.glow),
     });
   function fit() {
-    const viewportWidth = readCamera ? width / 2 : width;
-    const viewportHeight = readCamera ? height / 2 : height;
-    quality = Math.min(1, 1280 / viewportWidth, 900 / viewportHeight) * DEVICE_DETAIL[tier].scale;
+    const cam = readCamera ? readCamera() : null;
+    const viewportWidth = cam?.visWorldW ?? (readCamera ? width / 2 : width);
+    const viewportHeight = cam?.visWorldH ?? (readCamera ? height / 2 : height);
+    const dpr =
+      cam?.dpr ?? Math.min(2, (typeof window === 'object' && window.devicePixelRatio) || 1);
+    const camScale = cam?.scale ?? 1;
+    quality =
+      Math.min(
+        Math.max(1, dpr * camScale),
+        1280 / Math.max(1, viewportWidth),
+        900 / Math.max(1, viewportHeight),
+      ) * DEVICE_DETAIL[tier].scale;
+    if (cam?.visWorldW && cam?.visWorldH) {
+      surface.style.width = `${viewportWidth}px`;
+      surface.style.height = `${viewportHeight}px`;
+    }
     surface.width = Math.max(1, Math.round(viewportWidth * quality));
     surface.height = Math.max(1, Math.round(viewportHeight * quality));
     ctx.setTransform(quality, 0, 0, quality, 0, 0);
@@ -1563,8 +1576,13 @@ export function createAttackStage(surface, { readCamera } = {}) {
       return;
     }
     const camera = readCamera();
-    const x = camera.x * width;
-    const y = camera.y * height;
+    const x = camera.camX ?? camera.x * width;
+    const y = camera.camY ?? camera.y * height;
+    if (camera.visWorldW && camera.visWorldH) {
+      const targetW = `${camera.visWorldW}px`,
+        targetH = `${camera.visWorldH}px`;
+      if (surface.style.width !== targetW || surface.style.height !== targetH) fit();
+    }
     surface.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, surface.width, surface.height);

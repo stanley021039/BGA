@@ -493,11 +493,33 @@
 }
 .arena-camera-world {
   position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.scene-hud-layer {
+  position: fixed;
   inset: 0;
-  &.is-expanded {
-    inset: 0 auto auto 0;
-    width: 200%;
-    height: 200%;
+  pointer-events: none;
+  z-index: 1850;
+}
+.scene-hud-layer .boss-health-hud {
+  transform-origin: top center;
+  transform: scale(var(--hud-scale, 1));
+}
+.scene-hud-layer .mobile-scene-controls {
+  pointer-events: auto;
+  transform-origin: bottom right;
+  transform: scale(var(--hud-scale, 1));
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .scene-hud-layer .boss-health-hud {
+    transform: scale(calc(var(--hud-scale, 1) * 0.85));
+  }
+  .scene-hud-layer .mobile-scene-controls {
+    inset-block-end: max(8px, env(safe-area-inset-bottom));
+    inset-inline-end: max(8px, env(safe-area-inset-right));
+    transform: scale(calc(var(--hud-scale, 1) * 0.85));
   }
 }
 .arena-map-boundary {

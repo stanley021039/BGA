@@ -57,8 +57,26 @@ function createStateStream({
     if (!valid(entry)) return entry.close();
     if (!project) return;
     // A busy channel can change faster than anyone needs to see: within the gap
-    // the view is not even built, and the next sweep sends what waited.
-    if (minGapMs && Date.now() - entry.sentAt < minGapMs) return;
+    // schedule a trailing flush right when the gap expires instead of waiting
+    // for the next sweep tick.
+    const elapsed = Date.now() - entry.sentAt;
+    if (minGapMs && entry.sentAt && elapsed < minGapMs) {
+      if (!entry.trailing) {
+        entry.trailing = setTimeout(
+          () => {
+            entry.trailing = null;
+            if (!entry.closed) send(entry);
+          },
+          Math.max(1, minGapMs - elapsed),
+        );
+        entry.trailing.unref?.();
+      }
+      return;
+    }
+    if (entry.trailing) {
+      clearTimeout(entry.trailing);
+      entry.trailing = null;
+    }
     let view;
     try {
       view = project(entry.room, entry.playerId, entry);
@@ -171,10 +189,15 @@ function createStateStream({
       context,
       tag: null,
       sentAt: 0,
+      trailing: null,
       closed: false,
       close() {
         if (entry.closed) return;
         entry.closed = true;
+        if (entry.trailing) {
+          clearTimeout(entry.trailing);
+          entry.trailing = null;
+        }
         req.off('close', entry.close);
         set.delete(entry);
         if (!set.size && rooms.get(room.code) === set) rooms.delete(room.code);
