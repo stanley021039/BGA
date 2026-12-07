@@ -30,7 +30,10 @@
   padding-block: var(--stitch-space-8);
 }
 
-.vue-lobby.is-continent-mode .vue-lobby-stats {
+.vue-lobby.is-continent-mode .vue-lobby-stats,
+.vue-lobby.is-continent-mode dialog,
+.vue-lobby.is-continent-mode .vue-dialog,
+.vue-lobby.is-continent-mode .ui-dialog {
   pointer-events: auto;
 }
 
