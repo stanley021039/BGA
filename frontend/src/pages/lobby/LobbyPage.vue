@@ -45,6 +45,18 @@ const lobby = useLobbyStore(),
   prefs = usePreferencesStore();
 const continentMode = computed(() => prefs.lobbyMode === 'continent');
 const continentLampsOn = ref(true);
+const hudTopPx = ref(116);
+let headerObserver: ResizeObserver | null = null;
+function syncHeaderClearance() {
+  if (typeof document === 'undefined') return;
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  if (!header) {
+    hudTopPx.value = 116;
+    return;
+  }
+  const rect = header.getBoundingClientRect();
+  hudTopPx.value = Math.max(88, Math.ceil(rect.bottom) + 12);
+}
 const loadDiscoveredSecrets = (): Set<string> => {
   try {
     const raw = localStorage.getItem('ah-continent-secrets');
@@ -182,7 +194,7 @@ const nearbyPromptStyle = computed(() => {
       : item.y - (item.radius || 90) * 0.78 - 28;
   const pt = worldToScreen(item.x, anchorY, cam);
   const left = Math.max(88, Math.min(cam.viewportW - 88, pt.x));
-  const top = Math.max(76, Math.min(cam.viewportH - 72, pt.y));
+  const top = Math.max(hudTopPx.value + 44, Math.min(cam.viewportH - 86, pt.y));
   return { left: left + 'px', top: top + 'px' };
 });
 
@@ -384,12 +396,22 @@ onMounted(() => {
       if (!document.hidden) warmGamePage('gacha');
     });
   document.addEventListener('visibilitychange', syncPageVisibility);
+  window.addEventListener('resize', syncHeaderClearance);
+  syncHeaderClearance();
+  const headerEl = document.querySelector<HTMLElement>('[data-site-header]');
+  if (headerEl && typeof ResizeObserver !== 'undefined') {
+    headerObserver = new ResizeObserver(syncHeaderClearance);
+    headerObserver.observe(headerEl);
+  }
   // Invite links, ?join=1 and a closed-room redirect all land on the join dialog.
   if (joinRequested || params.has('room') || params.has('closedRoom')) void openJoin(joinRequested);
   void entranceOnce();
 });
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', syncPageVisibility);
+  window.removeEventListener('resize', syncHeaderClearance);
+  headerObserver?.disconnect();
+  headerObserver = null;
   disposed = true;
   if (worldToastTimer) clearTimeout(worldToastTimer);
   for (const animation of entrance) animation.cancel();
@@ -691,7 +713,12 @@ onBeforeUnmount(() => {
     <RoomPings />
   </div>
   <Teleport to="body">
-    <div v-if="continentMode" class="world-hud-layer" aria-label="RPG 大陸導覽介面">
+    <div
+      v-if="continentMode"
+      class="world-hud-layer"
+      :style="{ '--world-hud-top': hudTopPx + 'px' }"
+      aria-label="RPG 大陸導覽介面"
+    >
       <div class="world-hud-top-left">
         <div class="world-rpg-win world-region-banner">
           <span class="world-region-title">📍 {{ currentBiome?.label || '豐緣群島海' }}</span>
@@ -713,14 +740,23 @@ onBeforeUnmount(() => {
             :disabled="!lobby.connected"
             @click="backdrop?.openChat()"
           />
+          <UiButton
+            caption="📋 經典列表"
+            label="切換回經典卡牌列表"
+            @click="prefs.setLobbyMode('classic')"
+          />
+        </div>
+        <div v-if="worldToast" class="world-rpg-win world-hud-toast" role="status">
+          {{ worldToast }}
         </div>
       </div>
 
-      <div v-if="worldToast" class="world-rpg-win world-hud-toast" role="status">
-        {{ worldToast }}
-      </div>
-
-      <div class="world-hud-top-right">
+      <div class="world-hud-minimap-dock">
+        <div class="world-minimap-bar">
+          <span class="world-egg-pill">
+            ✨ 彩蛋 {{ discoveredSecrets.size }}/{{ continentSpec.secrets.length }}
+          </span>
+        </div>
         <WorldMinimap
           v-if="backdrop"
           :visitors="lobby.snapshot?.visitors || []"
@@ -730,34 +766,30 @@ onBeforeUnmount(() => {
           :active-rooms-by-type="activeRoomsByType"
           @navigate="(pos) => backdrop?.walkToPercent(pos.x, pos.y)"
         />
-        <div class="world-hud-right-tools">
-          <UiField v-model="flyTarget" class="world-fly-field" label="飛空傳送" control="select">
-            <option value="">🕊️ 飛空傳送 (22館)…</option>
-            <optgroup label="🎮 全部 22 款遊戲與設施">
-              <option v-for="p in continentSpec.portals" :key="p.id" :value="p.id">
-                {{ p.icon || '🏰' }} {{ p.label }}
-              </option>
-            </optgroup>
-            <optgroup label="⚙️ 互動地圖裝置">
-              <option v-for="d in continentSpec.devices" :key="d.id" :value="d.id">
-                {{ d.icon || '⚙️' }} {{ d.label }}
-              </option>
-            </optgroup>
-            <optgroup label="✨ 綠寶石彩蛋秘境">
-              <option v-for="sec in continentSpec.secrets" :key="sec.id" :value="sec.id">
-                ✦ {{ sec.label }}
-              </option>
-            </optgroup>
-          </UiField>
-          <span class="world-egg-pill">
-            ✨ 彩蛋 {{ discoveredSecrets.size }}/{{ continentSpec.secrets.length }}
-          </span>
-          <UiButton
-            caption="📋 經典列表"
-            label="切換回經典卡牌列表"
-            @click="prefs.setLobbyMode('classic')"
-          />
-        </div>
+        <UiField
+          v-model="flyTarget"
+          class="world-fly-field"
+          label="飛空傳送"
+          label-hidden
+          control="select"
+        >
+          <option value="">🕊️ 飛空傳送 (22館)…</option>
+          <optgroup label="🎮 全部 22 款遊戲與設施">
+            <option v-for="p in continentSpec.portals" :key="p.id" :value="p.id">
+              {{ p.icon || '🏰' }} {{ p.label }}
+            </option>
+          </optgroup>
+          <optgroup label="⚙️ 互動地圖裝置">
+            <option v-for="d in continentSpec.devices" :key="d.id" :value="d.id">
+              {{ d.icon || '⚙️' }} {{ d.label }}
+            </option>
+          </optgroup>
+          <optgroup label="✨ 綠寶石彩蛋秘境">
+            <option v-for="sec in continentSpec.secrets" :key="sec.id" :value="sec.id">
+              ✦ {{ sec.label }}
+            </option>
+          </optgroup>
+        </UiField>
       </div>
 
       <div

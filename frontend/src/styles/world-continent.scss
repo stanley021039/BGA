@@ -27,13 +27,29 @@
 
 .vue-lobby.is-continent-mode {
   pointer-events: none;
+  padding-block: var(--stitch-space-8);
+}
+
+.vue-lobby.is-continent-mode .vue-lobby-stats {
+  pointer-events: auto;
 }
 
 .vue-lobby.is-continent-mode .vue-lobby-floor {
   display: none;
 }
 
-/* Nobody Saves the World Comic-Ink x Stitch HUD Windows */
+/* Keep bottom-right online bar clear of bottom-left minimap dock on continent lobby */
+body:has(.vue-lobby.is-continent-mode) .vue-lobby-presence {
+  max-width: min(360px, calc(100vw - 260px));
+}
+
+body.scene-ui-hidden .world-hud-layer {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Nobody Saves the World Comic-Ink x Stitch HUD Windows (Zero-Overlap 4-Corner Layout) */
 .world-hud-layer {
   position: fixed;
   inset: 0;
@@ -53,21 +69,23 @@
   border-radius: 12px;
 }
 
+/* Top-Left: clears site header dynamically via --world-hud-top and stacks vertically so toasts never collide */
 .world-hud-top-left {
   position: fixed;
-  top: 68px;
-  left: 14px;
+  top: var(--world-hud-top, 116px);
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
-  max-width: min(540px, calc(100vw - 220px));
+  max-width: min(460px, calc(100vw - 250px));
 }
 
 .world-region-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   padding: 6px 12px;
 }
 
@@ -85,18 +103,37 @@
 .world-hud-actions {
   pointer-events: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.world-hud-top-right {
+.world-hud-toast {
+  padding: 7px 12px;
+  border-color: var(--stitch-race-annotation-outline);
+  color: var(--stitch-race-annotation-outline);
+  font-weight: 600;
+  max-width: min(420px, calc(100vw - 48px));
+}
+
+/* Bottom-Left: dedicated Minimap + Egg Count + Fast-Travel dock (100% clear of header, SceneKda & presence bar!) */
+.world-hud-minimap-dock {
   position: fixed;
-  top: 68px;
-  right: 14px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 6px;
+  width: 210px;
+}
+
+.world-minimap-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
 }
 
 .world-minimap-frame {
@@ -112,29 +149,21 @@
 
 .world-minimap-canvas {
   display: block;
-  width: 180px;
-  height: 120px;
+  width: 194px;
+  height: 128px;
   border-radius: 6px;
   cursor: crosshair;
 }
 
-.world-hud-right-tools {
-  pointer-events: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
 .world-fly-field {
+  pointer-events: auto;
   margin: 0;
-  max-width: 182px;
+  width: 100%;
 }
 
 .world-egg-pill {
   pointer-events: auto;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border-radius: 10px;
   border: 2.5px solid var(--stitch-artwork-swatch-060e20);
   box-shadow:
@@ -142,19 +171,8 @@
     3px 4px 0 var(--stitch-artwork-swatch-060e20);
   background: color-mix(in srgb, var(--stitch-race-annotation-bg) 94%, transparent);
   color: var(--stitch-artwork-swatch-6ee7b7);
-  font-size: 0.88em;
+  font-size: 0.86em;
   font-weight: 800;
-}
-
-.world-hud-toast {
-  position: fixed;
-  top: 122px;
-  left: 14px;
-  padding: 7px 12px;
-  border-color: var(--stitch-race-annotation-outline);
-  color: var(--stitch-race-annotation-outline);
-  font-weight: 600;
-  max-width: min(420px, calc(100vw - 240px));
 }
 
 @keyframes world-prompt-bob {
@@ -193,17 +211,20 @@
   }
 }
 
+/* Bottom-Center: elevated above bottom-left minimap & bottom-right presence bar */
 .world-secret-dialog {
   position: fixed;
-  bottom: 22px;
+  bottom: 76px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(620px, calc(100vw - 28px));
+  width: min(520px, calc(100vw - 480px));
+  min-width: min(320px, calc(100vw - 24px));
   padding: 12px 16px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
+  z-index: 29;
 }
 
 .world-secret-head {
@@ -330,21 +351,26 @@
   justify-content: flex-end;
 }
 
-@media (max-width: 680px) {
-  .world-hud-top-left {
-    top: 58px;
-    left: 8px;
-    max-width: calc(100vw - 156px);
+@media (max-width: 760px) {
+  body:has(.vue-lobby.is-continent-mode) .vue-lobby-presence {
+    max-width: calc(100vw - 24px);
   }
-  .world-hud-top-right {
-    top: 58px;
-    right: 8px;
+  .world-hud-top-left {
+    left: max(10px, env(safe-area-inset-left));
+    max-width: calc(100vw - 20px);
+    gap: 6px;
+  }
+  .world-hud-minimap-dock {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+    left: max(10px, env(safe-area-inset-left));
+    width: 152px;
   }
   .world-minimap-canvas {
-    width: 126px;
-    height: 84px;
+    width: 136px;
+    height: 90px;
   }
   .world-secret-dialog {
-    bottom: 82px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    width: calc(100vw - 20px);
   }
 }
