@@ -5,8 +5,8 @@
 export const STANDARD_WORLD = { width: 1280, height: 960 };
 export const EXPANDED_WORLD = { width: 2560, height: 1920 };
 export const EXPANDED_VIEW = { width: 1280, height: 720 };
-export const CONTINENT_WORLD = { width: 6400, height: 4400 };
-export const CONTINENT_VIEW = { width: 1280, height: 760 };
+export const CONTINENT_WORLD = { width: 9600, height: 6600 };
+export const CONTINENT_VIEW = { width: 1440, height: 840 };
 export const PORTRAIT_VIEW = { width: 760, height: 570 };
 
 export const SCENE_FOV_MIN = 0.8;
@@ -76,12 +76,14 @@ export function computeSceneCamera(input) {
   const focusPxX = (Math.max(0, Math.min(100, Number.isFinite(rawFx) ? rawFx : 50)) / 100) * worldW;
   const focusPxY = (Math.max(0, Math.min(100, Number.isFinite(rawFy) ? rawFy : 50)) / 100) * worldH;
 
-  const rawCamX =
-    visWorldW >= worldW
+  const rawCamX = isContinent
+    ? focusPxX - visWorldW / 2
+    : visWorldW >= worldW
       ? -(visWorldW - worldW) / 2
       : Math.max(0, Math.min(worldW - visWorldW, focusPxX - visWorldW / 2));
-  const rawCamY =
-    visWorldH >= worldH
+  const rawCamY = isContinent
+    ? focusPxY - visWorldH / 2
+    : visWorldH >= worldH
       ? -(visWorldH - worldH) / 2
       : Math.max(0, Math.min(worldH - visWorldH, focusPxY - visWorldH / 2));
 

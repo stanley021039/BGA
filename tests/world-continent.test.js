@@ -23,9 +23,9 @@ function readRoomGameTypes() {
   return [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
-test('world-continent.json defines all 6 OASIS themes and 6400x4400 Hoenn dimensions', () => {
-  assert.equal(spec.world.width, 6400);
-  assert.equal(spec.world.height, 4400);
+test('world-continent.json defines all 6 OASIS themes and 9600x6600 Hoenn dimensions', () => {
+  assert.equal(spec.world.width, 9600);
+  assert.equal(spec.world.height, 6600);
   assert.equal(spec.world.chunkSize, 512);
 
   const themeIds = new Set(spec.themes.map((t) => t.id));
@@ -72,8 +72,8 @@ test('world-continent.json spaces all 22 portals cleanly to avoid screen clutter
       const b = spec.portals[j];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       assert.ok(
-        dist >= 620,
-        `Portals ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 620px minimum comfortable distance)`,
+        dist >= 1000,
+        `Portals ${a.id} and ${b.id} are too close (${Math.round(dist)}px < 1000px minimum comfortable distance)`,
       );
     }
   }
@@ -135,7 +135,7 @@ test('world-continent-renderer proximity queries and LRU chunk cache eviction wo
   assert.equal(canvases[5].width, 0);
 });
 
-test('computeSceneCamera supports 6400x4400 continent mode across desktop, 4K, and mobile', async () => {
+test('computeSceneCamera supports 9600x6600 continent mode across desktop, 4K, and mobile', async () => {
   const { computeSceneCamera, CONTINENT_WORLD } = await import(cameraUrl);
   for (const [vw, vh] of [
     [1920, 1080],
@@ -154,7 +154,9 @@ test('computeSceneCamera supports 6400x4400 continent mode across desktop, 4K, a
     assert.equal(cam.worldW, CONTINENT_WORLD.width);
     assert.equal(cam.worldH, CONTINENT_WORLD.height);
     assert.equal(cam.panning, true);
-    assert.ok(cam.camX >= 0 && cam.camX <= cam.worldW - cam.visWorldW + 1);
-    assert.ok(cam.camY >= 0 && cam.camY <= cam.worldH - cam.visWorldH + 1);
+    const expectedCenterX = (36.67 / 100) * cam.worldW - cam.visWorldW / 2;
+    const expectedCenterY = (49.17 / 100) * cam.worldH - cam.visWorldH / 2;
+    assert.ok(Math.abs(cam.camX - expectedCenterX) <= 2, 'Character X must stay centered');
+    assert.ok(Math.abs(cam.camY - expectedCenterY) <= 2, 'Character Y must stay centered');
   }
 });

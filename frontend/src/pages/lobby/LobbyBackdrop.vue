@@ -246,7 +246,7 @@ watch(
       if (fresh.length) arrivals.value = new Set([...arrivals.value, ...fresh]);
       if (isContinent.value) {
         const me = value.visitors.find((v) => v.id === value.selfId);
-        if (me) {
+        if (me && !me.moving) {
           focusPoint.x = me.x;
           focusPoint.y = me.y;
           applyCamera();
@@ -698,7 +698,9 @@ defineExpose({
             "
             :message="lobby.speeches[visitor.id]"
             :self="visitor.id === lobby.snapshot?.selfId"
-            :follow-camera="(expanded || cameraPanning) && visitor.id === lobby.snapshot?.selfId"
+            :follow-camera="
+              (isContinent || expanded || cameraPanning) && visitor.id === lobby.snapshot?.selfId
+            "
             @position="moveCamera"
             :reset="lobby.positionReset"
             :snapshot-age-ms="lobby.snapshotAgeMs"

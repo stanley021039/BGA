@@ -10,9 +10,18 @@
 
 .lobby-backdrop.is-continent-stage {
   background: var(--stitch-artwork-preview-bg);
+  overflow: hidden;
+}
+
+.lobby-backdrop.is-continent-stage .lobby-avatar {
+  scale: 1.05;
 }
 
 .arena-camera-world.is-continent {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  will-change: transform;
   background: transparent;
 }
 
@@ -24,7 +33,7 @@
   display: none;
 }
 
-/* Classic 32-bit JRPG x Stitch Double-Bordered HUD Windows */
+/* Nobody Saves the World Comic-Ink x Stitch HUD Windows */
 .world-hud-layer {
   position: fixed;
   inset: 0;
@@ -35,14 +44,13 @@
 
 .world-rpg-win {
   pointer-events: auto;
-  background: color-mix(in srgb, var(--stitch-artwork-preview-bg) 92%, transparent);
-  border: 2px solid var(--stitch-race-finish-light);
+  background: color-mix(in srgb, var(--stitch-artwork-preview-bg) 94%, transparent);
+  border: 3px solid var(--stitch-artwork-swatch-060e20);
   box-shadow:
-    inset 0 0 0 1.5px var(--stitch-race-rock-outline),
-    0 0 0 2px var(--stitch-artwork-swatch-060e20),
-    0 8px 20px color-mix(in srgb, var(--stitch-artwork-swatch-000000) 45%, transparent);
+    inset 0 0 0 2px var(--stitch-race-finish-light),
+    4px 5px 0 var(--stitch-artwork-swatch-060e20);
   color: var(--stitch-artwork-preview-ink);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .world-hud-top-left {
@@ -93,14 +101,13 @@
 
 .world-minimap-frame {
   pointer-events: auto;
-  padding: 4px;
-  border-radius: 10px;
+  padding: 5px;
+  border-radius: 12px;
   background: var(--stitch-artwork-preview-bg);
-  border: 2px solid var(--stitch-race-finish-light);
+  border: 3px solid var(--stitch-artwork-swatch-060e20);
   box-shadow:
-    inset 0 0 0 1.5px var(--stitch-race-rock-outline),
-    0 0 0 2px var(--stitch-artwork-swatch-060e20),
-    0 8px 20px color-mix(in srgb, var(--stitch-artwork-swatch-000000) 45%, transparent);
+    inset 0 0 0 2px var(--stitch-race-finish-light),
+    4px 5px 0 var(--stitch-artwork-swatch-060e20);
 }
 
 .world-minimap-canvas {
@@ -127,13 +134,16 @@
 
 .world-egg-pill {
   pointer-events: auto;
-  padding: 5px 9px;
-  border-radius: 8px;
-  border: 1.5px solid var(--stitch-artwork-swatch-34d399);
-  background: color-mix(in srgb, var(--stitch-race-annotation-bg) 92%, transparent);
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 2.5px solid var(--stitch-artwork-swatch-060e20);
+  box-shadow:
+    inset 0 0 0 1.5px var(--stitch-artwork-swatch-34d399),
+    3px 4px 0 var(--stitch-artwork-swatch-060e20);
+  background: color-mix(in srgb, var(--stitch-race-annotation-bg) 94%, transparent);
   color: var(--stitch-artwork-swatch-6ee7b7);
   font-size: 0.88em;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .world-hud-toast {
