@@ -11,6 +11,7 @@ const props = withDefaults(
     srcset?: string;
     sizes?: string;
     trimCard?: boolean;
+    trackMarker?: boolean;
   }>(),
   { eager: false, srcset: '', sizes: '', trimCard: false },
 );
@@ -26,7 +27,14 @@ watch(
   <span
     class="athlete-art"
     :data-trim-card="trimCard || undefined"
-    :style="{ aspectRatio: trimCard ? `${width - 6}/${height - 12}` : `${width}/${height}` }"
+    :data-track-marker="trackMarker || undefined"
+    :style="{
+      aspectRatio: trackMarker
+        ? '1'
+        : trimCard
+          ? `${width - 6}/${height - 12}`
+          : `${width}/${height}`,
+    }"
   >
     <img
       v-if="!failed && src"
@@ -66,6 +74,18 @@ watch(
   height: calc(100% * 380 / 368);
   max-width: none;
   object-fit: fill;
+}
+.athlete-art[data-track-marker] {
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--stitch-border);
+  border-color: var(--athlete-player-color, var(--stitch-frame));
+  border-width: 2px;
+  border-radius: var(--stitch-radius-pill);
+  background: var(--stitch-surface);
+}
+.athlete-art[data-track-marker] img {
+  object-fit: cover;
 }
 .athlete-art-fallback {
   display: flex;

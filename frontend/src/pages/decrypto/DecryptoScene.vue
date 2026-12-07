@@ -121,7 +121,7 @@ const digitOptions = [
 </script>
 <template>
   <div v-if="s" class="decrypto-scene" :data-phase="s.phase">
-    <div class="decrypto-summary"
+    <div v-if="s.phase !== 'waiting'" class="decrypto-summary"
       ><UiBadge>{{ s.teams[s.myTeam].name }} · {{ observer ? '觀戰視角' : myRole }}</UiBadge
       ><span v-if="s.round">第 {{ s.round }}／8 輪</span
       ><span v-if="s.round === 1">第一輪不截碼</span></div
@@ -136,53 +136,7 @@ const digitOptions = [
         ></li
       ></ol
     >
-    <div class="decrypto-teams decrypto-scoreboards">
-      <UiPanel
-        v-for="(team, t) in s.teams"
-        :key="t"
-        :title="
-          team.name +
-          (observer
-            ? t === s.myTeam
-              ? '（跟隨中）'
-              : ''
-            : t === s.myTeam
-              ? '（本隊）'
-              : '（對手）')
-        "
-        density="compact"
-      >
-        <div class="decrypto-summary"
-          ><UiBadge tone="success">截碼成功 {{ team.interceptions }}／2</UiBadge
-          ><UiBadge tone="danger">溝通失誤 {{ team.failures }}／2</UiBadge></div
-        >
-        <p class="decrypto-members">{{
-          team.members
-            .filter((id) => s.players.some((p) => p.id === id))
-            .map(name)
-            .join('、') || '等待加入'
-        }}</p>
-        <span v-if="s.phase !== 'waiting' && s.phase !== 'finished'"
-          >出題：{{ name(s.encryptors[t]) }} · 猜碼代表：{{ name(s.decoders[t]) }}</span
-        >
-        <UiButton
-          v-if="!observer && s.phase === 'waiting'"
-          :label="t === s.myTeam ? '目前隊伍' : '加入' + team.name"
-          :disabled="
-            !active ||
-            t === s.myTeam ||
-            team.members.filter((id) => s.players.some((p) => p.id === id)).length >= 4
-          "
-          @click="game?.act('team', { team: t })"
-        />
-      </UiPanel>
-    </div>
-    <UiPanel v-if="s.phase === 'waiting'" class="decrypto-waiting" title="準備秘密通訊">
-      <p>4–8 人，兩隊各 2–4 人。每人輪流出題；其他隊友一起討論，由本輪猜碼代表確認答案。</p>
-      <p>房間聊天全桌可見，請勿貼出秘密關鍵詞或密碼。</p>
-      <div id="room-waiting-settings-decrypto"></div>
-    </UiPanel>
-    <template v-else>
+    <template v-if="s.phase !== 'waiting'">
       <UiPanel
         class="decrypto-secret"
         :title="
@@ -407,5 +361,46 @@ const digitOptions = [
         ></details
       >
     </template>
+    <div class="decrypto-teams decrypto-scoreboards">
+      <UiPanel
+        v-for="(team, t) in s.teams"
+        :key="t"
+        :title="
+          team.name +
+          (observer
+            ? t === s.myTeam
+              ? '（跟隨中）'
+              : ''
+            : t === s.myTeam
+              ? '（本隊）'
+              : '（對手）')
+        "
+        density="compact"
+      >
+        <div v-if="s.phase !== 'waiting'" class="decrypto-summary"
+          ><UiBadge tone="success">截碼成功 {{ team.interceptions }}／2</UiBadge
+          ><UiBadge tone="danger">溝通失誤 {{ team.failures }}／2</UiBadge></div
+        >
+        <p class="decrypto-members">{{
+          team.members
+            .filter((id) => s.players.some((p) => p.id === id))
+            .map(name)
+            .join('、') || '等待加入'
+        }}</p>
+        <span v-if="s.phase !== 'waiting' && s.phase !== 'finished'"
+          >出題：{{ name(s.encryptors[t]) }} · 猜碼代表：{{ name(s.decoders[t]) }}</span
+        >
+        <UiButton
+          v-if="!observer && s.phase === 'waiting'"
+          :label="t === s.myTeam ? '目前隊伍' : '加入' + team.name"
+          :disabled="
+            !active ||
+            t === s.myTeam ||
+            team.members.filter((id) => s.players.some((p) => p.id === id)).length >= 4
+          "
+          @click="game?.act('team', { team: t })"
+        />
+      </UiPanel>
+    </div>
   </div>
 </template>

@@ -9,6 +9,7 @@ const props = defineProps<{
   self?: LobbyVisitor;
   connected: boolean;
   skillOnly?: boolean;
+  pickupTime?: number;
 }>();
 const status = computed(() => props.self?.combatStatus);
 const number = (value?: number) => Math.round(value || 0).toLocaleString();
@@ -190,6 +191,43 @@ const temporary = computed<Indicator[]>(() => {
     });
   return [...items, ...newAilments.value];
 });
+const pickupStatuses = computed(() => {
+  const now = props.pickupTime;
+  const effects = props.self?.pickupEffects;
+  if (props.skillOnly || !props.connected || !props.self?.health || !effects || !now) return [];
+  const timed = [
+    { id: 'speed', icon: 'haste', tone: 'success', label: '加速鞋', until: effects.speedUntil },
+    { id: 'shield', icon: 'shield', tone: 'info', label: '護盾球', until: effects.shieldUntil },
+    {
+      id: 'sword',
+      icon: 'attack-up',
+      tone: 'primary',
+      label: '攻擊之劍',
+      until: effects.attackUntil ?? 0,
+    },
+  ] as const;
+  const last = effects.last;
+  const instant = last?.kind === 'health' || last?.kind === 'energy' ? last : null;
+  return [
+    ...timed
+      .filter(({ until }) => until > now)
+      .map(({ id, icon, tone, label, until }) => {
+        const seconds = Math.ceil((until - now) / 1000);
+        return { id, icon, tone, label: label + '剩餘 ' + seconds + ' 秒', text: seconds + ' 秒' };
+      }),
+    ...(instant && instant.until > now
+      ? [
+          {
+            id: instant.kind,
+            icon: instant.kind === 'health' ? 'health-up' : 'regen-up',
+            tone: 'success' as const,
+            label: instant.kind === 'health' ? '已拾取補血包' : '已拾取能量晶石',
+            text: instant.kind === 'health' ? '補血包' : '能量晶石',
+          },
+        ]
+      : []),
+  ];
+});
 const groups = computed(() => [
   { label: '永久加成', items: permanent.value },
   { label: '即時效果', items: temporary.value },
@@ -222,7 +260,9 @@ const groups = computed(() => [
         <div
           v-for="group in groups"
           v-show="
-            group.items.length || (group.label === '即時效果' && connected && status?.guardEnergy)
+            group.items.length ||
+            (group.label === '即時效果' &&
+              (pickupStatuses.length || (connected && status?.guardEnergy)))
           "
           :key="group.label"
           class="scene-effect-group"
@@ -241,6 +281,21 @@ const groups = computed(() => [
             tabindex="0"
             ><UiIcon :name="item.icon"
           /></UiBadge>
+          <template v-if="group.label === '即時效果'">
+            <UiBadge
+              v-for="pickup in pickupStatuses"
+              :key="'pickup-' + pickup.id"
+              :tone="pickup.tone"
+              :title="pickup.label"
+              :aria-label="pickup.label"
+              :data-pickup-status="pickup.id"
+              nowrap
+              data-ui-hint
+              tabindex="0"
+              role="img"
+              ><UiIcon :name="pickup.icon" />{{ pickup.text }}</UiBadge
+            >
+          </template>
           <UiBadge
             v-if="group.label === '即時效果' && connected && status?.guardEnergy"
             tone="info"

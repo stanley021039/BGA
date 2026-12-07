@@ -30,8 +30,5 @@ function status(player: RoomPlayer) {
     panels-open
     media-stage="#lounge-stage"
     ><LoungeStage :title="current?.title" :video="current?.type === 'video'" />
-    <template #help>
-      ><p>房主或管理者可在聊天室的「媒體」點播及調整進度。背景可從上方功能列更換。</p></template
-    >
   </GameRoomPage>
 </template>

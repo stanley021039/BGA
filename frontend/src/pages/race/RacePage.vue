@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import GameRoomPage from '../../components/GameRoomPage.vue';
+import UiLink from '../../components/UiLink.vue';
 import RaceWaiting from './RaceWaiting.vue';
 import RaceCrewDice from './RaceCrewDice.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
@@ -86,24 +87,6 @@ const lessonHref = computed(
         :message="race.settingsError || (race.settingsPending ? '正在儲存…' : '')"
         :error="!!race.settingsError"
     /></template>
-    <template #help
-      ><ol
-        ><li>每隊三輛不同車型，損傷滿兩格暫時失能，可用維修指令恢復；淘汰車不能修復。</li
-        ><li
-          >每輪四顆移動骰，每次出發消耗一顆；各車先行動一次後可滑行一格，每車最多兩次。每輪只可使用一次指令，消耗另一顆骰子。</li
-        ><li
-          >氮氣需要 1–3、甩尾需要 3–5、維修需要 6，直升機可用任意點數。指令與移動使用不同骰子。</li
-        ><li
-          >亮框可選多格目標並預覽路線；公開危險會影響規劃，未公開危險抵達後才揭示，遇到檢定或道路更新重新選路。</li
-        ><li
-          >射擊前方三格，骰面符合車型才命中。第一輪禁止射擊。碰撞後依較大車的車主決定保留或重擲一次。</li
-        ><li
-          >跨越前方道路會接新路並移除後段，落後車輛淘汰。車隊出局後會出現終點；兩隊賽到第五塊道路也會出現終點。</li
-        ><li
-          >每步 90
-          秒；逾時依既有規則自動操作。離席車隊由電腦接手。先抵達終點或最後存活的車隊獲勝。</li
-        ></ol
-      ><a :href="lessonHref">用獨立教學桌練習完整操作 →</a></template
-    >
+    <template #help><UiLink :href="lessonHref" label="練習完整操作" /></template>
   </GameRoomPage>
 </template>

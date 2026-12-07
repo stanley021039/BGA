@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import RoomWaitingTemplate from '../../components/RoomWaitingTemplate.vue';
 import DrawingModePicker from '../../components/DrawingModePicker.vue';
-import MinimalRules from './MinimalRules.vue';
+import UiLink from '../../components/UiLink.vue';
 defineProps<{ observer?: boolean }>();
-const art = new URL('./minimal-waiting.svg', import.meta.url).href;
 </script>
 <template>
   <RoomWaitingTemplate
@@ -11,7 +10,6 @@ const art = new URL('./minimal-waiting.svg', import.meta.url).href;
     title="極簡畫家"
     hero-title="線條已備，等你作畫。"
     description="3–8 人 · 只畫直線與封閉圓"
-    :art="art"
     :facts="[
       { label: '圖形工具', value: '直線、封閉圓' },
       { label: '筆畫上限', value: '40 筆' },
@@ -21,6 +19,6 @@ const art = new URL('./minimal-waiting.svg', import.meta.url).href;
     ><template #mode-picker><DrawingModePicker v-if="!observer" /></template
     ><template #settings
       ><p>本遊戲使用固定規則，無需調整。</p
-      ><details><summary>一分鐘學會極簡畫家</summary><MinimalRules /></details></template
+      ><UiLink href="/rules?game=minimal" label="查看極簡畫家規則" /></template
   ></RoomWaitingTemplate>
 </template>

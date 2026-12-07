@@ -13,6 +13,8 @@ const { racers } = require('../../src/games/second-wind/catalog');
 
 function fixture(component = 'AthleteScene.vue', initialGame = {}) {
   const calls = [];
+  const connection = vue.reactive({ host: false, connected: true, scope: 'test' });
+  let cancelMotion;
   const actions = vue.reactive({
     notice: '',
     pending: false,
@@ -61,7 +63,14 @@ function fixture(component = 'AthleteScene.vue', initialGame = {}) {
   });
   const athlete = {
     game,
-    state: { me: 'a', players: ['a', 'b', 'c'].map((id) => ({ id, name: id })) },
+    state: {
+      me: 'a',
+      players: ['a', 'b', 'c'].map((id) => ({
+        id,
+        name: id,
+        avatar: '/characters/' + id + '.webp',
+      })),
+    },
     ready: true,
     act: (...args) => calls.push(args),
   };
@@ -71,6 +80,10 @@ function fixture(component = 'AthleteScene.vue', initialGame = {}) {
     const m = { exports: {} };
     cache.set(file, m);
     const raw = fs.readFileSync(file, 'utf8');
+    if (file.endsWith('.json')) {
+      m.exports = JSON.parse(raw);
+      return m.exports;
+    }
     const source = file.endsWith('.vue')
       ? compileScript(parse(raw).descriptor, { id: file, inlineTemplate: true }).content
       : raw;
@@ -86,34 +99,49 @@ function fixture(component = 'AthleteScene.vue', initialGame = {}) {
         window,
         document,
         HTMLElement: window.HTMLElement,
+        URL,
+        ResizeObserver: class {
+          observe() {}
+          disconnect() {}
+        },
         require: (id) =>
           // Keep scene actions real without starting the unrelated icon observer.
           id.endsWith('/UiDialog.vue')
             ? { default: DialogStub }
-            : id.endsWith('/engines/ui-widgets.js')
-              ? { default: { icon: () => '' } }
-              : id === 'vue'
-                ? vue
-                : id.includes('stores/second-wind')
-                  ? { useAthleteStore: () => athlete }
-                  : id.includes('stores/party-actions')
-                    ? { usePartyActionsStore: () => actions }
-                    : id.includes('stores/room')
-                      ? { useRoomStore: () => ({ host: false }) }
-                      : id === './art'
-                        ? {
-                            athleteArt: (id, kind = 'portrait') => `/art/${id}-${kind}.webp`,
-                            trackArt: () => '/track.webp',
-                            trackPoint: (p) => ({ left: `${p}%`, top: '17%' }),
-                          }
-                        : id.endsWith('.scss')
-                          ? {}
-                          : load(
-                              path.resolve(
-                                path.dirname(file),
-                                id + (path.extname(id) ? '' : '.ts'),
+            : id.endsWith('/motion-lifetime.js')
+              ? {
+                  motionAllowed: () => true,
+                  watchMotionCancellation: (cancel) => {
+                    cancelMotion = cancel;
+                    return () => {
+                      cancelMotion = undefined;
+                    };
+                  },
+                }
+              : id.endsWith('/engines/ui-widgets.js')
+                ? { default: { icon: () => '' } }
+                : id === 'vue'
+                  ? vue
+                  : id.includes('stores/second-wind')
+                    ? { useAthleteStore: () => athlete }
+                    : id.includes('stores/party-actions')
+                      ? { usePartyActionsStore: () => actions }
+                      : id.includes('stores/room')
+                        ? { useRoomStore: () => connection }
+                        : id === './art'
+                          ? {
+                              athleteArt: (id, kind = 'portrait') => `/art/${id}-${kind}.webp`,
+                              trackArt: () => '/track.webp',
+                              trackPoint: (p) => ({ left: `${p}%`, top: '17%' }),
+                            }
+                          : id.endsWith('.scss')
+                            ? {}
+                            : load(
+                                path.resolve(
+                                  path.dirname(file),
+                                  id + (path.extname(id) ? '' : '.ts'),
+                                ),
                               ),
-                            ),
       },
     );
     return m.exports;
@@ -132,6 +160,8 @@ function fixture(component = 'AthleteScene.vue', initialGame = {}) {
     calls,
     actions,
     dialogState,
+    connection,
+    cancelMotion: () => cancelMotion?.(),
     props,
     dispose: () => {
       app.unmount();
@@ -139,6 +169,134 @@ function fixture(component = 'AthleteScene.vue', initialGame = {}) {
     },
   };
 }
+
+test('the dice popup animates fresh events, clears on motion cancellation, and keeps history', async () => {
+  const calls = [];
+  const prototype = window.Element.prototype;
+  const original = prototype.animate;
+  prototype.animate = function (_frames, timing) {
+    const call = {
+      id: this.getAttribute('data-athlete-die-popup'),
+      duration: timing.duration,
+      cancelled: false,
+    };
+    calls.push(call);
+    return {
+      finished: new Promise(() => {}),
+      cancel: () => {
+        call.cancelled = true;
+      },
+    };
+  };
+  const first = { id: 1, type: 'die', playerId: 'a', value: 4, at: Date.now() };
+  const next = { id: 2, type: 'reroll', playerId: 'a', value: 6, at: Date.now() };
+  const f = fixture('AthleteScene.vue', { events: [first] });
+  try {
+    assert.equal(f.host.querySelector('[data-athlete-die="1"]').getAttribute('aria-label'), '4 點');
+    assert.equal(f.host.querySelector('.athlete-dice-popup'), null);
+    assert.equal(calls.length, 0);
+    f.game.events = [first, { ...next, at: Date.now() }];
+    await vue.nextTick();
+    await vue.nextTick();
+    await vue.nextTick();
+    assert.equal(
+      f.host.querySelector('[data-athlete-die-popup="2"]').getAttribute('aria-label'),
+      '6 點',
+    );
+    assert.deepEqual(
+      calls.map(({ id, duration }) => [id, duration]),
+      [['2', 650]],
+    );
+    assert.match(f.host.textContent, /作廢重擲/);
+    f.cancelMotion();
+    assert.equal(calls[0].cancelled, true);
+    await vue.nextTick();
+    assert.equal(f.host.querySelector('.athlete-dice-popup'), null);
+    f.connection.connected = false;
+    await vue.nextTick();
+    f.game.events = [first, next, { ...first, id: 3, value: 2 }];
+    f.connection.connected = true;
+    await vue.nextTick();
+    assert.equal(calls.length, 1);
+    assert.equal(f.host.querySelector('.athlete-dice-popup'), null);
+    assert.equal(f.host.querySelector('[data-athlete-die="3"]').getAttribute('aria-label'), '2 點');
+  } finally {
+    f.dispose();
+    if (original) prototype.animate = original;
+    else delete prototype.animate;
+  }
+});
+
+test('fresh public power events are announced and old events never open a popup', async () => {
+  const power = { id: 1, type: 'power', text: 'Hopfrog 獲得一次額外回合', at: Date.now() };
+  const f = fixture('AthleteScene.vue', { events: [power] });
+  try {
+    assert.equal(f.host.querySelector('.athlete-power-popup'), null);
+    f.game.events = [power, { ...power, id: 2, text: 'Diva 交換位置' }];
+    await vue.nextTick();
+    await vue.nextTick();
+    assert.match(
+      f.host.querySelector('.athlete-power-popup[role="status"]').textContent,
+      /Diva 交換位置/,
+    );
+    assert.doesNotMatch(f.host.querySelector('.athlete-power-popup').textContent, /Hopfrog/);
+    f.connection.connected = false;
+    await vue.nextTick();
+    assert.equal(f.host.querySelector('.athlete-power-popup'), null);
+  } finally {
+    f.dispose();
+  }
+});
+
+test('the track advances one space at a time and shows the current race podium', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const racer = {
+    id: 'piece',
+    racerId: 'penguin',
+    playerId: 'a',
+    position: 5,
+    copiedPowers: [],
+    tripped: false,
+    finished: false,
+    eliminated: false,
+  };
+  const f = fixture('AthleteScene.vue', { phase: 'racing', race: 1, racers: [racer] });
+  try {
+    const at = Date.now();
+    f.game.racers = [{ ...racer, position: 8 }];
+    f.game.events = [{ id: 1, type: 'move', racer: racer.id, from: 5, to: 8, at }];
+    await vue.nextTick();
+    for (const cell of [5, 6, 7, 8]) {
+      assert.match(
+        f.host.querySelector('.athlete-track-cell').getAttribute('aria-label'),
+        new RegExp('^' + cell + ' 格'),
+      );
+      t.mock.timers.tick(230);
+      await vue.nextTick();
+    }
+    f.game.phase = 'race-result';
+    f.game.results = [
+      {
+        race: 1,
+        ranking: [
+          { rank: 1, playerId: 'b', racerId: 'understudy', points: 3 },
+          { rank: 2, playerId: 'c', racerId: 'penguin', points: 1 },
+        ],
+        scores: {},
+        reason: '前兩名已抵達',
+      },
+    ];
+    f.game.events = [...f.game.events, { id: 2, type: 'race-end', at }];
+    await vue.nextTick();
+    await vue.nextTick();
+    assert.match(
+      f.host.querySelector('.athlete-dice-popup').textContent,
+      /第 1 場結果.*第 3 名.*Penguin（依結束位置）/s,
+    );
+  } finally {
+    f.dispose();
+  }
+});
 
 test('illustrated draft retains its guarded action and own secret choice stays locked', async () => {
   const f = fixture();
@@ -374,7 +532,7 @@ test('crowded track bounds portraits while the complete racer list remains reada
       f.host.querySelector('.athlete-stack-trigger').getAttribute('aria-label'),
       '第5格（4位）',
     );
-    assert.equal(f.host.querySelector('.athlete-track-scroll').getAttribute('tabindex'), '0');
+    assert.ok(f.host.querySelector('.athlete-track[aria-label="完整賽道"]'));
   } finally {
     f.dispose();
   }
@@ -428,7 +586,7 @@ test('score groups show names, points and original remaining racers; roll button
   }
 });
 
-test('header order follows the real draft and action seat, and racer details precede the board collapsed', async () => {
+test('the race action and board precede collapsed team and racer details', async () => {
   const f = fixture();
   try {
     f.game.draftOrder = ['c', 'b', 'a', 'a', 'b', 'c'];
@@ -458,10 +616,10 @@ test('header order follows the real draft and action seat, and racer details pre
     assert.equal(f.host.querySelector('#athlete-racer-details').style.display, 'none');
     const headings = [...f.host.querySelectorAll('h2')].map((h) => h.textContent.trim());
     assert.deepEqual(headings.slice(0, 4), [
+      '曲折賽道',
       '等待 b 行動',
       '積分與隊伍',
       '本場角色與能力',
-      '曲折賽道',
     ]);
     f.host.querySelector('button[aria-label="展開本場角色與能力"]').click();
     await vue.nextTick();
@@ -472,7 +630,10 @@ test('header order follows the real draft and action seat, and racer details pre
     assert.equal(f.host.querySelector('[aria-current="step"]').textContent, 'a');
     const decision = f.host.querySelector('.athlete-action-slot');
     assert.match(decision.querySelector('[data-kind="prompt"]').textContent, /選擇能力/);
-    assert.equal(f.host.querySelector('h2').textContent.trim(), '請選擇能力效果');
+    assert.equal(
+      f.host.querySelector('.athlete-race-control h2').textContent.trim(),
+      '請選擇能力效果',
+    );
   } finally {
     f.dispose();
   }
@@ -506,7 +667,15 @@ test('pending and uncertain action notices persist and render a real same-operat
     const notice = f.host.querySelector('[data-density="action"] .ui-notice');
     assert.equal(notice.hidden, false);
     assert.match(notice.textContent, /正在送出/);
-    assert.match(f.host.querySelector('.athlete-position-list').textContent, /Penguin/);
+    assert.match(
+      f.host.querySelector('.athlete-track-cell').getAttribute('aria-label'),
+      /8 格.*Penguin/,
+    );
+    assert.equal(f.host.querySelector('.athlete-position-list'), null);
+    assert.equal(
+      f.host.querySelector('.athlete-piece img').getAttribute('src'),
+      '/art/penguin-portrait.webp',
+    );
     f.actions.pending = false;
     f.actions.canRetry = true;
     f.actions.notice = '操作結果尚未確認';

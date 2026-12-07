@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 import RoomWaitingAction from './RoomWaitingAction.vue';
+import RoomWaitingCover from './RoomWaitingCover.vue';
+import type { GameType } from '../contracts/room';
 import '../styles/room-waiting-template.scss';
 defineProps<{
-  type: string;
+  type: GameType;
   title: string;
   description: string;
   heroTitle?: string;
   heroDescription?: string;
-  art?: string;
-  // Smaller copies for the narrow layout, where the art is at most 96px tall.
-  artSrcset?: string;
-  artSizes?: string;
-  artAlt?: string;
   facts: readonly { label: string; value: string }[];
   notice?: string;
   flow?: boolean;
@@ -32,18 +29,7 @@ const heading = useId();
       ><slot name="mode-picker"
     /></div>
     <header class="vue-waiting-hero">
-      <div
-        class="vue-waiting-art"
-        :role="!art ? 'img' : undefined"
-        :aria-label="!art ? artAlt || title + '遊戲插畫' : undefined"
-        ><slot name="art"
-          ><img
-            v-if="art"
-            :src="art"
-            :srcset="artSrcset"
-            :sizes="artSrcset ? artSizes : undefined"
-            :alt="artAlt || title + '遊戲插畫'" /></slot
-      ></div>
+      <div class="vue-waiting-art"><RoomWaitingCover :type="type" /></div>
       <div class="vue-waiting-hero-copy"
         ><h1 :id="heading">{{ heroTitle || title }}</h1
         ><p>{{ heroDescription || description }}</p

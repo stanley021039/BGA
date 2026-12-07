@@ -6,7 +6,6 @@ import { readBluffSnapshot } from '../../contracts/bluff';
 import type { RoomPlayer } from '../../contracts/room';
 import GameRoomPage from '../../components/GameRoomPage.vue';
 import BluffScene from './BluffScene.vue';
-import BluffRules from './BluffRules.vue';
 const room = useRoomStore(),
   bluff = useBluffStore(),
   state = computed(() => bluff.state);
@@ -64,6 +63,5 @@ function status(player: RoomPlayer) {
     <BluffScene v-if="state" :key="room.scope" /><section v-else class="vue-game-panel"
       ><h1>正在讀取瞎掰王房間…</h1></section
     >
-    <template #help><BluffRules /></template>
   </GameRoomPage>
 </template>

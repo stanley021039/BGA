@@ -8,6 +8,79 @@ const { test } = require('node:test'),
 const vue = require('../node_modules/vue'),
   ts = require('../node_modules/typescript'),
   { parse, compileScript } = require('../node_modules/vue/compiler-sfc');
+test('voice-party selection survives a same-round snapshot and locks only after confirmation', async () => {
+  const room = vue.reactive({
+    busy: false,
+    snapshot: {
+      code: 'ABCDEF',
+      roundId: 'first',
+      me: 'guesser',
+      actorId: 'performer',
+      phase: 'guessing',
+      myGuesses: [],
+      submissions: 0,
+      players: [],
+    },
+    command: async (route, payload) => {
+      calls.push([route, payload.action, payload.option, payload.roundId]);
+      if (!accept) return false;
+      room.snapshot = { ...room.snapshot, myGuesses: [payload.option] };
+      return true;
+    },
+  });
+  const calls = [];
+  let accept = false;
+  const file = path.resolve(__dirname, '../src/pages/voice-party/VoicePartyScene.vue');
+  const script = compileScript(parse(fs.readFileSync(file, 'utf8')).descriptor, {
+    id: 'voice-party-selection',
+  }).content;
+  const module = { exports: {} };
+  vm.runInNewContext(
+    ts.transpileModule(script, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+    withEngineImports({
+      module,
+      exports: module.exports,
+      crypto: { randomUUID: () => 'synthetic-request' },
+      require: (id) =>
+        id === 'vue'
+          ? vue
+          : id.includes('stores/room')
+            ? { useRoomStore: () => room }
+            : id.endsWith('action-sounds')
+              ? { playActionFeedback() {} }
+              : {},
+    }),
+  );
+  const scope = vue.effectScope();
+  try {
+    const scene = scope.run(() =>
+      module.exports.default.setup({ type: 'drama-bar' }, { expose() {} }),
+    );
+    scene.selected.value = 0;
+    room.snapshot = { ...room.snapshot, submissions: 1 };
+    await vue.nextTick();
+    assert.equal(scene.selected.value, 0);
+    await scene.guess();
+    assert.equal(scene.selected.value, 0, 'a failed lock preserves the selected option');
+    accept = true;
+    await scene.guess();
+    assert.deepEqual(calls, [
+      ['action', 'guess', 0, 'first'],
+      ['action', 'guess', 0, 'first'],
+    ]);
+    assert.equal(scene.selected.value, null);
+    assert.equal(scene.canGuess.value, false);
+    scene.selected.value = 2;
+    room.snapshot = { ...room.snapshot, roundId: 'second', myGuesses: [] };
+    await vue.nextTick();
+    assert.equal(scene.selected.value, null);
+    assert.equal(scene.canGuess.value, true);
+  } finally {
+    scope.stop();
+  }
+});
 test('mode cards share the actual queued settings and preserve host/busy guards', () => {
   const game = vue.reactive({
       editable: true,

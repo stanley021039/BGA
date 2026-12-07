@@ -23,6 +23,37 @@ import '../../styles/lobby-create.scss';
 const lobby = useLobbyStore(),
   session = useSessionStore();
 const self = computed(() => lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId));
+const pickupTime = ref(0);
+const pageVisible = ref(!document.hidden);
+let pickupReceivedAt = 0;
+function syncPageVisibility() {
+  pageVisible.value = !document.hidden;
+}
+watch(
+  [() => lobby.snapshot, () => lobby.connected, pageVisible],
+  ([snapshot, connected, visible], [previousSnapshot], cleanup) => {
+    if (snapshot !== previousSnapshot) pickupReceivedAt = performance.now();
+    const effects = self.value?.pickupEffects;
+    if (!snapshot || !connected || !self.value?.health || !effects || !visible) return;
+    const deadline = Math.max(
+      effects.speedUntil,
+      effects.shieldUntil,
+      effects.attackUntil ?? 0,
+      effects.last?.until ?? 0,
+    );
+    const receivedAt = pickupReceivedAt;
+    const serverTime = snapshot.serverNow + lobby.snapshotAgeMs;
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      const now = serverTime + performance.now() - receivedAt;
+      pickupTime.value = now;
+      if (now < deadline) timer = setTimeout(update, Math.min(250, deadline - now));
+    }
+    update();
+    cleanup(() => clearTimeout(timer));
+  },
+  { immediate: true },
+);
 const entryNoticeKey = ref(0);
 const npcMinimized = ref(false);
 watch(
@@ -142,11 +173,13 @@ async function entranceOnce() {
 }
 watch(() => lobby.snapshot, entranceOnce);
 onMounted(() => {
+  document.addEventListener('visibilitychange', syncPageVisibility);
   // Invite links, ?join=1 and a closed-room redirect all land on the join dialog.
   if (joinRequested || params.has('room') || params.has('closedRoom')) void openJoin(joinRequested);
   void entranceOnce();
 });
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', syncPageVisibility);
   disposed = true;
   for (const animation of entrance) animation.cancel();
 });
@@ -154,7 +187,12 @@ onBeforeUnmount(() => {
 <template>
   <div ref="scene" class="vue-lobby">
     <div class="vue-lobby-stats">
-      <SceneKda :value="self?.kda" :self="self" :connected="lobby.connected" />
+      <SceneKda
+        :value="self?.kda"
+        :self="self"
+        :connected="lobby.connected"
+        :pickup-time="pickupTime"
+      />
     </div>
     <div class="vue-lobby-floor" aria-hidden="true"></div>
     <div class="library-heading"
@@ -171,7 +209,7 @@ onBeforeUnmount(() => {
           @click="backdrop?.openChat()" /><LobbyBackgroundPicker compact /><UiLink
           href="/gacha"
           label="獎勵抽卡機"
-          icon="gift"
+          icon="gift" /><UiLink href="/rules" label="遊戲規則" icon="book"
       /></template>
     </GameCarousel>
     <LobbyBackdrop ref="backdrop" /><StatusSlot
@@ -414,7 +452,12 @@ onBeforeUnmount(() => {
   </div>
   <Teleport to="body">
     <aside class="lobby-scene-stats" aria-label="場景戰鬥資訊">
-      <SceneKda :value="self?.kda" :self="self" :connected="lobby.connected" />
+      <SceneKda
+        :value="self?.kda"
+        :self="self"
+        :connected="lobby.connected"
+        :pickup-time="pickupTime"
+      />
     </aside>
     <aside class="lobby-scene-npc" aria-label="場景夥伴管理">
       <UiPanel density="hud" tone="translucent">

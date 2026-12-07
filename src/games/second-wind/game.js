@@ -115,6 +115,9 @@ class SecondWindGame {
       type,
       text,
       ...data,
+      ...(['die', 'reroll', 'power', 'move', 'warp', 'trip', 'recover', 'race-end'].includes(type)
+        ? { at: Date.now() }
+        : {}),
       ...(racer ? { playerId: racer.playerId, racerId: racer.racerId } : {}),
     });
     s.events = s.events.slice(-100);
@@ -459,9 +462,12 @@ class SecondWindGame {
     base.startPower(this, r, p);
     const s = this.state,
       others = this.active().filter((o) => o.id !== r.id);
-    if (p === 'speed-demon' && others.length && others.every((o) => r.position - o.position >= 4))
+    if (p === 'speed-demon' && others.length && others.every((o) => r.position - o.position >= 4)) {
+      this.emit('power', 'Speed Demon 超前至少四格，觸發自我淘汰', { racer: r.id });
       this.eliminate(r);
+    }
     if (p === 'spoilsport' && others.length && others.every((o) => o.position - r.position >= 5)) {
+      this.emit('power', 'Spoilsport 獲得三分並取消本場', { racer: r.id });
       this.score(r, 3);
       this.endRace('Spoilsport 取消本場');
     }
@@ -505,8 +511,10 @@ class SecondWindGame {
     }
     if (p === 'soulmate') {
       const target = this.racer(r.soulmate);
-      if (target && alive(target) && Math.abs(target.position - r.position) <= 5)
+      if (target && alive(target) && Math.abs(target.position - r.position) <= 5) {
+        this.emit('power', 'Soulmate 傳送到搭檔所在格', { racer: r.id });
         this.enqueue({ kind: 'warp', targets: { [r.id]: target.position } });
+      }
     }
   }
   main(r) {
@@ -593,6 +601,7 @@ class SecondWindGame {
     if (step.reroll) {
       this.emit('reroll', byId[r.racerId].name + ' 的 6 作廢，Party Pooper 前進後重擲', {
         racer: r.id,
+        value: 6,
       });
       // Fixed six + Party Pooper cannot resolve: do not generate an endless queue.
       if (s.fixed[r.playerId] === 6) {
@@ -1111,9 +1120,14 @@ class SecondWindGame {
     if (
       p === 'hopfrog' &&
       this.active().some((o) => o.id !== r.id && o.position === r.position + 1)
-    )
+    ) {
       s.context.extra = true;
-    if (p === 'the-hose') this.enqueue({ kind: 'die', racer: r.id, purpose: 'hose' });
+      this.emit('power', 'Hopfrog 獲得一次額外回合', { racer: r.id });
+    }
+    if (p === 'the-hose') {
+      this.emit('power', 'The Hose 擲骰決定推進效果', { racer: r.id });
+      this.enqueue({ kind: 'die', racer: r.id, purpose: 'hose' });
+    }
     if (p === 'switcharoo')
       this.ask(
         r,
@@ -1324,6 +1338,16 @@ class SecondWindGame {
       return;
     }
     if (value === 'skip') return;
+    const effect = {
+      understudy: 'Understudy 複製角色能力',
+      trip: 'Kingtripper 絆倒領先者',
+      swap: 'Diva 交換位置',
+      kraken: 'Kraken 吸引所有對手並絆倒',
+      tail: 'Tail 傳送到前方角色後一格',
+      control: 'Switcharoo 交換角色控制權',
+      'athlete-warp': 'Magical Athlete 傳送並絆倒同格對手',
+    }[p.kind];
+    if (r && effect) this.emit('power', effect, { racer: r.id });
     if (p.kind === 'understudy') {
       r.copiedPowers = [this.racer(value).racerId];
       r.understudied = true;

@@ -145,7 +145,6 @@ onBeforeUnmount(() => {
     "
     hero-title="朋友到齊，默契就位。"
     description="一起選題、回答，看看誰與你最同頻。"
-    art="/assets/playful/game-majority.svg"
     :facts="[
       {
         label: s.tournament ? '淘汰賽規模' : '本局題數',

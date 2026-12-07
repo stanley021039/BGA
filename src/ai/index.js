@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { assertRecordCapacity } = require('../rooms/membership');
 const { TOPICS } = require('../games/majority-questions');
 const { sketchFor, hasSketch } = require('./sketches');
 const adapters = new Map(),
@@ -28,10 +29,12 @@ function botSupport(room) {
   if (!adapter) return { supported: false, canAdd: false };
   const count =
     type === 'poker' ? room.players.length : room.players.filter((p) => !p.kicked).length;
+  const addCount = room.testBotCount?.() ?? 1;
   return {
     supported: true,
     canAdd:
-      count < (type === 'quacks' ? room.max : adapter.maxPlayers) &&
+      addCount > 0 &&
+      count + addCount <= (type === 'quacks' ? room.max : adapter.maxPlayers) &&
       (![
         'gift',
         'trpg',
@@ -48,10 +51,11 @@ function botSupport(room) {
       ].includes(type) ||
         ['waiting', 'finished'].includes(room.phase)),
     maxPlayers: type === 'quacks' ? room.max : adapter.maxPlayers,
+    addCount,
     label: '本機測試 AI',
   };
 }
-function addTestBot(room) {
+function addTestBot(room, { fillTeams = false } = {}) {
   const support = botSupport(room);
   if (!support.supported) throw Error('此遊戲尚未提供測試 AI');
   if (!support.canAdd)
@@ -73,9 +77,16 @@ function addTestBot(room) {
         ? '本局已開始，請等待下一局再加入 AI'
         : '房間已滿',
     );
+  const count = fillTeams ? support.addCount : 1;
+  if (count > 1) assertRecordCapacity(room, count);
+  const added = [];
   let number = 1;
-  while (room.players.some((p) => !p.kicked && p.name === `測試 AI ${number}`)) number++;
-  return room.add(`測試 AI ${number}`, true);
+  while (added.length < count) {
+    while (room.players.some((p) => !p.kicked && p.name === `測試 AI ${number}`)) number++;
+    added.push(room.add(`測試 AI ${number}`, true));
+    number++;
+  }
+  return added[0];
 }
 const action = (id, name, data = {}) => ({
   actor: id,

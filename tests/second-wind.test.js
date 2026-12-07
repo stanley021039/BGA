@@ -130,7 +130,8 @@ test('secret selection locks without exposing other choices and reveals simultan
   assert.throws(() => act(game, 'one', { type: 'roll' }), { code: 'INVALID_PHASE' });
 });
 
-test('invalid/stale/out-of-turn operations preserve revision, deck, rolls and future randomness', () => {
+test('invalid/stale/out-of-turn operations preserve revision, deck, rolls and future randomness', (t) => {
+  t.mock.method(Date, 'now', () => 1796486400000);
   const game = make(),
     control = make();
   assert.throws(() => game.act('outsider', { type: 'roll' }, 0), { code: 'NOT_SEATED' });

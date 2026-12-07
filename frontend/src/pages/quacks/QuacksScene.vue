@@ -5,7 +5,7 @@ import { useRoomStore } from '../../stores/room';
 import { useAchievementsStore } from '../../stores/achievements';
 import QuacksPlay from './QuacksPlay.vue';
 import QuacksReserves from './QuacksReserves.vue';
-import QuacksWaitingHero from './QuacksWaitingHero.vue';
+import QuacksRoomWaiting from './QuacksRoomWaiting.vue';
 import QuacksPot from './QuacksPot.vue';
 import QuacksCommands from './QuacksCommands.vue';
 import QuacksGlyph from './QuacksGlyph.vue';
@@ -17,7 +17,6 @@ import QuacksFlask from './QuacksFlask.vue';
 import QuacksWitches from './QuacksWitches.vue';
 import QuacksEffects from './QuacksEffects.vue';
 import UiButton from '../../components/UiButton.vue';
-import RoomWaitingAction from '../../components/RoomWaitingAction.vue';
 import UiDialog from '../../components/UiDialog.vue';
 import UiField from '../../components/UiField.vue';
 import UiTabs from '../../components/UiTabs.vue';
@@ -190,31 +189,20 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section
-    class="vue-game-panel vue-quacks-stage"
-    :class="{ 'is-waiting': state.phase === 'waiting', 'has-board': boardVisible }"
-  >
-    <section v-if="state.phase === 'waiting'" class="vue-quacks-waiting-layout">
-      <RoomWaitingAction
-        :action="
-          room.gameManager
-            ? {
-                href: booksReady ? '#room-waiting-start-quacks' : '#quacks-waiting-books',
-                label: booksReady ? '前往開局' : '前往藥材書',
-              }
-            : undefined
-        "
-      />
-      <div class="vue-quacks-waiting-game">
-        <h1>郎中闖江湖</h1>
-        <QuacksWaitingHero art-only />
-      </div>
-      <section class="vue-waiting-settings" aria-label="房間設定">
-        <h2>房間設定</h2>
-        <div id="room-waiting-settings-quacks" class="vue-waiting-settings-target"></div>
-      </section>
-    </section>
-    <template v-else>
+  <QuacksRoomWaiting
+    v-if="state.phase === 'waiting'"
+    :state="state"
+    :quick-action="
+      room.gameManager
+        ? {
+            href: booksReady ? '#room-waiting-start-quacks' : '#quacks-waiting-books',
+            label: booksReady ? '前往開局' : '前往藥材書',
+          }
+        : undefined
+    "
+  />
+  <template v-else>
+    <section class="vue-game-panel vue-quacks-stage" :class="{ 'has-board': boardVisible }">
       <div
         class="vue-quacks-board-space"
         :class="{
@@ -439,8 +427,8 @@ onBeforeUnmount(() => {
           /><a v-if="achievementNotice" href="/achievements">查看收藏冊</a></div
         >
       </footer>
-    </template>
-  </section>
+    </section>
+  </template>
   <UiDialog
     ref="tools"
     :title="title"
