@@ -105,6 +105,23 @@ test('the first hit of each direct attack misses after the target escapes its ex
   controlled.advance(850);
   assert.ok(!controlled.points[1].frenzy);
 });
+test('Hostile Takeover hits in its expanded fan and can still be dodged', () => {
+  for (const effect of ['hostile_takeover', 'hostile_takeover_alt']) {
+    const f = fixture(effect, [
+      { id: 'a', x: 20, y: 50 },
+      { id: 'b', x: 90, y: 81 },
+      { id: 'c', x: 99, y: 50 },
+      { id: 'd', x: 90, y: 83 },
+    ]);
+    f.advance(849);
+    assert.ok(!f.points[1].frenzy);
+    f.points[3].y = 86;
+    f.advance(850);
+    assert.ok(f.points[1].frenzy, effect);
+    assert.ok(!f.points[2].frenzy, 'outside maximum range');
+    assert.ok(!f.points[3].frenzy, 'left the fan before it hit');
+  }
+});
 test('a reflected hit can be outrun while staying in the match', () => {
   const combat = createSceneCombat(() => 0.5);
   const timeline = createAttackTimeline(combat);
@@ -854,7 +871,8 @@ test('hook pulls only its first hit and respects solid cover', () => {
 test('five tops stay at the cast center and can hit once per movement phase', () => {
   const f = fixture('orbiting_tops', [
     { id: 'a', x: 20, y: 50 },
-    { id: 'b', x: 20, y: 32 },
+    { id: 'b', x: 20, y: 35.5 },
+    { id: 'c', x: 20, y: 32 },
   ]);
   const caster = f.points[0];
   f.advance(300);
@@ -871,6 +889,7 @@ test('five tops stay at the cast center and can hit once per movement phase', ()
     ['outbound', 'orbit'],
   );
   assert.equal(caster.energy, 18);
+  assert.equal(f.points[2].health, f.points[2].maxHealth);
   const health = f.points[1].health;
   f.advance(1900);
   assert.equal(f.points[1].health, health);

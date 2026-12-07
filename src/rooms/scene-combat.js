@@ -1108,13 +1108,24 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       clearDeath(actor, time);
     }
   }
-  function view(actor, includeStatus = false) {
+  function view(actor, includeStatus = false, ownedByViewer = includeStatus) {
     const time = actor.combatAt || 0;
     const living = actor.health > 0;
     const guanyin = living && time < (actor.guanyinUntil || 0);
     const guardFullUntil = Math.max(actor.shieldUntil || 0, actor.excaliburUntil || 0);
     const guardUntil = Math.max(guardFullUntil, actor.shieldResidualUntil || 0);
+    const identityHint =
+      ownedByViewer && living
+        ? actor.kind === 'clone'
+          ? 'clone'
+          : actor.mimicAppearance
+            ? 'disguise'
+            : actor.shadowClones?.length
+              ? 'original'
+              : null
+        : null;
     return {
+      ...(identityHint ? { identityHint } : {}),
       ...(includeStatus
         ? {
             combatStatus: {

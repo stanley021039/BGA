@@ -27,8 +27,7 @@ function equationAim(self, point, aspect) {
 // Aim comes from the nearest live actor, never a client-supplied target list.
 function inAttackArea(self, aim, actor, effect, aspect, override) {
   const area = override || areas.get(attackKind(effect));
-  const range =
-    override?.range ?? (isAreaAttack(effect) ? rules.areaAttackRange : rules.attackRange);
+  const range = area?.range ?? (isAreaAttack(effect) ? rules.areaAttackRange : rules.attackRange);
   const divisor = Math.max(1, aspect);
   const x = ((actor.x - self.x) * aspect) / divisor,
     y = (actor.y - self.y) / divisor;
@@ -129,8 +128,9 @@ function selectAttackTargets(self, actors, effect, aspect, fixedAim) {
     ].includes(effect)
   )
     return [self];
+  const area = areas.get(effect);
   const range =
-    isAreaAttack(effect) || effect === 'zero_equation' ? rules.areaAttackRange : rules.attackRange;
+    area?.range ?? (area || effect === 'zero_equation' ? rules.areaAttackRange : rules.attackRange);
   const lockedTarget = [
     'gate_of_heroes',
     'shaohua_devour',
@@ -153,7 +153,6 @@ function selectAttackTargets(self, actors, effect, aspect, fixedAim) {
         sceneDistance(self, a, aspect) - sceneDistance(self, b, aspect) || a.id.localeCompare(b.id),
     );
   if (!nearby.length) return [];
-  const area = areas.get(effect);
   if (!area || effect === 'gate_of_heroes')
     return (
       fixedAim

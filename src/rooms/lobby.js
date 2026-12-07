@@ -28,12 +28,16 @@ const { createSceneCombat, authorSpeed } = require('./scene-combat');
 const { createAttackTimeline } = require('./attack-timeline');
 const { mineProjection } = require('./fur-mines');
 const { createFrenzyDriver } = require('./frenzy-driver');
-const { sceneWalkWithSpeed } = require('../../frontend/src/engines/scene-path.js');
+const {
+  isSceneEdge,
+  sceneEdgeTarget,
+  sceneWalkWithSpeed,
+} = require('../../frontend/src/engines/scene-path.js');
 const { randomBytes } = require('node:crypto');
 const { botSettings, createBotDriver } = require('./scene-bots');
 const { bosses: bossCatalog, bossFor, sealedAbilities } = require('./scene-bosses');
 const { createBossCombat, abilityFor } = require('./boss-combat');
-const { copiedBossId, noteCopiedHit } = require('./copied-boss');
+const { copiedBossId, copiedAttackAims, noteCopiedHit } = require('./copied-boss');
 const { createBossRewards } = require('./boss-rewards');
 const bossPassives = require('./boss-passives');
 const { advancePhaseBursts } = require('./boss-phases');
@@ -438,18 +442,24 @@ function createLobby(
       return;
     }
     try {
-      attack(
-        { id: actor.id },
-        {
-          requestId: 'copy-' + randomBytes(12).toString('hex'),
-          slot: ability.slot,
-          effect: ability.id,
-          aspectRatio: cast.aspectRatio,
-          aim: cast.aim,
-        },
-        undefined,
-        cast,
-      );
+      const aims = copiedAttackAims(actor, cast.aim, cast.aspectRatio, ability);
+      if (attacks.length + aims.length > 40) {
+        ability.cancelled = true;
+        return;
+      }
+      for (const aim of aims)
+        attack(
+          { id: actor.id },
+          {
+            requestId: 'copy-' + randomBytes(12).toString('hex'),
+            slot: ability.slot,
+            effect: ability.id,
+            aspectRatio: cast.aspectRatio,
+            aim,
+          },
+          undefined,
+          { ...cast, aim },
+        );
     } catch (error) {
       ability.cancelled = true;
       if (!(error instanceof HttpError)) throw error;
@@ -930,7 +940,11 @@ function createLobby(
         .filter((visitor) => canView(visitor.id))
         .flatMap((visitor) => [visitor, ...(visitor.shadowClones || [])])
         .map((visitor) => ({
-          ...combat.view(visitor, visitor.id === user.id),
+          ...combat.view(
+            visitor,
+            visitor.id === user.id,
+            (visitor.owner || visitor).id === user.id,
+          ),
           ...pickups.effects(visitor, time),
           ...bossPassives.view(visitor, time),
           id: visitor.id,
@@ -1028,8 +1042,12 @@ function createLobby(
       combat.solveEquation(visitor, input.id, input.answer, time);
       return view(user);
     }
+    const edge = input && Object.hasOwn(input, 'edge');
     const step = input && (Object.hasOwn(input, 'dx') || Object.hasOwn(input, 'dy'));
-    if (step) {
+    if (edge) {
+      if (Object.keys(input).length !== 1 || !isSceneEdge(input.edge))
+        throw new HttpError(400, 'INVALID_MOVEMENT', '穿越方向不正確');
+    } else if (step) {
       if (
         ![input.dx, input.dy].every(
           (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1,
@@ -1056,18 +1074,28 @@ function createLobby(
     if (visitor.controlledBoss && time < (visitor.bossCastUntil || 0))
       throw new HttpError(409, 'SCENE_IMMOBILIZED', 'Boss 施放招式中，請稍候移動');
     combat.canMove(visitor, time);
+    const edgeTarget =
+      edge && !(expanded && arena.active(visitor.id)) ? sceneEdgeTarget(visitor, input.edge) : null;
+    if (edge && !edgeTarget)
+      throw new HttpError(409, 'SCENE_EDGE_UNAVAILABLE', '請先靠近可以穿越的場地邊界');
     if (arena.active(visitor.id) && walls) {
-      const dest = step
-        ? {
-            x: visitor.x + input.dx * (wide ? 2.5 : 5),
-            y: visitor.y + input.dy * (wide ? 2.5 : 5),
-          }
-        : { x: input.x, y: input.y };
+      const dest =
+        edgeTarget ||
+        (step
+          ? {
+              x: visitor.x + input.dx * (wide ? 2.5 : 5),
+              y: visitor.y + input.dy * (wide ? 2.5 : 5),
+            }
+          : { x: input.x, y: input.y });
       const target = expanded ? boundary(dest) : dest;
-      visitor.wallRoute = step ? [walls.clip(visitor, target)] : walls.route(visitor, target);
+      visitor.wallRoute =
+        step || edge ? [walls.clip(visitor, target)] : walls.route(visitor, target);
       const first = visitor.wallRoute.shift() || visitor;
       visitor.targetX = first.x;
       visitor.targetY = first.y;
+    } else if (edgeTarget) {
+      visitor.targetX = edgeTarget.x;
+      visitor.targetY = edgeTarget.y;
     } else {
       visitor.targetX = step ? visitor.x + input.dx * 5 : Math.max(MIN_X, Math.min(MAX_X, input.x));
       visitor.targetY = step ? visitor.y + input.dy * 5 : Math.max(MIN_Y, Math.min(MAX_Y, input.y));
@@ -1190,6 +1218,7 @@ function createLobby(
         : { damage: 0, critical: false };
     self.barrageFrameId = frame.id;
     energy.recordAttack(self, slot, effect, time);
+    const aimPoint = aim ?? (copied && !defensive ? copied.aim : target);
     const event = {
       id: randomBytes(12).toString('hex'),
       fromId: self.id,
@@ -1197,13 +1226,14 @@ function createLobby(
       aspectRatio: input.aspectRatio,
       slot,
       effect,
+      ...(copied ? { copiedBoss: true } : {}),
       toId: target.id,
       fromName: self.name,
       toName: target.name,
       fromX: self.x,
       fromY: self.y,
-      toX: aim?.x ?? (targets[0] === self ? self.x : (copied?.aim.x ?? target.x)),
-      toY: aim?.y ?? (targets[0] === self ? self.y : (copied?.aim.y ?? target.y)),
+      toX: aimPoint.x,
+      toY: aimPoint.y,
       at: time,
       until: time + (archangel ? combatRules.archangelBreath.seconds * 1000 + 300 : 1800),
     };

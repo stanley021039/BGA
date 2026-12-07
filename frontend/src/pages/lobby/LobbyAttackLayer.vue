@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
         :style="{
           left: (isDefensiveAttack(event.effect) ? event.fromX : event.toX) + '%',
           top: 'calc(' + (isDefensiveAttack(event.effect) ? event.fromY : event.toY) + '% - 42px)',
-          borderColor: attackColor(event.effect),
+          borderColor: attackColor(event.effect, event.copiedBoss),
         }"
       ></span>
     </template>

@@ -128,6 +128,7 @@ export interface LobbyVisitor {
   bossArrivalAt?: number;
   bossBlessingMs?: number;
   frenzyMs?: number;
+  identityHint?: 'original' | 'clone' | 'disguise';
   teleportCost?: number;
   bossId?: string;
   controlledBoss?: boolean;
@@ -238,6 +239,7 @@ export interface LobbyAttackHit {
   critical: boolean;
 }
 export interface LobbyAttack {
+  copiedBoss?: boolean;
   bossPhase?: number;
   bearIndex?: number;
   bossAttackRate?: number;
@@ -277,6 +279,7 @@ export interface AttackHead {
   exploded?: boolean;
 }
 export type SceneMine = {
+  copiedBoss?: boolean;
   id: string;
   x: number;
   y: number;
@@ -367,6 +370,7 @@ function readMines(value: unknown): SceneMine[] {
         y: mine.y,
         aspectRatio: mine.aspectRatio,
         effect: mine.effect,
+        ...(mine.copiedBoss === true ? { copiedBoss: true } : {}),
         phase: mine.phase,
         elapsedMs: mine.elapsedMs,
       },
@@ -376,7 +380,7 @@ function readMines(value: unknown): SceneMine[] {
 export function readLobbySnapshot(value: unknown): LobbySnapshot {
   const row = record(value);
   if (!text(row.selfId) || !finite(row.serverNow)) throw Error('大廳身分資料格式不正確。');
-  const visitors = array(row.visitors).map((value) => {
+  const visitors = array(row.visitors).map<LobbyVisitor>((value) => {
     const item = record(value);
     if (
       !text(item.id) ||
@@ -621,6 +625,11 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
       id: text(item.id),
       name: text(item.name),
       image: text(item.image),
+      ...(item.identityHint === 'original' ||
+      item.identityHint === 'clone' ||
+      item.identityHint === 'disguise'
+        ? { identityHint: item.identityHint }
+        : {}),
       ...(typeof item.bossId === 'string' ? { bossId: item.bossId } : {}),
       ...(typeof item.bossId === 'string'
         ? {
@@ -1011,6 +1020,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
             : {}),
           damage: finite(a.damage) ? Math.max(0, a.damage) : undefined,
           critical: a.critical === true,
+          ...(a.copiedBoss === true ? { copiedBoss: true } : {}),
           ...(a.bossPhase !== undefined ? { bossPhase: Number(a.bossPhase) } : {}),
           ...(a.bearIndex !== undefined ? { bearIndex: Number(a.bearIndex) } : {}),
           ...([1.15, 1.3].includes(Number(a.bossAttackRate))

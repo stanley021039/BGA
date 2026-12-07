@@ -9,6 +9,8 @@ export function visibleSummons(snapshot: LobbySnapshot | null) {
 
 export type AttackPoint = { x: number; y: number };
 export type AttackPlacement = {
+  copiedBoss?: boolean;
+  slot?: LobbyAttack['slot'];
   bearIndex?: number;
   effect: string;
   ageMs?: number;
@@ -25,8 +27,10 @@ export type AttackPlacement = {
   to: AttackPoint;
 };
 
-export const attackColor = (effect: string) =>
-  attackEffects.find((e) => e.id === effect)?.color || attackEffects[0].color;
+export const attackColor = (effect: string, copiedBoss = false) =>
+  copiedBoss
+    ? '#e4e6e9'
+    : attackEffects.find((e) => e.id === effect)?.color || attackEffects[0].color;
 
 const targetCentered = new Set([
   'beam',
@@ -161,6 +165,8 @@ export function attackOptions(
       : undefined,
     cancelled: () => currentAttack().cancelled === true,
     casterImage: attack.casterImage,
+    copiedBoss: attack.copiedBoss,
+    ultimate: attack.slot === 'r',
     preview: attack.preview === true,
     rays: attack.rays?.map((ray) => point(ray.x, ray.y)),
     effect: attack.effect,
@@ -173,7 +179,7 @@ export function attackOptions(
       damage: hit.damage,
       critical: hit.critical,
     })),
-    color: attackColor(attack.effect),
+    color: attackColor(attack.effect, attack.copiedBoss),
     width,
     height,
     from: point(attack.from.x, attack.from.y),

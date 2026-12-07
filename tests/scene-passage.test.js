@@ -2,7 +2,49 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { sceneWalk, passageTarget, validPassage } = require('../frontend/src/engines/scene-path.js');
 const { createRoomSpace } = require('../src/rooms/space');
+const { createLobby } = require('../src/rooms/lobby');
 const box = { left: 30, right: 70, top: 25, bottom: 75 };
+test('clicking a nearby edge walks across once in the lobby and a board game room', () => {
+  const actor = { id: 'a', name: 'A', display_name: 'A' };
+  for (const [edge, approach, exit] of [
+    ['up', { x: 50, y: 12 }, { x: 50, y: 98 }],
+    ['down', { x: 50, y: 92 }, { x: 50, y: 2 }],
+    ['left', { x: 6, y: 50 }, { x: 98, y: 50 }],
+    ['right', { x: 94, y: 50 }, { x: 2, y: 50 }],
+  ]) {
+    let time = 1000;
+    const lobby = createLobby(() => time);
+    const space = createRoomSpace(() => time);
+    const room = { code: 'AAAAAA', phase: 'waiting', version: 7, players: [actor] };
+    for (const scene of [
+      { move: (input) => lobby.move(actor, input), view: () => lobby.view(actor) },
+      {
+        move: (input) => space.move(room, actor.id, input),
+        view: () => space.view(room, actor.id),
+      },
+    ]) {
+      scene.move({ x: 50, y: 50 });
+      time += 8000;
+      scene.view();
+      assert.throws(() => scene.move({ edge }), { code: 'SCENE_EDGE_UNAVAILABLE' }, edge);
+      assert.throws(() => scene.move({ edge: 'constructor' }), { code: 'INVALID_MOVEMENT' });
+      assert.throws(() => scene.move({ edge, x: 50, y: 50 }), { code: 'INVALID_MOVEMENT' });
+      scene.move(approach);
+      time += 4000;
+      const before = scene.view().visitors[0];
+      scene.move({ edge });
+      time += 100;
+      assert.equal(scene.view().visitors[0].wrapId, before.wrapId, edge);
+      time += 2000;
+      const crossed = scene.view().visitors[0];
+      assert.deepEqual({ x: crossed.x, y: crossed.y }, exit, edge);
+      assert.equal(crossed.wrapId, before.wrapId + 1, edge);
+      assert.equal(crossed.teleportId, before.teleportId, edge);
+      assert.equal(room.version, 7);
+    }
+  }
+});
+
 test('a 15 percent boss slow only affects its 800ms interval and never replaces a stronger slow', () => {
   const { sceneWalkWithSpeed } = require('../frontend/src/engines/scene-path.js');
   const from = { x: 10, y: 50 },

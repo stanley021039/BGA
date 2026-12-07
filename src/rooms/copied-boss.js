@@ -12,6 +12,39 @@ const copiedSlots = ['q', 'w', 'e', 'r'].map((slot) => ({
 }));
 const ordinaryPerUltimate = (actor) => [4, 3, 2][bossPhase(actor) - 1];
 const copiedCharge = (actor) => 100 / ordinaryPerUltimate(actor);
+const damagingKinds = new Set(
+  effects
+    .filter((effect) => !effect.variantOf && (effect.damageMultiplier ?? 1) > 0)
+    .map((effect) => attackKind(effect.id)),
+);
+function copiedAttackAims(actor, aim, aspect, ability) {
+  if (ability.slot === 'r' || !damagingKinds.has(attackKind(ability.id))) return [aim];
+  const dx = (aim.x - actor.x) * aspect;
+  const dy = aim.y - actor.y;
+  const length = Math.hypot(dx, dy);
+  const heading = length ? Math.atan2(dy, dx) : actor.facing === 'left' ? Math.PI : 0;
+  const distance = Math.max(6 * Math.max(1, aspect), length);
+  const offset = Math.PI * 0.29;
+  function rotated(turn) {
+    const x = (Math.cos(heading + turn) * distance) / aspect;
+    const y = Math.sin(heading + turn) * distance;
+    const room = Math.min(
+      1,
+      x ? ((x > 0 ? 100 : 0) - actor.x) / x : Infinity,
+      y ? ((y > 0 ? 100 : 0) - actor.y) / y : Infinity,
+    );
+    return {
+      point: {
+        x: Math.max(0, Math.min(100, actor.x + x * room)),
+        y: Math.max(0, Math.min(100, actor.y + y * room)),
+      },
+      room,
+    };
+  }
+  const left = rotated(-offset),
+    right = rotated(offset);
+  return [length ? aim : rotated(0).point, left.room > right.room ? left.point : right.point];
+}
 const closeRange = new Set([
   'chains',
   'blade_aura',
@@ -104,6 +137,7 @@ module.exports = {
   copiedBossId,
   copiedSlots,
   copiedCharge,
+  copiedAttackAims,
   copyUltimateRecovery,
   drawCopiedAbility,
   noteCopiedHit,

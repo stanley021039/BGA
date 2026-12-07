@@ -20,6 +20,7 @@ const spec = rules.utilitySkills.green_fur_mines;
       :key="mine.id + ':' + mine.phase"
       class="scene-mine"
       :data-phase="mine.phase"
+      :data-copied-boss="mine.copiedBoss || undefined"
       :style="{
         left: mine.x + '%',
         top: mine.y + '%',
@@ -78,6 +79,9 @@ const spec = rules.utilitySkills.green_fur_mines;
 }
 .scene-mine[data-phase='warning'] .mine-fur {
   animation: mine-swell var(--mine-warning) var(--mine-delay) ease-in both;
+}
+.scene-mine[data-copied-boss] {
+  filter: grayscale(1);
 }
 .scene-mine[data-phase='burst'] {
   border: 1px solid var(--mine-flash);

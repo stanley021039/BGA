@@ -101,12 +101,21 @@ test('training selection stays independent and refill restores Boss charge', () 
   assert.equal(f.own().bossId, 'cthulhu');
 });
 
-test('ALL FOR ONE locks its draw during the warning and plays the original player attack once', () => {
+test('ALL FOR ONE releases the same ordinary skill in two directions and charges once', () => {
   const f = fixture({ training: true });
   f.view(bob);
   f.lobby.controlBoss(alice, { action: 'select', bossId: copiedBossId });
   assert.match(f.own().image, /boss-all-for-one\.webp\?v=/);
-  f.advance(900);
+  const flank = { id: 'flank', display_name: 'Flank' };
+  f.view(flank);
+  f.lobby.move(alice, { x: 45, y: 55 });
+  f.lobby.move(bob, { x: 69, y: 55 });
+  f.lobby.move(flank, {
+    x: 45 + 24 * Math.cos(Math.PI * 0.29),
+    y: 55 + 24 * 1.6 * Math.sin(Math.PI * 0.29),
+  });
+  f.advance(9500);
+  const before = new Map(f.view().visitors.map(({ id, health }) => [id, health]));
   const cast = { requestId: 'copy-ordinary', slot: 'q', aspectRatio: 1.6 };
   const warning = f.lobby.attack(alice, cast);
   const intent = warning.visitors.find((v) => v.id === alice.id).bossIntent;
@@ -115,10 +124,18 @@ test('ALL FOR ONE locks its draw during the warning and plays the original playe
   f.lobby.attack(alice, cast);
   f.advance(850);
   const launched = f.view().attacks;
-  assert.equal(launched.length, 1);
-  assert.equal(launched[0].effect, intent.effect);
-  assert.equal(launched[0].slot, 'q');
+  assert.equal(launched.length, 2);
+  assert.ok(
+    launched.every((shot) => shot.effect === intent.effect && shot.slot === 'q' && shot.copiedBoss),
+  );
+  assert.notDeepEqual([launched[0].toX, launched[0].toY], [launched[1].toX, launched[1].toY]);
+  assert.deepEqual(
+    launched.map((shot) => shot.toId),
+    [bob.id, flank.id],
+  );
   f.advance(1200);
+  for (const id of [bob.id, flank.id])
+    assert.ok(f.view().visitors.find((visitor) => visitor.id === id).health < before.get(id));
   assert.equal(f.own().energy, 25);
   f.advance(1500);
   f.lobby.training(alice, 'refill');
@@ -127,7 +144,10 @@ test('ALL FOR ONE locks its draw during the warning and plays the original playe
   assert.equal(next.energy, 0);
   assert.equal(next.bossIntent.ultimate, true);
   f.advance(1450);
-  assert.ok(f.view().attacks.some((e) => e.slot === 'r' && e.effect === next.bossIntent.effect));
+  const ultimates = f.view().attacks.filter((e) => e.slot === 'r');
+  assert.equal(ultimates.length, 1);
+  assert.equal(ultimates[0].effect, next.bossIntent.effect);
+  assert.ok(ultimates[0].copiedBoss);
 });
 
 test('manual Boss phase and slot combinations preserve stage plans, single-bar floors and explicit revival', () => {

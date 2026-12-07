@@ -661,7 +661,9 @@ function installTeleportContext(ui, pending = false) {
       gain: parameter(),
       frequency: parameter(),
       Q: parameter(),
-      connect() {},
+      connect(target) {
+        this.connectedTo = target;
+      },
       disconnect() {
         this.disconnected = true;
       },
@@ -688,8 +690,9 @@ function installTeleportContext(ui, pending = false) {
     }
     createBuffer(_channels, length, rate) {
       this.buffers++;
-      assert.ok(length <= 20160);
-      return { getChannelData: () => new Float32Array(length) };
+      assert.ok(length <= rate * 0.76);
+      const samples = new Float32Array(length);
+      return { getChannelData: () => samples };
     }
     createBufferSource() {
       return node('noise');
@@ -714,7 +717,13 @@ function installTeleportContext(ui, pending = false) {
       return Promise.resolve();
     }
   };
-  return { contexts, nodes, gains, sources, resume: () => resume?.() };
+  return {
+    contexts,
+    nodes,
+    output: () => gains.findLast((gain) => gain.connectedTo === contexts.at(-1).destination),
+    sources,
+    resume: () => resume?.(),
+  };
 }
 test('teleport synthesis is soft, bounded, shares game caps and follows live volume/mute', async () => {
   const ui = harness(),
@@ -724,14 +733,14 @@ test('teleport synthesis is soft, bounded, shares game caps and follows live vol
   await tick();
   assert.equal(ui.clips.length, 0, 'no media request');
   assert.equal(synth.contexts.length, 1);
-  assert.equal(synth.gains.at(-1).gain.value, 0.25 * 0.7);
+  assert.equal(synth.output().gain.value, 0.25 * 0.7);
   assert.equal(synth.sources[0].stopped[0], 0.42);
   assert.equal(synth.sources[1].stopped[0], 0.36);
   assert.equal(ui.api.playEffect('teleport'), undefined, 'one synth voice');
   assert.ok(ui.api.playEffect('shot'));
   assert.equal(ui.api.playEffect('shot'), undefined, 'existing two-game cap');
   ui.api.set('effects', { volume: 0.5 });
-  assert.equal(synth.gains.at(-1).gain.value, 0.5 * 0.7);
+  assert.equal(synth.output().gain.value, 0.5 * 0.7);
   ui.api.set('effects', { enabled: false });
   assert.ok(synth.contexts[0].closed);
   assert.ok(synth.nodes.every((n) => n.disconnected));
@@ -749,9 +758,27 @@ test('the ultimate cast cue is short, quiet, and takes priority over the telepor
   await tick();
   assert.ok(synth.sources[0].disconnected);
   assert.equal(synth.contexts.length, 1);
-  assert.equal(synth.gains.at(-1).gain.value, 0.25 * 0.26);
-  assert.equal(synth.sources.at(-2).stopped[0], 0.29);
+  assert.equal(synth.output().gain.value, 0.25 * 0.26);
+  const castSources = synth.sources.slice(2);
+  assert.deepEqual(
+    castSources.map((node) => node.stopped[0]),
+    [0.76],
+  );
+  const buffer = castSources[0].buffer;
+  const samples = buffer.getChannelData(0);
+  assert.equal(samples.length, 36480);
+  const tail = samples.slice(28800, 33600);
+  const tailRms = Math.sqrt(tail.reduce((energy, value) => energy + value ** 2, 0) / tail.length);
+  assert.ok(tailRms > 0.015 && tailRms < 0.025, 'the horn sustains through the tail');
+  assert.equal(Math.abs(samples.at(-1)), 0);
+  assert.equal(ui.clips.length, 0, 'no media request');
+  ui.advance(600);
+  assert.equal(castSources[0].disconnected, false, 'the old timeout does not cut off the tail');
   assert.equal(ui.api.playEffect('ultimate-cast'), undefined);
+  castSources[0].onended();
+  assert.ok(ui.api.playEffect('ultimate-cast'));
+  await tick();
+  assert.equal(synth.sources.at(-1).buffer, buffer);
   ui.api.set('effects', { enabled: false });
   assert.ok(synth.sources.at(-1).disconnected);
   assert.equal(ui.api.playEffect('ultimate-cast'), undefined);
@@ -780,4 +807,22 @@ test('teleport reuses a single buffer, cancels late startup and cleans up on hid
   assert.ok(slow.sources.every((n) => !n.started.length));
   late.fire('window:pagehide');
   assert.ok(slow.contexts[0].closed);
+});
+test('the ultimate cast remains audible when ordinary effects and the boss warning are playing', async () => {
+  const ui = harness(),
+    synth = installTeleportContext(ui);
+  const shot = ui.api.playEffect('shot');
+  const pickup = ui.api.playEffect('combat-pickup');
+  const warning = ui.api.playEffect('boss-warning');
+  assert.ok(shot && pickup && warning);
+  assert.equal(ui.api.playEffect('teleport'), undefined);
+
+  const cast = ui.api.playEffect('ultimate-cast');
+  assert.ok(cast, 'the ultimate cue has a dedicated voice');
+  await tick();
+  assert.equal(synth.sources[0].stopped[0], 0.76);
+  assert.equal(ui.api.playEffect('ultimate-cast'), undefined, 'only one ultimate cue at a time');
+  assert.equal(ui.api.playEffect('shot'), undefined, 'the ordinary cap still holds');
+  ui.api.set('effects', { enabled: false });
+  assert.ok(synth.sources[0].disconnected);
 });

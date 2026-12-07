@@ -14,8 +14,9 @@ import { visibleSummons } from '../services/attack-placement';
 import SceneKda from './SceneKda.vue';
 import StatusSlot from './StatusSlot.vue';
 import MobileSceneControls from './MobileSceneControls.vue';
+import SceneEdgeControls from './SceneEdgeControls.vue';
 import { sceneDirections, useSceneControls } from '../services/scene-controls';
-import { type Passage } from '../engines/scene-path.js';
+import type { Passage, Point, SceneEdge } from '../engines/scene-path.js';
 const props = defineProps<{ connected: boolean; focused: boolean; inert?: boolean }>();
 const room = useRoomStore(),
   stage = ref<HTMLElement | null>(null),
@@ -128,13 +129,14 @@ const controls = useSceneControls({
   },
 });
 let attackAim: { x: number; y: number } | undefined;
+type MoveTarget = Point | { edge: SceneEdge };
 let lastSent = 0;
 let disposed = false,
   posting = false,
-  queued: { x: number; y: number } | null = null;
+  queued: MoveTarget | null = null;
 let controller: AbortController | null = null;
 const actionControllers = new Set<AbortController>();
-async function move(target: { x: number; y: number }) {
+async function move(target: MoveTarget) {
   if (!props.connected || props.focused || !snapshot.value || disposed) return;
   queued = target;
   if (posting) return;
@@ -175,6 +177,12 @@ async function move(target: { x: number; y: number }) {
   } finally {
     posting = false;
   }
+}
+function crossEdge(edge: SceneEdge) {
+  destination.value = null;
+  clearTimeout(markerTimer);
+  void move({ edge });
+  stage.value?.focus({ preventScroll: true });
 }
 function click(event: MouseEvent) {
   if (!stage.value || !props.connected || event.button !== 0 || event.defaultPrevented) return;
@@ -278,6 +286,14 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
+  <SceneEdgeControls
+    room
+    :visitor="self"
+    :enabled="connected && !focused && !inert && !!snapshot"
+    :server-now="snapshot?.serverNow || 0"
+    :busy="controls.disabled('up')"
+    @cross="crossEdge"
+  />
   <MobileSceneControls
     :controls="controls"
     :enabled="connected && !focused && !inert && !!snapshot"

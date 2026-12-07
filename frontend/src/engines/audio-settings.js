@@ -8,24 +8,30 @@ let AudioSettings;
     effectVolumes = new WeakMap(),
     gameEffects = new Set(),
     priorityEffects = new Set();
-  let sceneCueContext, sceneCueBuffer, sceneCueVoice;
+  let sceneCueContext, sceneCueVoice;
+  const sceneCueBuffers = new Map();
   const sceneCues = {
     teleport: {
       level: 0.7,
       duration: 0.42,
-      toneDuration: 0.36,
-      toneLevel: 0.08,
       filter: [
         [0, 1400],
         [0.035, 6200],
         [0.16, 1800],
         [0.41, 650],
       ],
-      tone: [
-        [0, 2500],
-        [0.025, 4300],
-        [0.17, 1300],
-        [0.35, 600],
+      voices: [
+        {
+          type: 'sine',
+          duration: 0.36,
+          gain: [[0, 0.08]],
+          pitch: [
+            [0, 2500],
+            [0.025, 4300],
+            [0.17, 1300],
+            [0.35, 600],
+          ],
+        },
       ],
       envelope: [
         [0, 0.001],
@@ -37,25 +43,8 @@ let AudioSettings;
     },
     'ultimate-cast': {
       level: 0.26,
-      duration: 0.29,
-      toneDuration: 0.29,
-      toneLevel: 0.28,
-      filter: [
-        [0, 900],
-        [0.045, 1600],
-        [0.28, 420],
-      ],
-      tone: [
-        [0, 380],
-        [0.045, 570],
-        [0.28, 165],
-      ],
-      envelope: [
-        [0, 0.001],
-        [0.016, 0.85],
-        [0.08, 0.4],
-        [0.285, 0.001],
-      ],
+      duration: 0.76,
+      render: renderUltimateCast,
     },
   };
   const chantDeadlineMs = 12150;
@@ -139,7 +128,8 @@ let AudioSettings;
   function stopEffects() {
     for (const clip of [...effects.keys()]) stopEffect(clip);
     const context = sceneCueContext;
-    sceneCueContext = sceneCueBuffer = undefined;
+    sceneCueContext = undefined;
+    sceneCueBuffers.clear();
     if (context) Promise.resolve(context.close()).catch(() => {});
   }
   function notify(gesture = false) {
@@ -316,57 +306,165 @@ let AudioSettings;
       onError?.();
     }
   }
+  // Render the short approved horn cue once per shared audio context.
+  // The original preview used the same oscillator and seeded drum envelopes.
+  function renderUltimateCast(samples, rate) {
+    const turn = Math.PI * 2;
+    const fade = (time, attack, decay, duration, release) =>
+      Math.sin((Math.PI * Math.min(1, time / attack)) / 2) ** 2 *
+      Math.exp(-time / decay) *
+      Math.min(1, (duration - time) / release) ** 2;
+
+    function tone(at, duration, gain, attack, decay, release, pitch, harmonics) {
+      const start = Math.round(at * rate);
+      let phase = 0;
+      for (let n = 0; n < Math.round(duration * rate) && start + n < samples.length; n++) {
+        const time = n / rate;
+        phase += (turn * pitch(time)) / rate;
+        let value = 0;
+        for (const [multiple, level] of harmonics) value += Math.sin(phase * multiple) * level;
+        samples[start + n] += value * gain * fade(time, attack, decay, duration, release);
+      }
+    }
+
+    const drum = [
+      [1, 1],
+      [1.85, 0.22],
+      [2.8, 0.07],
+    ];
+    tone(0.029, 0.23, 0.73, 0.006, 0.065, 0.068, (t) => 63 + 69 * Math.exp(-39 * t), drum);
+    tone(0.104, 0.19, 0.14, 0.006, 0.065, 0.068, (t) => 82 + 39 * Math.exp(-39 * t), drum);
+    const horn = [
+      [1, 1],
+      [2, 0.58],
+      [3, 0.31],
+      [4, 0.21],
+      [6, 0.11],
+    ];
+    for (const [at, note, gain, detune] of [
+      [0.024, 45, 0.31, 1],
+      [0.031, 52, 0.205, 1.002],
+      [0.047, 60, 0.12, 0.997],
+      [0.058, 57, 0.09, 1.005],
+    ]) {
+      const frequency = 440 * 2 ** ((note - 69) / 12) * detune;
+      tone(
+        at,
+        0.706,
+        gain,
+        0.038,
+        0.23,
+        0.19,
+        (t) =>
+          frequency * (1 - 0.034 * Math.exp(-t * 38)) * (1 + 0.0028 * Math.sin(turn * 5.2 * t)),
+        horn,
+      );
+    }
+
+    // Filter a brief burst of seeded noise for the drum strike.
+    let seed = 81,
+      upper = 0,
+      lower = 0;
+    const drumStart = Math.round(0.019 * rate);
+    const lowerFactor = 1 - Math.exp((-turn * 150) / rate);
+    for (let n = 0; n < Math.round(0.18 * rate); n++) {
+      const time = n / rate;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const upperFactor = 1 - Math.exp((-turn * (3100 * Math.exp(-14 * time) + 460)) / rate);
+      upper += upperFactor * (seed / 2147483648 - 1 - upper);
+      lower += lowerFactor * (upper - lower);
+      samples[drumStart + n] += (upper - lower) * 0.43 * fade(time, 0.012, 0.043, 0.18, 0.035);
+    }
+
+    const dry = samples.slice();
+    for (const [delay, gain] of [
+      [0.026, 0.12],
+      [0.047, -0.065],
+      [0.081, 0.055],
+    ]) {
+      const offset = Math.round(delay * rate);
+      for (let i = offset; i < samples.length; i++) samples[i] += dry[i - offset] * gain;
+    }
+    let warmth = 0;
+    const warmFactor = 1 - Math.exp((-turn * 640) / rate);
+    for (let i = 0; i < samples.length; i++) {
+      const value = samples[i];
+      warmth += (value - warmth) * warmFactor;
+      const progress = Math.max(0, Math.min(1, (i / rate - 0.3) / 0.29));
+      const lift = 3.7 * progress * progress * (3 - 2 * progress);
+      const resonant = value + (value * 0.55 + warmth * 0.45) * lift;
+      const end = Math.min(1, (samples.length - i - 1) / (rate * 0.022)) ** 2;
+      samples[i] = 0.41 * Math.tanh((resonant * 0.48388) / 0.41) * end;
+    }
+  }
   function rampCue(param, points, at) {
     param.setValueAtTime(points[0][1], at);
     for (const [delay, value] of points.slice(1))
       param.exponentialRampToValueAtTime(value, at + delay);
   }
+  function teleportEnvelope(context, cue, source, output, nodes) {
+    const filter = context.createBiquadFilter(),
+      envelope = context.createGain();
+    nodes.push(filter, envelope);
+    filter.type = 'bandpass';
+    filter.Q.value = 0.8;
+    source.connect(filter);
+    filter.connect(envelope);
+    const voices = cue.voices.map((spec) => {
+      const oscillator = context.createOscillator(),
+        gain = context.createGain();
+      nodes.push(oscillator, gain);
+      oscillator.type = spec.type;
+      oscillator.connect(gain);
+      gain.connect(envelope);
+      return { oscillator, gain, spec };
+    });
+    envelope.connect(output);
+    return (at) => {
+      rampCue(filter.frequency, cue.filter, at);
+      rampCue(envelope.gain, cue.envelope, at);
+      for (const { oscillator, gain, spec } of voices) {
+        rampCue(oscillator.frequency, spec.pitch, at);
+        rampCue(gain.gain, spec.gain, at);
+        oscillator.start(at);
+        oscillator.stop(at + spec.duration);
+      }
+    };
+  }
   function playSceneCue(kind, options) {
     const cue = sceneCues[kind];
     const settings = preferences.effects;
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (kind === 'ultimate-cast' && sceneCueVoice?.kind === 'teleport') stopEffect(sceneCueVoice);
+    const ultimate = kind === 'ultimate-cast';
+    if (ultimate && sceneCueVoice?.kind === 'teleport') stopEffect(sceneCueVoice);
     if (
       !Context ||
       sceneCueVoice ||
       !settings.enabled ||
       !settings.volume ||
       document.hidden ||
-      effects.size - priorityEffects.size >= 4 ||
-      gameEffects.size >= 2
+      (!ultimate && (effects.size - priorityEffects.size >= 4 || gameEffects.size >= 2))
     )
       return;
     let clip, deadline;
     const nodes = [];
     try {
       const context = (sceneCueContext ||= new Context());
-      if (!sceneCueBuffer) {
+      let buffer = sceneCueBuffers.get(kind);
+      if (!buffer) {
         const rate = Math.min(48000, context.sampleRate);
-        sceneCueBuffer = context.createBuffer(
-          1,
-          Math.ceil(rate * sceneCues.teleport.duration),
-          rate,
-        );
-        const data = sceneCueBuffer.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.45;
+        buffer = context.createBuffer(1, Math.round(rate * cue.duration), rate);
+        const samples = buffer.getChannelData(0);
+        if (cue.render) cue.render(samples, rate);
+        else for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * 0.45;
+        sceneCueBuffers.set(kind, buffer);
       }
-      const noise = context.createBufferSource(),
-        filter = context.createBiquadFilter(),
-        chirp = context.createOscillator(),
-        chirpGain = context.createGain(),
-        envelope = context.createGain(),
+      const source = context.createBufferSource(),
         output = context.createGain();
-      nodes.push(noise, filter, chirp, chirpGain, envelope, output);
-      noise.buffer = sceneCueBuffer;
-      filter.type = 'bandpass';
-      filter.Q.value = 0.8;
-      chirp.type = 'sine';
-      chirpGain.gain.value = cue.toneLevel;
-      noise.connect(filter);
-      filter.connect(envelope);
-      chirp.connect(chirpGain);
-      chirpGain.connect(envelope);
-      envelope.connect(output);
+      nodes.push(source, output);
+      source.buffer = buffer;
+      const schedule = cue.voices ? teleportEnvelope(context, cue, source, output, nodes) : null;
+      if (!schedule) source.connect(output);
       output.connect(context.destination);
       let stopped = false,
         volume = settings.volume;
@@ -386,7 +484,7 @@ let AudioSettings;
       effects.set(clip, () => {
         stopped = true;
         clearTimeout(deadline);
-        noise.onended = null;
+        source.onended = null;
         for (const node of nodes) {
           try {
             node.stop?.();
@@ -408,15 +506,11 @@ let AudioSettings;
           if (stopped || document.hidden || context !== sceneCueContext) return finish();
           clearTimeout(deadline);
           const at = context.currentTime;
-          rampCue(filter.frequency, cue.filter, at);
-          rampCue(chirp.frequency, cue.tone, at);
-          rampCue(envelope.gain, cue.envelope, at);
-          noise.onended = finish;
-          noise.start(at);
-          noise.stop(at + cue.duration);
-          chirp.start(at);
-          chirp.stop(at + cue.toneDuration);
-          deadline = setTimeout(finish, 600);
+          schedule?.(at);
+          source.onended = finish;
+          source.start(at);
+          source.stop(at + cue.duration);
+          deadline = setTimeout(finish, cue.duration * 1000 + 180);
         })
         .catch(() => {
           finish();
@@ -432,7 +526,8 @@ let AudioSettings;
           } catch {}
         }
         const context = sceneCueContext;
-        sceneCueContext = sceneCueBuffer = undefined;
+        sceneCueContext = undefined;
+        sceneCueBuffers.clear();
         if (context) Promise.resolve(context.close()).catch(() => {});
       }
       options.onError?.();

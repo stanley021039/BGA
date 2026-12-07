@@ -138,6 +138,7 @@ const lifetime = fs
 function run(effect, color, frames = 7, random = Math.random, options = {}) {
   const colors = [],
     arcs = [],
+    boxes = [],
     lines = [],
     transforms = [],
     scales = [],
@@ -166,6 +167,9 @@ function run(effect, color, frames = 7, random = Math.random, options = {}) {
         rotations.push(angle);
       },
       clearRect() {},
+      fillRect(x, y, width, height) {
+        boxes.push({ x, y, width, height });
+      },
       fillText(text, x, y) {
         positions.push({ x, y });
         texts.push(text);
@@ -269,7 +273,7 @@ function run(effect, color, frames = 7, random = Math.random, options = {}) {
   stop();
   assert.equal(callback, null);
   assert.equal(timers.size, 0);
-  return { colors, arcs, lines, transforms, scales, texts, positions, rotations };
+  return { colors, arcs, boxes, lines, transforms, scales, texts, positions, rotations };
 }
 test('preview completion fires once at the natural end and never on early cancellation', () => {
   let completed = 0;
@@ -313,7 +317,7 @@ test('crystal closes after 800 ms and renders every ordinary attack return and v
     (e) => !e.area && !e.ultimate && e.damageMultiplier !== 0,
   )) {
     const art = reflect(effect.id, timing[effect.variantOf || effect.id][0][2]);
-    assert.ok(art.lines.length || art.arcs.length, effect.id);
+    assert.ok(art.lines.length || art.arcs.length || art.boxes.length, effect.id);
     assert.ok(!art.texts.includes('43,210'), effect.id);
   }
   const arrow = reflect('arrow_volley', 'hit1');
@@ -520,6 +524,21 @@ test('shield geometry stays on the caster and the beam paints a visible cross', 
   const beam = run('beam', '#7df4ff');
   assert.ok(beam.lines.some((p) => p.x === 25 && p.y === 0));
   assert.ok(beam.lines.some((p) => p.x === 0 && p.y === 38));
+});
+
+test('ALL FOR ONE paints copied ordinary and ultimate effects with achromatic gradients', () => {
+  for (const [effect, ageMs] of [
+    ['micro_missiles_alt', 450],
+    ['hostile_takeover_alt', 520],
+  ]) {
+    const copied = run(effect, '#e4e6e9', 1, () => 0.5, { ageMs, copiedBoss: true });
+    const tinted = copied.colors.filter((color) => color.startsWith('hsla('));
+    assert.ok(tinted.length > 0, effect);
+    assert.ok(
+      tinted.every((color) => /^hsla\(\d+, 0%,/.test(color)),
+      effect,
+    );
+  }
 });
 
 test('offensive effects show damage automatically, defensive effects do not', () => {
@@ -908,4 +927,49 @@ test('five Susanoo slash palettes stay distinct and Madara adds crossing arcs', 
     counts.set(effect, result.arcs.length);
   }
   assert.ok(counts.get('susanoo_blue') > counts.get('susanoo'), 'crossing slash adds arcs');
+});
+
+test('a close-range crystal return uses the same 75px crescent blade as the original', () => {
+  const { travelMs } = require('../../public/shared/scene-rules.json').crystalReflection;
+  const original = run('blade_aura', '#40cfff', 40, () => 0.5);
+  const reflected = run('crystal_reflection', '#69e3f4', 21, () => 0.5, {
+    ageMs: 880,
+    readHits: () => [
+      {
+        x: 164,
+        y: 240,
+        pathX: 120,
+        pathY: 240,
+        toId: 'enemy',
+        phase: 'reflection',
+        reflectedEffect: 'blade_aura',
+        reflectedPhase: 'impact',
+        delayMs: 780 + travelMs,
+        pending: true,
+      },
+    ],
+  });
+  for (const art of [original, reflected]) assert.ok(art.arcs.some(({ r }) => r === 75));
+  assert.ok(!reflected.scales.some(([x, y]) => x === 0.5 && y === 0.5));
+});
+
+test('black coffin uses a large body on desktop and scales to the phone viewport', () => {
+  for (const [width, height, expected] of [
+    [800, 600, 2.3],
+    [720, 340, 1.3],
+  ]) {
+    for (const effect of ['black_coffin', 'black_coffin_alt']) {
+      const art = run(effect, '#bf80ff', 60, () => 0.5, {
+        width,
+        height,
+        ageMs: 1000,
+        to: { x: width / 2, y: height / 2 },
+      });
+      assert.ok(art.scales.some(([x, y]) => x === y && x >= expected && x <= height / 258));
+      assert.ok(
+        art.lines.some(({ x }) => Math.abs(x) >= 110),
+        'long piercing blades',
+      );
+    }
+  }
 });

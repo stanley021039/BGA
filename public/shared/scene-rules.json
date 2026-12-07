@@ -81,7 +81,7 @@
       "launchMs": 450,
       "orbitMs": 1100,
       "fadeMs": 250,
-      "radius": 18,
+      "radius": 14.5,
       "hitRadius": 2.8
     }
   },

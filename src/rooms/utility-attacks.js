@@ -30,11 +30,11 @@ function hookPath(from, aim, aspect, walls) {
   }
   return { end: mix(from, full, clear), fraction: clear };
 }
-function topPosition(from, aspect, index, elapsed) {
+function topPosition(from, aspect, index, elapsed, heading) {
   const spec = utilitySkills.orbiting_tops;
   const stage = Math.max(0, (elapsed - spec.launchMs) / spec.orbitMs);
   const distance = spec.radius * Math.min(1, elapsed / spec.launchMs) * Math.max(1, aspect);
-  const angle = (index / 5 + stage) * Math.PI * 2 - Math.PI / 2;
+  const angle = (index / 5 + stage) * Math.PI * 2 + heading;
   return {
     x: from.x + (Math.cos(angle) * distance) / aspect,
     y: from.y + Math.sin(angle) * distance,
@@ -95,6 +95,10 @@ function prepareUtility(effect, event, actor, actors, walls) {
       from,
       hook,
       path,
+      heading:
+        !hook && event.copiedBoss
+          ? Math.atan2(event.toY - from.y, (event.toX - from.x) * event.aspectRatio)
+          : -Math.PI / 2,
       end,
       actor,
       lives: new Map(actors.map((a) => [a, a.lifeId])),
@@ -151,8 +155,8 @@ function utilityContacts(event, state, job, map, combat, walls) {
   const phase = job.elapsed <= spec.launchMs ? 'outbound' : 'orbit';
   if (u.phaseHits[phase] >= maximumAreaTargets) return [];
   const segments = Array.from({ length: 5 }, (_, i) => [
-    topPosition(u.from, aspect, i, job.previous),
-    topPosition(u.from, aspect, i, job.elapsed),
+    topPosition(u.from, aspect, i, job.previous, u.heading),
+    topPosition(u.from, aspect, i, job.elapsed, u.heading),
   ]);
   const victims = [];
   for (const actor of map.values()) {

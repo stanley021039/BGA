@@ -21,6 +21,8 @@ const {
   sceneWalkWithSpeed,
   passageTarget,
   validPassage,
+  isSceneEdge,
+  sceneEdgeTarget,
 } = require('../../frontend/src/engines/scene-path.js');
 
 // Ephemeral room-local movement. Weak keys prevent positions leaking across a
@@ -188,7 +190,11 @@ function createRoomSpace(
               .remainingMs / authorSpeed(position),
           );
           return {
-            ...combat.view(position, position.id === playerId),
+            ...combat.view(
+              position,
+              position.id === playerId,
+              (position.owner || position).id === playerId,
+            ),
             passage: position.passage || null,
             teleportId: position.teleportId || 0,
             teleportCost: 0,
@@ -231,24 +237,31 @@ function createRoomSpace(
     if (input?.passage !== undefined && input.passage !== null && !validPassage(input.passage))
       throw new HttpError(400, 'INVALID_MOVEMENT', '場景範圍不正確');
     if (input?.action) return act(room, playerId, input, effect, entrance);
+    const edge = input && Object.hasOwn(input, 'edge');
     if (
       !input ||
       typeof input !== 'object' ||
       Array.isArray(input) ||
-      Object.keys(input).some((key) => !['code', 'x', 'y', 'passage'].includes(key)) ||
-      ![input.x, input.y].every(
-        (value) =>
-          typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100,
-      )
+      (edge
+        ? !isSceneEdge(input.edge) ||
+          Object.keys(input).some((key) => !['code', 'edge', 'passage'].includes(key))
+        : Object.keys(input).some((key) => !['code', 'x', 'y', 'passage'].includes(key)) ||
+          ![input.x, input.y].every(
+            (value) =>
+              typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100,
+          ))
     )
       throw new HttpError(400, 'INVALID_MOVEMENT', '目的地不正確');
-    const positions = reconcile(room, now()),
+    const time = now(),
+      positions = reconcile(room, time),
       position = positions.get(playerId);
     if (!position) throw new HttpError(403, 'NOT_SEATED', '尚未加入此房間');
-    combat.canMove(position, now());
-    if (input.x < position.x) position.facing = 'left';
-    if (input.x > position.x) position.facing = 'right';
-    setTarget(position, input, input.passage);
+    combat.canMove(position, time);
+    const target = edge ? sceneEdgeTarget(position, input.edge) : input;
+    if (!target) throw new HttpError(409, 'SCENE_EDGE_UNAVAILABLE', '請先靠近可以穿越的場地邊界');
+    if (target.x < position.x) position.facing = 'left';
+    if (target.x > position.x) position.facing = 'right';
+    setTarget(position, target, input.passage);
     position.moveId++;
   }
   function setTarget(position, target, passage) {

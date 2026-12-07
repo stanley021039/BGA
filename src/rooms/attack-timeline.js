@@ -150,8 +150,10 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
     };
     if (effect === 'green_fur_mines') {
       placeMines(self, source, event, wallsFor(source));
-      event.toX = event.fromX;
-      event.toY = event.fromY;
+      if (!event.copiedBoss) {
+        event.toX = event.fromX;
+        event.toY = event.fromY;
+      }
       return;
     }
     if (effect === 'shadow_clones') {

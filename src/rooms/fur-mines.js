@@ -25,6 +25,7 @@ function placeMines(actor, source, event, walls) {
     source,
     expiresAt,
     effect: event.effect,
+    copiedBoss: event.copiedBoss,
     aspect,
     nextCheckAt: event.at + stepMs,
     targets: new Set(),
@@ -115,6 +116,7 @@ function mineProjection(actors, viewer, time) {
             y: mine.y,
             aspectRatio: group.aspect,
             effect: group.effect,
+            ...(group.copiedBoss ? { copiedBoss: true } : {}),
             phase,
             elapsedMs:
               phase === 'burst'

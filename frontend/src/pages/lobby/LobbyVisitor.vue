@@ -18,6 +18,7 @@ import type { BarrageEvent } from '../../contracts/social';
 import { usePreferencesStore } from '../../stores/preferences';
 import { apparate, entranceDuration } from './apparition';
 const NAME_LIMIT = 10;
+const identityLabels = { original: '本體', clone: '分身', disguise: '偽裝中' };
 const props = withDefaults(
     defineProps<{
       visitor: LobbyVisitor;
@@ -511,11 +512,26 @@ window.addEventListener('resize', positionBubble);
       :connected="connected"
     /><span v-if="visitor.health !== 0"
       >{{ team ? (team === 'red' ? '綠隊 · ' : '藍隊 · ') : '' }}{{ shortName
-      }}{{ visitor.concealed ? ' · 隱身' : '' }}{{ visitor.frenzyMs ? ' · 狂亂' : '' }}</span
+      }}{{ visitor.concealed ? ' · 隱身' : '' }}{{ visitor.frenzyMs ? ' · 狂亂' : ''
+      }}<small
+        v-if="visitor.identityHint"
+        class="scene-identity-hint"
+        :data-scene-identity="visitor.identityHint"
+        >{{ identityLabels[visitor.identityHint] }}</small
+      ></span
     >
   </component>
 </template>
 <style scoped>
+.scene-identity-hint {
+  margin-inline-start: 0.35em;
+  padding-inline-start: 0.35em;
+  border-inline-start: 1px solid currentColor;
+  font-size: 0.86em;
+}
+.scene-identity-hint[data-scene-identity='clone'] {
+  opacity: 0.78;
+}
 .lobby-avatar[data-scene-boss] .scene-avatar-image {
   width: min(315px, 66vh, 48vw);
   height: min(327px, 69vh, 49.8vw);

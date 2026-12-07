@@ -39,6 +39,8 @@ import LobbyAttackLayer from './LobbyAttackLayer.vue';
 import BossArrivalNotice from '../../components/BossArrivalNotice.vue';
 import BossHealthHud from '../../components/BossHealthHud.vue';
 import LobbyBackgroundArt from '../../components/LobbyBackgroundArt.vue';
+import SceneEdgeControls from '../../components/SceneEdgeControls.vue';
+import type { SceneEdge } from '../../engines/scene-path.js';
 import LobbyBarrage from './LobbyBarrage.vue';
 import type { BarrageController, BarrageEvent } from '../../contracts/social';
 // Visitors live behind the page. A click that lands on the page's empty floor
@@ -103,6 +105,13 @@ watch(
   { flush: 'post' },
 );
 const sceneEnabled = computed(() => lobby.connected && (!inMatch.value || props.arenaPage));
+const ownVisitor = computed(() =>
+  lobby.snapshot?.visitors.find((visitor) => visitor.id === lobby.snapshot?.selfId),
+);
+function crossEdge(edge: SceneEdge) {
+  focusFromPointer(stage.value);
+  lobby.crossEdge(edge);
+}
 const sceneSnapshot = computed(() => {
   const snapshot = lobby.snapshot;
   if (!snapshot) return null;
@@ -409,6 +418,13 @@ async function openChat() {
 defineExpose({ openChat });
 </script>
 <template>
+  <SceneEdgeControls
+    :visitor="ownVisitor"
+    :enabled="sceneEnabled && !arenaWarmup && !expanded"
+    :server-now="lobby.snapshot?.serverNow || 0"
+    :busy="controls.disabled('up')"
+    @cross="crossEdge"
+  />
   <BossHealthHud
     :visitors="sceneSnapshot?.visitors || []"
     :connected="sceneEnabled"
