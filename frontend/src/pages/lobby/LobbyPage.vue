@@ -9,6 +9,7 @@ import type { PublicRoom } from '../../contracts/lobby';
 import { lobbyCards as gameCards, gameTitle, isDrawingGame, loungeCard } from './catalog';
 import GameCarousel from './GameCarousel.vue';
 import LobbyBackdrop from './LobbyBackdrop.vue';
+import LobbyBackgroundPicker from '../../components/LobbyBackgroundPicker.vue';
 import SceneKda from '../../components/SceneKda.vue';
 import RoomPings from '../../components/RoomPings.vue';
 import UiButton from '../../components/UiButton.vue';
@@ -205,7 +206,7 @@ onBeforeUnmount(() => {
           label="對話"
           aria-haspopup="dialog"
           :disabled="!lobby.connected"
-          @click="backdrop?.openChat()" /><UiLink
+          @click="backdrop?.openChat()" /><LobbyBackgroundPicker compact /><UiLink
           href="/gacha"
           label="獎勵抽卡機"
           icon="gift" /><UiLink href="/rules" label="遊戲規則" icon="book"

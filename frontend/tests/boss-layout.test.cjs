@@ -97,6 +97,34 @@ test('boss layers keep their artwork and do not match legacy nameplate or avatar
   );
 });
 
+test('sealed titan omits the hidden body until its assembled phase', async () => {
+  const BossPuppet = loadComponent(path.resolve(__dirname, '../src/components/BossPuppet.vue'));
+  for (const phase of [1, 2, 3]) {
+    const html = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(BossPuppet, {
+            visitor: { id: 'boss', bossId: 'sealed-titan', bossPhase: phase, health: 100 },
+            src: '/assets/characters/boss-sealed-titan.webp',
+            active: true,
+            serverNow: 0,
+          }),
+      }),
+    );
+    const images = [...parseHTML(html).document.querySelectorAll('image')];
+    if (phase === 1) {
+      assert.equal(images.length, 0);
+    } else {
+      assert.ok(images.length > 0);
+      for (const image of images)
+        assert.match(
+          image.getAttribute('href'),
+          new RegExp(`boss-sealed-titan-phase-${phase}\\.webp`),
+        );
+    }
+  }
+});
+
 test('bosses have distinct localized phase details, more final etchings, and no replacement raster or label frames', async () => {
   const component = loadComponent(
     path.resolve(__dirname, '../src/components/BossPhaseDetails.vue'),

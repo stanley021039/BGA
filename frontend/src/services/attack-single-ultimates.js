@@ -627,43 +627,78 @@ export function createSingleUltimate(ctx, options, picture) {
     const unitX = (width * Math.max(1, aspect)) / (100 * aspect);
     const unitY = (height * Math.max(1, aspect)) / 100;
     const angle = Math.atan2((to.y - from.y) / unitY, (to.x - from.x) / unitX);
-    const spread = (Math.PI * (options.area?.angle || 44)) / 360;
-    const limit = combatRules.areaAttackRange;
-    const warning = elapsed < first;
+    const spread = (Math.PI * options.area.angle) / 360;
+    const limit = options.area.range ?? combatRules.areaAttackRange;
+    const advance = singleProgress(elapsed / first);
+    const surge = Math.max(0.1, advance * limit);
     const fade = 1 - singleProgress((elapsed - first) / (end - first));
+    const alternate = options.alternatePalette === 'hostile_takeover_alt';
+    const shadow = alternate ? '#14345c' : '#4d1463';
+    const middle = alternate ? '#287f9e' : '#a32c7a';
+    const light = alternate ? '#e5fffe' : '#ffd7ee';
     ctx.save();
     ctx.translate(from.x, from.y);
     ctx.scale(unitX, unitY);
     ctx.rotate(angle);
-    ctx.globalAlpha = 0.18 * fade;
+    ctx.globalAlpha = 0.07 * fade;
     ctx.fillStyle = options.color;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, limit, -spread, spread);
     ctx.closePath();
     ctx.fill();
-    ctx.globalAlpha = 0.43 * fade;
+    ctx.globalAlpha = 0.22 * fade;
     ctx.strokeStyle = options.color;
-    ctx.lineWidth = 0.24;
+    ctx.lineWidth = 0.2;
     ctx.stroke();
-    const surge = warning ? limit * singleProgress(elapsed / first) : limit;
-    for (let index = 0; index < 8; index++) {
-      const progress = index / 8;
-      const left = -spread + 2 * spread * progress;
-      const right = left + spread / 7;
-      const radius = Math.max(1, surge * (0.78 + 0.18 * Math.sin(index * 2.5)));
-      ctx.globalAlpha = fade * (0.24 + (index % 3) * 0.16);
-      ctx.fillStyle = index % 3 ? options.color : '#f7edf6';
+    ctx.clip();
+
+    const wake = ctx.createLinearGradient(0, 0, surge, 0);
+    wake.addColorStop(0, 'transparent');
+    wake.addColorStop(0.34, shadow);
+    wake.addColorStop(0.65, middle);
+    wake.addColorStop(0.8, options.color);
+    wake.addColorStop(1, 'transparent');
+    ctx.globalAlpha = fade * 0.43;
+    ctx.fillStyle = wake;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, surge, -spread, spread);
+    ctx.closePath();
+    ctx.fill();
+
+    for (let index = 0; index < 7; index++) {
+      const lane = (index - 3) / 3;
+      const theta = lane * spread * 0.89;
+      const curl = Math.sin(elapsed / 93 + index * 1.7);
+      const radius = 2 + surge * (0.105 + (index % 3) * 0.024);
+      const front = surge - radius * (0.76 + curl * 0.36);
+      const x = Math.cos(theta) * front;
+      const y = Math.sin(theta) * front;
+      const vapor = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      vapor.addColorStop(0, options.color);
+      vapor.addColorStop(0.55, middle);
+      vapor.addColorStop(0.79, shadow);
+      vapor.addColorStop(1, 'transparent');
+      ctx.globalAlpha = fade * 0.86;
+      ctx.fillStyle = vapor;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(left) * radius * 0.54, Math.sin(left) * radius * 0.54);
-      ctx.lineTo(Math.cos(left) * radius, Math.sin(left) * radius);
-      ctx.lineTo(
-        Math.cos(right) * (radius + limit * 0.04),
-        Math.sin(right) * (radius + limit * 0.04),
-      );
-      ctx.lineTo(Math.cos(right) * radius * 0.66, Math.sin(right) * radius * 0.66);
-      ctx.closePath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = fade * (0.31 + curl * 0.12);
+      ctx.strokeStyle = light;
+      ctx.lineWidth = 0.2 + advance * 0.32;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * 0.51, radius * 0.73, theta, -1.2, 0.68 + curl * 0.26);
+      ctx.stroke();
+
+      ctx.globalAlpha = fade * 0.42;
+      ctx.strokeStyle = options.color;
+      ctx.lineWidth = 0.24;
+      ctx.beginPath();
+      ctx.moveTo(x * 0.42, y * 0.39);
+      ctx.quadraticCurveTo(x * 0.63, y * 0.53 + curl * radius, x * 0.87, y * 0.88);
+      ctx.stroke();
     }
     ctx.restore();
   }

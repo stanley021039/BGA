@@ -3,10 +3,15 @@ import type { RoomSeat } from '../contracts/room';
 
 const entryKey = 'bga-action-feedback-room-entry';
 
-export function playActionFeedback(kind: 'confirm' | 'ready' | 'teleport' = 'confirm') {
-  return AudioSettings?.playEffect?.(
-    kind === 'teleport' ? 'teleport' : kind === 'ready' ? 'turn' : 'quacks-buy',
-  );
+const feedbackCues = {
+  confirm: 'quacks-buy',
+  ready: 'turn',
+  teleport: 'teleport',
+  'ultimate-cast': 'ultimate-cast',
+} as const;
+
+export function playActionFeedback(kind: keyof typeof feedbackCues = 'confirm') {
+  return AudioSettings?.playEffect?.(feedbackCues[kind]);
 }
 
 export function rememberRoomEntryFeedback(seat: RoomSeat) {

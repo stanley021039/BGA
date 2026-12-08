@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import SceneFragments from './SceneFragments.vue';
-import { playActionFeedback } from '../services/action-sounds';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import LobbyAttackLayer from '../pages/lobby/LobbyAttackLayer.vue';
 import { entranceEffect } from '../services/entrance-effects';
@@ -15,8 +14,9 @@ import { visibleSummons } from '../services/attack-placement';
 import SceneKda from './SceneKda.vue';
 import StatusSlot from './StatusSlot.vue';
 import MobileSceneControls from './MobileSceneControls.vue';
+import SceneEdgeControls from './SceneEdgeControls.vue';
 import { sceneDirections, useSceneControls } from '../services/scene-controls';
-import { type Passage } from '../engines/scene-path.js';
+import type { Passage, Point, SceneEdge } from '../engines/scene-path.js';
 const props = defineProps<{ connected: boolean; focused: boolean; inert?: boolean }>();
 const room = useRoomStore(),
   stage = ref<HTMLElement | null>(null),
@@ -129,13 +129,14 @@ const controls = useSceneControls({
   },
 });
 let attackAim: { x: number; y: number } | undefined;
+type MoveTarget = Point | { edge: SceneEdge };
 let lastSent = 0;
 let disposed = false,
   posting = false,
-  queued: { x: number; y: number } | null = null;
+  queued: MoveTarget | null = null;
 let controller: AbortController | null = null;
 const actionControllers = new Set<AbortController>();
-async function move(target: { x: number; y: number }) {
+async function move(target: MoveTarget) {
   if (!props.connected || props.focused || !snapshot.value || disposed) return;
   queued = target;
   if (posting) return;
@@ -176,6 +177,12 @@ async function move(target: { x: number; y: number }) {
   } finally {
     posting = false;
   }
+}
+function crossEdge(edge: SceneEdge) {
+  destination.value = null;
+  clearTimeout(markerTimer);
+  void move({ edge });
+  stage.value?.focus({ preventScroll: true });
 }
 function click(event: MouseEvent) {
   if (!stage.value || !props.connected || event.button !== 0 || event.defaultPrevented) return;
@@ -233,7 +240,6 @@ function key(event: KeyboardEvent) {
 }
 async function sceneAction(input: Record<string, unknown>): Promise<boolean> {
   if (disposed || !props.connected || props.focused || !snapshot.value) return false;
-  const startedAt = Date.now();
   const scope = room.scope,
     code = room.code,
     actionController = new AbortController();
@@ -252,8 +258,6 @@ async function sceneAction(input: Record<string, unknown>): Promise<boolean> {
     if (!disposed && scope === room.scope && code === room.code) {
       room.accept(result);
       error.value = '';
-      if (input.action === 'teleport' && !document.hidden && Date.now() - startedAt <= 750)
-        playActionFeedback('teleport');
       return true;
     }
   } catch (cause) {
@@ -282,6 +286,14 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
+  <SceneEdgeControls
+    room
+    :visitor="self"
+    :enabled="connected && !focused && !inert && !!snapshot"
+    :server-now="snapshot?.serverNow || 0"
+    :busy="controls.disabled('up')"
+    @cross="crossEdge"
+  />
   <MobileSceneControls
     :controls="controls"
     :enabled="connected && !focused && !inert && !!snapshot"

@@ -888,6 +888,36 @@ function drawHook(ctx, options, elapsed) {
   fillEllipse(ctx, -9, 0, 4, 4, '#202a31');
   arc(ctx, -9, 0, 3.2, 3.2, color, 0.8);
   ctx.restore();
+  if (hit?.damage > 0 && elapsed >= arrive && elapsed < arrive + 310) {
+    const progress = (elapsed - arrive) / 310;
+    const radius = 23 + 35 * progress;
+    ctx.save();
+    ctx.translate(hit.x, hit.y);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = (1 - progress) * 0.85;
+    const flash = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    flash.addColorStop(0, '#f5ffff');
+    flash.addColorStop(0.28, color);
+    flash.addColorStop(1, 'transparent');
+    fillEllipse(ctx, 0, 0, radius, radius * 0.72, flash);
+    arc(ctx, 0, 0, radius, radius * 0.72, color, 3 - progress);
+    arc(ctx, 0, 0, radius * 0.68, radius * 0.5, '#f5ffff', 2.4);
+    for (let index = 0; index < 6; index++) {
+      const direction = angle + (index * TAU) / 6;
+      const x = Math.cos(direction) * radius;
+      const y = Math.sin(direction) * radius * 0.72;
+      line(
+        ctx,
+        [
+          [x * 0.84, y * 0.84],
+          [x * 1.12, y * 1.12],
+        ],
+        '#f5ffff',
+        1.8,
+      );
+    }
+    ctx.restore();
+  }
   if ((hit || (wall && !wall.pending)) && elapsed >= arrive && elapsed < arrive + 180) {
     const burst = (elapsed - arrive) / 180;
     ctx.save();
@@ -913,7 +943,7 @@ function drawSpinningTop(ctx, x, y, elapsed, body, alternate, scale) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(elapsed * 0.029);
-  ctx.scale(scale, scale);
+  ctx.scale(scale * 1.35, scale * 1.35);
   const vertex = (index, radius) => [
     Math.cos((index * TAU) / 6) * radius,
     Math.sin((index * TAU) / 6) * radius,
@@ -972,10 +1002,13 @@ function drawTops(ctx, options, elapsed) {
   const extent = ((spec.radius * Math.max(1, aspect)) / 100) * grow;
   const rx = (width * extent) / aspect,
     ry = height * extent;
+  const heading = options.copiedBoss
+    ? Math.atan2((to.y - from.y) / height, ((to.x - from.x) / width) * aspect)
+    : -Math.PI / 2;
   ctx.save();
   ctx.globalAlpha = 1 - clamp((elapsed - orbitEnd) / spec.fadeMs);
   for (let i = 0; i < 5; i++) {
-    const phase = (i / 5) * TAU + rotation - Math.PI / 2;
+    const phase = (i / 5) * TAU + rotation + heading;
     const x = from.x + Math.cos(phase) * rx;
     const y = from.y + Math.sin(phase) * ry;
     if (elapsed > spec.launchMs)

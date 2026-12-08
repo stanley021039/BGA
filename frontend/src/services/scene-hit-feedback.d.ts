@@ -5,7 +5,7 @@ export function createSceneHitFeedback(options: {
 }): {
   update(
     snapshot: LobbySnapshot | null,
-    options?: { connected?: boolean; motion?: boolean; scope?: string },
+    options?: { connected?: boolean; motion?: boolean; sound?: boolean; scope?: string },
   ): void;
   stopVisuals(): void;
   reset(): void;

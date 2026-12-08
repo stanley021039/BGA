@@ -93,14 +93,28 @@ watch(
   { flush: 'post' },
 );
 const imageSize = ref<128 | 256 | 512>(256);
+const sealPartsVisible = computed(() => Boolean(props.visitor.bossParts?.length));
 const body = computed(() =>
-  bossPhaseImage(props.visitor.bossId || '', displayPhase.value, props.src, imageSize.value),
+  sealPartsVisible.value || (props.visitor.bossId === 'sealed-titan' && displayPhase.value === 1)
+    ? ''
+    : bossPhaseImage(props.visitor.bossId || '', displayPhase.value, props.src, imageSize.value),
 );
 watch(
-  () => [props.visitor.bossId, imageSize.value] as const,
-  ([id, size]) => {
-    if (id && bossPhaseArt[id])
-      warm(Object.values(bossPhaseArt[id]).map((url) => sizedImage(url, size)));
+  () =>
+    [
+      props.visitor.bossId,
+      imageSize.value,
+      props.visitor.bossId === 'sealed-titan' ? phase.value : undefined,
+    ] as const,
+  ([id, size, sealPhase]) => {
+    const art = id && bossPhaseArt[id];
+    if (!art) return;
+    if (sealPhase !== undefined) {
+      const image = art[sealPhase];
+      if (image) warm([sizedImage(image, size)]);
+      return;
+    }
+    warm(Object.values(art).map((url) => sizedImage(url, size)));
   },
   { immediate: true },
 );
@@ -110,6 +124,7 @@ onMounted(() => {
   if (!node.value || typeof ResizeObserver === 'undefined') return;
   sizeObserver = new ResizeObserver(([entry]) => {
     const width = entry.contentRect.width;
+    if (width === 0) return;
     imageSize.value = width <= 128 ? 128 : width <= 256 ? 256 : 512;
   });
   sizeObserver.observe(node.value);
@@ -175,6 +190,7 @@ function refresh() {
   if (!node.value) return;
   if (
     !props.active ||
+    sealPartsVisible.value ||
     props.poseEnabled === false ||
     !props.visitor.health ||
     (props.visitor.immobileUntil || 0) > props.serverNow
@@ -242,7 +258,7 @@ onBeforeUnmount(() => {
         :openings="mouthOpenings"
         :energy="beamPose?.energy || ''"
       />
-      <image v-else :href="body" width="256" height="256" />
+      <image v-else-if="body" :href="body" width="256" height="256" />
     </svg>
     <div class="boss-passive-motion" data-boss-passive-motion
       ><div v-if="poseEnabled !== false" class="boss-action" data-boss-action>
@@ -260,7 +276,7 @@ onBeforeUnmount(() => {
               :openings="mouthOpenings"
               :energy="beamPose?.energy || ''"
             />
-            <image v-else :href="body" width="256" height="256" />
+            <image v-else-if="body" :href="body" width="256" height="256" />
             <BossChargedScales
               v-if="visitor.bossId === 'ghidorah-turtle' && part === 'head'"
               :src="body"

@@ -120,7 +120,7 @@ test('thin living HP bars track health without visible numbers; death and respaw
       bossTombstoneRemainingMs: 3000,
     });
     await vue.nextTick();
-    assert.match(host.textContent, /不會自動重生/);
+    assert.equal(host.textContent, visitor.name + '已長眠');
     assert.doesNotMatch(host.textContent, /秒後重生/);
     assert.equal(timers.size, 0, 'defeated bosses do not keep a respawn countdown timer');
     assert.equal(timeouts.get(1).ms, 3000);

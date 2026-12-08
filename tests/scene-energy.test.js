@@ -456,8 +456,13 @@ for (const scope of ['lobby', 'room']) {
     assert.equal(f.actor().id, 'a');
     assert.equal(f.actor().name, 'b');
     assert.equal(f.actor().guardMs, 0);
+    assert.equal(f.actor().identityHint, 'disguise');
+    const rival = f.view('b').visitors.find((v) => v.id === 'a');
+    assert.equal(rival.name, 'b');
+    assert.equal(Object.hasOwn(rival, 'identityHint'), false);
     f.attack('q', 'beam', 'mimic-attack-002');
     assert.equal(f.actor().name, 'a');
+    assert.equal(Object.hasOwn(f.actor(), 'identityHint'), false);
   });
 }
 
@@ -476,6 +481,11 @@ for (const scope of ['lobby', 'room']) {
       f.tick(1);
       const before = clones();
       assert.equal(before.length, 2);
+      assert.equal(f.actor().identityHint, 'original');
+      assert.ok(before.every((copy) => copy.identityHint === 'clone'));
+      const rival = f.view('b').visitors.filter((visitor) => visitor.id !== 'b');
+      assert.equal(rival.length, 3);
+      assert.ok(rival.every((visitor) => !Object.hasOwn(visitor, 'identityHint')));
       assert.ok(before.every((copy) => copy.health === Math.round(own.maxHealth * 0.3)));
       assert.notDeepEqual([f.actor().x, f.actor().y], [own.x, own.y]);
       assert.ok(before.every((copy) => Math.hypot(copy.x - own.x, copy.y - own.y) <= 5.51));
@@ -485,6 +495,7 @@ for (const scope of ['lobby', 'room']) {
       assert.equal(clones().length, 2);
       f.tick(1);
       assert.equal(clones().length, 0);
+      assert.equal(Object.hasOwn(f.actor(), 'identityHint'), false);
     },
   );
 }

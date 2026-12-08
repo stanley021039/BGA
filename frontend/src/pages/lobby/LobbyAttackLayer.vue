@@ -240,6 +240,7 @@ watch(
   ([snapshot, connected]) => {
     if (
       connected &&
+      !props.roomCode &&
       props.feedbackActive &&
       snapshot &&
       (snapshot.visitors.length > 1 ||
@@ -251,6 +252,7 @@ watch(
     feedback.update(snapshot, {
       connected: connected && props.feedbackActive,
       motion: !still.value,
+      sound: !props.roomCode,
       scope: (props.roomCode || 'lobby') + ':' + !!props.arena,
     });
     if (!snapshot || !connected || document.hidden) {
@@ -410,7 +412,7 @@ onBeforeUnmount(() => {
         :style="{
           left: (isDefensiveAttack(event.effect) ? event.fromX : event.toX) + '%',
           top: 'calc(' + (isDefensiveAttack(event.effect) ? event.fromY : event.toY) + '% - 42px)',
-          borderColor: attackColor(event.effect),
+          borderColor: attackColor(event.effect, event.copiedBoss),
         }"
       ></span>
     </template>

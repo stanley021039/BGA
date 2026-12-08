@@ -8,6 +8,9 @@ export interface Point {
   x: number;
   y: number;
 }
+export type SceneEdge = 'up' | 'down' | 'left' | 'right';
+export function isSceneEdge(value: unknown): value is SceneEdge;
+export function sceneEdgeTarget(from: Point | null | undefined, edge: SceneEdge): Point | null;
 export function validPassage(value: unknown): value is Passage;
 export function passageTarget(from: Point, target: Point, box?: Passage | null): Point;
 export interface SceneSpeed {

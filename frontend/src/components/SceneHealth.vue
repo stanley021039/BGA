@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import SceneEnergy from './SceneEnergy.vue';
 import tombstone from '../assets/scene-tombstone.svg?no-inline';
 import type { LobbyVisitor } from '../contracts/lobby';
@@ -7,6 +7,7 @@ const props = withDefaults(
   defineProps<{ visitor: LobbyVisitor; self?: boolean; connected?: boolean }>(),
   { self: false, connected: true },
 );
+const deathLabel = computed(() => (props.visitor.bossId ? '已長眠' : '死了'));
 const seconds = ref(3);
 const bossTombstoneVisible = ref(false);
 let tombstoneTimer: ReturnType<typeof setTimeout> | undefined;
@@ -58,12 +59,11 @@ onBeforeUnmount(() => clearInterval(timer));
     role="status"
   >
     <div class="scene-tombstone-caption">
-      <strong :title="visitor.name + '死了'"
+      <strong :title="visitor.name + deathLabel"
         ><b class="scene-tombstone-name">{{ visitor.name }}</b
-        ><b>死了</b></strong
+        ><b>{{ deathLabel }}</b></strong
       >
-      <small v-if="visitor.bossId">不會自動重生</small>
-      <small v-else>{{ seconds }} 秒後重生</small>
+      <small v-if="!visitor.bossId">{{ seconds }} 秒後重生</small>
     </div>
     <img :src="tombstone" width="80" height="90" alt="" />
   </div>

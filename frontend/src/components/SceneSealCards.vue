@@ -2,18 +2,17 @@
 import type { LobbyVisitor } from '../contracts/lobby';
 import parts from '../../../public/shared/boss-seal-parts.json';
 import abilities from '../../../public/shared/boss-abilities.json';
-import { sizedImage } from '../services/image-size';
 import { bossTransformPlan } from '../services/boss-transformation.js';
 import { motionAllowed } from '../services/motion-lifetime.js';
 import rules from '../../../public/shared/boss-rules.json';
 
 defineProps<{ visitors: LobbyVisitor[] }>();
 const art: Record<string, string> = {
-  head: '/assets/characters/boss-sealed-titan-head-mouth.webp',
-  'left-arm': '/assets/characters/boss-sealed-titan-left-arm.webp',
-  'right-arm': '/assets/characters/boss-sealed-titan-right-arm.webp',
-  'left-leg': '/assets/characters/boss-sealed-titan-left-leg.webp',
-  'right-leg': '/assets/characters/boss-sealed-titan-right-leg.webp',
+  head: '/assets/characters/boss-sealed-titan-head-mouth-128.webp',
+  'left-arm': '/assets/characters/boss-sealed-titan-left-arm-128.webp',
+  'right-arm': '/assets/characters/boss-sealed-titan-right-arm-128.webp',
+  'left-leg': '/assets/characters/boss-sealed-titan-left-leg-128.webp',
+  'right-leg': '/assets/characters/boss-sealed-titan-right-leg-128.webp',
 };
 const names = new Map(parts.map(({ id, name }) => [id, name]));
 const assemblyMs = rules.transformation.sealAssemblyMs;
@@ -66,11 +65,12 @@ function mergeCard(node: Element, boss: LobbyVisitor) {
   >
     <div
       v-for="(part, index) in boss.bossParts || []"
-      :key="part.id + ':' + part.lifeId + ':' + part.blinkId"
+      :key="part.id + ':' + part.lifeId"
       class="scene-seal-card"
       :class="{
         'is-sealed': part.health === 1,
-        'is-blinking': part.blinkId > 0,
+        'is-blinking': part.blinkId % 2 === 1,
+        'is-blinking-again': part.blinkId > 0 && part.blinkId % 2 === 0,
         'is-casting': part.health > 1 && chargingPart(boss) === part.part,
       }"
       :style="{
@@ -83,7 +83,7 @@ function mergeCard(node: Element, boss: LobbyVisitor) {
       <div class="scene-seal-card-body">
         <span class="scene-seal-card-title">{{ names.get(part.part) }}</span>
         <div class="scene-seal-card-art">
-          <img :src="sizedImage(art[part.part], 256)" alt="" draggable="false" />
+          <img :src="art[part.part]" alt="" draggable="false" />
         </div>
         <span class="scene-seal-card-caption">{{ part.health === 1 ? '鎖血' : '封印未解' }}</span>
       </div>
@@ -111,10 +111,19 @@ function mergeCard(node: Element, boss: LobbyVisitor) {
     transform: translate(-50%, calc(-50% - 28px));
   }
 }
-.scene-seal-card.is-blinking {
+.scene-seal-card:is(.is-blinking, .is-blinking-again) {
   animation: seal-card-blink 280ms ease-out both;
 }
+.scene-seal-card.is-blinking-again {
+  animation-name: seal-card-blink-again;
+}
 @keyframes seal-card-blink {
+  from {
+    opacity: 0.25;
+    filter: brightness(1.8);
+  }
+}
+@keyframes seal-card-blink-again {
   from {
     opacity: 0.25;
     filter: brightness(1.8);
@@ -125,7 +134,7 @@ function mergeCard(node: Element, boss: LobbyVisitor) {
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-seal-card,
-  .scene-seal-card.is-blinking {
+  .scene-seal-card:is(.is-blinking, .is-blinking-again) {
     animation: none;
   }
 }

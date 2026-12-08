@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { appFixture } = require('./helpers/app-fixture.cjs');
 const { createAuth } = require('../src/auth');
 const sharp = require('sharp');
+const { versionedAsset } = require('../src/http/asset-version');
 const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
@@ -69,6 +70,18 @@ test('boss HTTP requires authentication, validates scope and serves sized versio
   const sealAsset = '/assets/characters/boss-sealed-titan-head.webp';
   assert.equal((await fetch(f.base + sealAsset)).status, 401);
   assert.equal((await fetch(f.base + sealAsset, { headers })).status, 200);
+  const sealParts = require('../public/shared/boss-seal-parts.json');
+  for (const { id } of sealParts) {
+    const part = id === 'head' ? 'head-mouth' : id;
+    const url = versionedAsset('/assets/characters/boss-sealed-titan-' + part + '-128.webp');
+    const art = await fetch(f.base + url, { headers });
+    assert.equal(art.status, 200);
+    assert.match(art.headers.get('cache-control'), /immutable/);
+    const metadata = await sharp(Buffer.from(await art.arrayBuffer())).metadata();
+    assert.equal(metadata.format, 'webp');
+    assert.equal(Math.max(metadata.width, metadata.height), 128);
+    assert.ok(metadata.hasAlpha);
+  }
   assert.ok(!state.catalog.some((b) => b.id === 'thanos'));
   assert.equal(
     (await fetch(f.base + '/assets/characters/boss-thanos.webp', { headers })).status,
@@ -86,9 +99,7 @@ test('boss HTTP requires authentication, validates scope and serves sized versio
     '767abc2dac81f92b45387070d51897b35fc4159f7c9ff8ae84a2cf643129ad11',
   );
   const boss = state.catalog[0];
-  const phaseUrl = require('../src/http/asset-version').versionedAsset(
-    '/assets/characters/boss-arkveld-phase-2.webp',
-  );
+  const phaseUrl = versionedAsset('/assets/characters/boss-arkveld-phase-2.webp');
   assert.equal((await fetch(f.base + phaseUrl)).status, 401);
   const phaseArt = await fetch(f.base + phaseUrl, { headers });
   assert.equal(phaseArt.status, 200);

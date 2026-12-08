@@ -27,8 +27,9 @@ import type { InteractionSource } from '../services/interaction-source';
 import type { BarrageEvent } from '../contracts/social';
 import { entranceEffect } from '../services/entrance-effects';
 import { sceneApiPath } from '../services/scene-scope';
+import type { SceneEdge } from '../engines/scene-path.js';
 type AttackSlot = 'q' | 'w' | 'e' | 'r';
-type Movement = { x: number; y: number } | { dx: number; dy: number };
+type Movement = { x: number; y: number } | { dx: number; dy: number } | { edge: SceneEdge };
 import { useLobbyBackgroundStore } from './lobby-background';
 // Lobby changes arrive over a server-sent stream (#322); polling slows to a
 // safety check while it is live and takes over whenever it is not.
@@ -381,6 +382,9 @@ export const useLobbyStore = defineStore('lobby', () => {
   function step(dx: number, dy: number) {
     if (connected.value) void sync({ dx, dy });
   }
+  function crossEdge(edge: SceneEdge) {
+    if (connected.value) void sync({ edge });
+  }
   async function attack(slot: AttackSlot = 'q', aim?: { x: number; y: number }) {
     if (!connected.value || attackJobs.has(slot) || disposed || document.hidden) return false;
     attackJobs.add(slot);
@@ -398,6 +402,8 @@ export const useLobbyStore = defineStore('lobby', () => {
       });
       if (current(epoch, account)) {
         consume(result);
+        if (slot === 'r' && current(epoch, account) && !document.hidden)
+          playActionFeedback('ultimate-cast');
         return true;
       }
     } catch (error) {
@@ -769,6 +775,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     interaction: markRaw(interaction),
     move,
     step,
+    crossEdge,
     attack,
     attackPending,
     attackStatus,

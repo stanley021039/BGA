@@ -352,6 +352,50 @@ test('server KDA and measured central passage survive the real Vue contract; old
   assert.equal(read(raw).visitors[0].kda.kills, 0);
   assert.equal(read(raw).visitors[0].passage, null);
 });
+test('bots can attack sealed titan cards without interrupting lobby snapshots', () => {
+  const { createLobby } = require('../../src/rooms/lobby');
+  const { builtinCharacters } = require('../../src/profiles/appearance');
+  const parts = require('../../public/shared/boss-seal-parts.json');
+  const read = loader()(path.join(__dirname, '../src/contracts/lobby.ts')).readLobbySnapshot;
+  const user = { id: 'tester', display_name: 'Test' };
+  let clock = 1000,
+    seed = 1;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const lobby = createLobby(
+    () => clock,
+    () => '/test.webp',
+    random,
+    () => false,
+    {
+      botCharacters: builtinCharacters.map(({ id, name, expressions }) => ({
+        id,
+        name,
+        image: expressions.neutral,
+      })),
+    },
+  );
+  lobby.view(user);
+  lobby.view({ id: 'peer', display_name: 'Peer' });
+  const { id } = lobby.bosses(user, { action: 'add', bossId: 'sealed-titan' }).bosses[0];
+  for (const loadout of [
+    { q: 'orbiting_tops', w: 'grappling_hook', e: 'barrage', r: 'hostile_takeover' },
+    { q: 'crystal_reflection', w: 'grappling_hook', e: 'orbiting_tops', r: 'shaohua_devour' },
+    { q: 'beam', e: 'barrage', r: 'explosion' },
+  ])
+    lobby.bots(user, { action: 'add', mode: 'attack', ...loadout });
+
+  let hits = 0;
+  for (; clock <= 8900; clock += 50) {
+    if (clock === 3000 || clock === 6000)
+      lobby.move(user, { x: 10 + random() * 80, y: 10 + random() * 80 });
+    const snapshot = read(JSON.parse(JSON.stringify({ ...lobby.view(user), serverNow: clock })));
+    for (const cast of snapshot.attacks.filter((attack) => attack.toId.startsWith(id + ':seal:'))) {
+      assert.equal(cast.toName, parts.find((part) => id + ':seal:' + part.id === cast.toId).name);
+      if (cast.hits?.some((hit) => hit.damage > 0)) hits++;
+    }
+  }
+  assert.ok(hits > 0, 'an active bot landed damage on a seal part');
+});
 test('all boss abilities and settled hits survive the actual lobby contract without becoming player barrage', () => {
   const { createLobby } = require('../../src/rooms/lobby'),
     { bosses } = require('../../src/rooms/scene-bosses');

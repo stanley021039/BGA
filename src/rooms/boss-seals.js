@@ -5,6 +5,12 @@ const partAssets = formation.map(
 );
 
 partAssets.push('/assets/characters/boss-sealed-titan-head-mouth.webp');
+partAssets.push(
+  ...formation.map(
+    ({ id }) =>
+      '/assets/characters/boss-sealed-titan-' + (id === 'head' ? 'head-mouth' : id) + '-128.webp',
+  ),
+);
 
 const regions = [
   [23, 47],
@@ -51,13 +57,14 @@ function partsFor(actor) {
     actor.x = actor.targetX = center.x;
     actor.y = actor.targetY = center.y;
     const capacity = actor.maxHealth - Math.ceil((actor.maxHealth * 2) / 3);
-    actor.sealParts = formation.map(({ id: part }, index) => {
+    actor.sealParts = formation.map(({ id: part, name }, index) => {
       const maxHealth =
         Math.floor((capacity * (index + 1)) / formation.length) -
         Math.floor((capacity * index) / formation.length);
       return {
         id: actor.id + ':seal:' + part,
         kind: 'seal-part',
+        name,
         part,
         ...positions[index],
         anchor: positions[index],

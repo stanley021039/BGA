@@ -987,12 +987,13 @@
     "id": "hostile_takeover",
     "label": "惡意收購",
     "color": "#df7fa9",
-    "description": "裂棱光波讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
+    "description": "擴散的霧浪讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
     "gachaOnly": true,
     "ultimate": true,
     "area": {
       "shape": "fan",
-      "angle": 44
+      "angle": 52,
+      "range": 78
     },
     "damageMultiplier": 0
   },
@@ -1000,12 +1001,13 @@
     "id": "hostile_takeover_alt",
     "label": "惡意收購（霜契奪令異色）",
     "color": "#8edfcf",
-    "description": "裂棱光波讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
+    "description": "擴散的霧浪讓範圍內敵人狂亂2秒，強制以普通招式優先攻擊最近隊友。施放者不會被狂亂者波及。",
     "gachaOnly": true,
     "ultimate": true,
     "area": {
       "shape": "fan",
-      "angle": 44
+      "angle": 52,
+      "range": 78
     },
     "damageMultiplier": 0,
     "variantOf": "hostile_takeover",

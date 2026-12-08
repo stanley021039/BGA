@@ -153,7 +153,10 @@ export function createSceneHitFeedback({
       );
     }
   }
-  function update(snapshot, { connected = true, motion = true, scope = 'lobby' } = {}) {
+  function update(
+    snapshot,
+    { connected = true, motion = true, sound = true, scope = 'lobby' } = {},
+  ) {
     if (destroyed) return;
     if (!snapshot || !connected || document.hidden) {
       reset();
@@ -237,7 +240,7 @@ export function createSceneHitFeedback({
       if (motion && motionAllowed()) react(actors.get(hit.toId), hit, hit.tier);
     }
     if (local) {
-      if (time - lastSound >= 250) {
+      if (sound && time - lastSound >= 250) {
         lastSound = time;
         const clip = sounds.play(
           local.blocked

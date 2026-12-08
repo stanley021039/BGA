@@ -1,5 +1,25 @@
 import rules from '../../../public/shared/scene-rules.json' with { type: 'json' };
 
+const edges = {
+  up: { axis: 'y', near: 14, exit: -2 },
+  down: { axis: 'y', near: 86, exit: 102 },
+  left: { axis: 'x', near: 8, exit: -2 },
+  right: { axis: 'x', near: 92, exit: 102 },
+};
+
+export function isSceneEdge(value) {
+  return typeof value === 'string' && Object.hasOwn(edges, value);
+}
+
+// Walk a little past the boundary so the existing wrap completes on the opposite side.
+export function sceneEdgeTarget(from, edge) {
+  if (!from || !Number.isFinite(from.x) || !Number.isFinite(from.y) || !isSceneEdge(edge))
+    return null;
+  const { axis, near, exit } = edges[edge];
+  if (exit < 0 ? from[axis] > near : from[axis] < near) return null;
+  return { x: from.x, y: from.y, [axis]: exit };
+}
+
 // One movement clock for the server and avatar interpolation. The covered part
 // of a segment costs no walking time: enter one edge and appear at the other.
 export function validPassage(box) {

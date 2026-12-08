@@ -102,71 +102,311 @@ const nativePalettes = new Set([
   'venom_thorn_alt',
 ]);
 
-// Return imprints for attacks without a standalone projectile renderer.
-// These share the shield's clock and canvas; no extra scene, timer or particle pool.
-function drawReturnImprint(ctx, effect, color, from, target, elapsed, travelMs) {
-  const p = Math.max(0, Math.min(1, elapsed / travelMs));
-  const dx = target.x - from.x,
-    dy = target.y - from.y;
-  const length = Math.hypot(dx, dy);
-  const size = Math.min(1, Math.max(0.5, length / 280));
+const straightReturns = new Set([
+  'beam',
+  'singularity',
+  'blade_aura',
+  'blade_aura_crimson',
+  'chain_lightning',
+  'flame_vortex',
+]);
+
+function drawSpeciumBeam(ctx, context, p, progress, now, redBeam) {
   ctx.save();
-  ctx.translate(from.x + dx * p, from.y + dy * p);
-  ctx.rotate(Math.atan2(dy, dx));
-  ctx.scale(size, size);
-  ctx.globalAlpha = Math.max(0, Math.min(1, (travelMs + 160 - elapsed) / 160));
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.translate(p.x, p.y);
+  ctx.strokeStyle = '#ffffff';
+  ctx.shadowColor = p.color;
+  ctx.shadowBlur = 24;
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = Math.max(0, 1 - progress);
   ctx.beginPath();
-  if (effect === 'orbital') {
-    ctx.moveTo(-8, -38);
-    ctx.lineTo(-8, 24);
-    ctx.moveTo(8, -38);
-    ctx.lineTo(8, 24);
-    ctx.moveTo(-18, 24);
-    ctx.lineTo(18, 24);
-    ctx.lineWidth = 6;
-  } else if (effect === 'beam') {
-    ctx.moveTo(-72, 0);
-    ctx.lineTo(12, 0);
-    ctx.moveTo(0, -16);
-    ctx.lineTo(0, 16);
-    ctx.lineWidth = 9;
-  } else if (effect === 'chain_lightning') {
-    for (let i = 0; i < 9; i++) {
-      const x = -72 + i * 10,
-        y = i % 2 ? 13 * Math.sin(elapsed / 70 + i) : -9;
-      if (i) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    }
-  } else if (effect === 'singularity') {
-    for (let i = 0; i < 3; i++) {
-      ctx.moveTo(25, 0);
-      ctx.ellipse(0, 0, 25, 8 + i * 6, elapsed / 280 + i, 0, Math.PI * 2);
-    }
-  } else if (effect === 'flame_vortex') {
-    for (let i = 0; i < 6; i++) {
-      const angle = elapsed / 190 + (i * Math.PI) / 3;
-      ctx.moveTo(Math.cos(angle) * 8, Math.sin(angle) * 8);
-      ctx.quadraticCurveTo(
-        Math.cos(angle + 0.6) * 38,
-        Math.sin(angle + 0.6) * 38,
-        Math.cos(angle + 1.3) * 22,
-        Math.sin(angle + 1.3) * 22,
-      );
-    }
-  } else {
-    ctx.arc(-8, 0, 32, -1.3, 1.3);
-    ctx.moveTo(10, -27);
-    ctx.quadraticCurveTo(48, 0, 10, 27);
+  ctx.moveTo(-25, 0);
+  ctx.lineTo(25, 0);
+  ctx.moveTo(0, -38);
+  ctx.lineTo(0, 38);
+  ctx.stroke();
+  ctx.restore();
+  if (redBeam) context.strokeStyle = redBeam.color;
+  else ctx.strokeStyle = p.color;
+  ctx.lineWidth = 26 * Math.sin(progress * Math.PI);
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(p.targetX, p.targetY);
+  ctx.stroke();
+
+  // The red-and-black version has a dark core framed by the outer beam.
+  ctx.strokeStyle = redBeam ? '#080204' : '#ffffff';
+  ctx.lineWidth = 8 * Math.sin(progress * Math.PI);
+  ctx.stroke();
+
+  // Double spiral electric overlay
+  if (redBeam) context.strokeStyle = '#ff546a';
+  else ctx.strokeStyle = '#7df4ff';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  const beamDist = Math.hypot(p.targetX - p.x, p.targetY - p.y);
+  const beamAngle = Math.atan2(p.targetY - p.y, p.targetX - p.x);
+  for (let s = 0; s < beamDist; s += 14) {
+    const spiralY = Math.sin(s * 0.12 - now * 0.03) * 22;
+    const px = p.x + Math.cos(beamAngle) * s - Math.sin(beamAngle) * spiralY;
+    const py = p.y + Math.sin(beamAngle) * s + Math.cos(beamAngle) * spiralY;
+    if (s === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
   }
   ctx.stroke();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+}
+
+function drawSingularity(ctx, p, progress) {
+  const radius = 75 * Math.sin(progress * Math.PI);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rotation);
+
+  const grad = ctx.createRadialGradient(0, 0, radius * 0.4, 0, 0, radius * 1.5);
+  grad.addColorStop(0, '#000000');
+  grad.addColorStop(0.5, p.color);
+  grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(0, 0, elapsed > travelMs ? 10 + (elapsed - travelMs) / 6 : 4, 0, Math.PI * 2);
+  ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 1.35, radius * 0.4, 0.4, 0, Math.PI * 2);
   ctx.stroke();
+
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawInfernoVortex(ctx, p, width, height) {
+  const elapsed = 1 - p.life / p.maxLife,
+    growth = Math.min(1, elapsed * 3.5),
+    fade = Math.min(1, p.life / 16);
+  const tower = Math.min(230, height * 0.65, Math.max(35, p.y + 42 - 28)) * growth,
+    baseY = p.y + 42,
+    spin = elapsed * Math.PI * 11;
+  ctx.save();
+  const satelliteScale = p.scale || 1;
+  const orbitX = p.scale ? Math.cos(spin * 0.3 + p.orbit) * Math.min(110, width * 0.18) : 0;
+  const orbitY = p.scale ? Math.sin(spin * 0.3 + p.orbit) * 18 : 0;
+  ctx.translate(
+    Math.max(30, Math.min(width - 30, p.x + orbitX)),
+    Math.min(height - 8, baseY + orbitY),
+  );
+  ctx.scale(satelliteScale, satelliteScale);
+  ctx.globalAlpha = fade;
+  const glow = ctx.createRadialGradient(
+    0,
+    -tower * 0.45,
+    5,
+    0,
+    -tower * 0.45,
+    Math.max(10, tower * 0.65),
+  );
+  glow.addColorStop(0, 'rgba(255,190,30,0.22)');
+  glow.addColorStop(1, 'rgba(255,40,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-120, -tower - 30, 240, tower + 70);
+  for (let strand = 0; strand < 5; strand++) {
+    ctx.beginPath();
+    for (let step = 0; step <= 60; step++) {
+      const t = step / 60,
+        radius = (18 + 65 * t) * growth,
+        phase = spin + strand * Math.PI * 0.4 + t * Math.PI * 6;
+      const x = Math.sin(phase) * radius,
+        y = -t * tower + Math.cos(phase) * radius * 0.18;
+      if (step === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    const strandColor = strand % 2 ? p.color1 : p.color2;
+    ctx.strokeStyle = strandColor;
+    ctx.shadowColor = strandColor;
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 5 + (strand % 2) * 2;
+    ctx.stroke();
+  }
+  for (let j = 0; j < 30; j++) {
+    const t = (elapsed * 1.8 + j / 30) % 1,
+      phase = spin + j * 2.4 + t * 8,
+      radius = (15 + 60 * t) * growth;
+    const x = Math.sin(phase) * radius,
+      y = -t * tower + Math.cos(phase) * 7;
+    ctx.fillStyle = j % 3 ? '#fb923c' : '#fff7b2';
+    ctx.shadowColor = '#ff6b00';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 2.5, 5 + (j % 3), phase, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function crescentPalette(isCrimson) {
+  return isCrimson
+    ? {
+        glowColor: '#ff0f3f',
+        bladeLight: '#ffffff',
+        darkCore: '#090003',
+        label: 'CRITICAL CRUSH (赤黑)!',
+        textColor: '#ff2a5f',
+        tag: 'CRIMSON',
+      }
+    : {
+        glowColor: '#00d0ff',
+        bladeLight: '#ffffff',
+        darkCore: '#000714',
+        label: 'ABYSSAL SLASH (藍黑)!',
+        textColor: '#00f0ff',
+        tag: 'AZURE',
+      };
+}
+
+function drawCrescentArc(ctx, x, y, angle, config, alpha, isGhost, bloom, radius = 75) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+  const rOuter = radius;
+  const rInner = radius * 0.68;
+  const arcSpread = Math.PI * 0.62;
+
+  if (!isGhost) {
+    ctx.shadowBlur = bloom;
+    ctx.shadowColor = config.glowColor;
+  } else {
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = config.glowColor;
+  }
+
+  // Crescent Path
+  ctx.beginPath();
+  ctx.arc(0, 0, rOuter, -arcSpread / 2, arcSpread / 2, false);
+  ctx.quadraticCurveTo(
+    rOuter * 0.92,
+    0,
+    rInner * Math.cos(arcSpread / 2),
+    rInner * Math.sin(arcSpread / 2),
+  );
+  ctx.arc(0, 0, rInner, arcSpread / 2, -arcSpread / 2, true);
+  ctx.quadraticCurveTo(
+    rOuter * 0.92,
+    0,
+    rOuter * Math.cos(-arcSpread / 2),
+    rOuter * Math.sin(-arcSpread / 2),
+  );
+  ctx.closePath();
+
+  // Material Fill: Deep Obsidian Void Core with radiating selected monochrome edge
+  const grad = ctx.createRadialGradient(rInner * 0.5, 0, rInner * 0.4, 0, 0, rOuter);
+  grad.addColorStop(0, config.darkCore);
+  grad.addColorStop(0.38, config.darkCore);
+  grad.addColorStop(0.78, config.glowColor);
+  grad.addColorStop(1, '#ffffff');
+
+  ctx.fillStyle = config.tag === 'AZURE' ? config.darkCore : grad;
+  ctx.fill();
+
+  // White-Hot Incandescent Cutting Blade Edge
+  ctx.beginPath();
+  ctx.arc(0, 0, rOuter, -arcSpread / 2, arcSpread / 2, false);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = isGhost ? 1.5 : 3.5;
+  ctx.stroke();
+
+  // Outer Aura Rim (Single Pure Color)
+  ctx.beginPath();
+  ctx.arc(0, 0, rOuter + 2, -arcSpread / 2, arcSpread / 2, false);
+  ctx.strokeStyle = config.glowColor;
+  ctx.lineWidth = isGhost ? 3 : 7;
+  ctx.stroke();
+
+  // Void Inner Pitch-Black Arc
+  ctx.beginPath();
+  ctx.arc(0, 0, rInner, -arcSpread / 2.3, arcSpread / 2.3, false);
+  ctx.strokeStyle = config.darkCore;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawClassicReturn(
+  ctx,
+  context,
+  effect,
+  variant,
+  color,
+  from,
+  target,
+  elapsed,
+  travelMs,
+  { width, height },
+) {
+  const p = Math.min(1, Math.max(0, elapsed / travelMs));
+  const progress = Math.min(0.99, elapsed / (travelMs + 160));
+  const dx = target.x - from.x,
+    dy = target.y - from.y;
+  const x = from.x + dx * p,
+    y = from.y + dy * p;
+  ctx.save();
+  if (effect === 'beam') {
+    const red = variant?.id === 'beam_alt' ? variant : null;
+    drawSpeciumBeam(
+      ctx,
+      context,
+      { x: from.x, y: from.y, targetX: x, targetY: y, color },
+      0.22 + progress * 0.6,
+      elapsed,
+      red,
+    );
+  } else if (effect === 'singularity') {
+    drawSingularity(ctx, { x, y, color, rotation: elapsed * 0.005 }, 0.28 + progress * 0.44);
+  } else if (effect === 'flame_vortex') {
+    const age = 0.29 + progress * 0.61;
+    drawInfernoVortex(
+      ctx,
+      { x, y, life: 80 * (1 - age), maxLife: 80, color1: '#ff3366', color2: '#ffd556' },
+      width,
+      height,
+    );
+  } else if (effect === 'chain_lightning') {
+    const angle = Math.atan2(dy, dx),
+      length = Math.hypot(x - from.x, y - from.y);
+    ctx.translate(from.x, from.y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let i = 1; i < 13; i++)
+      ctx.lineTo((length * i) / 13, Math.sin(i * 2.37 + elapsed / 55) * 24);
+    ctx.lineTo(length, 0);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  } else {
+    drawCrescentArc(
+      ctx,
+      x,
+      y,
+      Math.atan2(dy, dx),
+      crescentPalette(effect === 'blade_aura_crimson'),
+      1,
+      false,
+      18,
+    );
+  }
   ctx.restore();
 }
 
@@ -226,19 +466,20 @@ function createReturnArtwork(context, options, hit, from) {
       : context;
   const to = { x: hit.x, y: hit.y };
   const { travelMs } = combatRules.crystalReflection;
-  if (
-    [
-      'beam',
-      'orbital',
-      'singularity',
-      'blade_aura',
-      'blade_aura_crimson',
-      'chain_lightning',
-      'flame_vortex',
-    ].includes(effect)
-  )
+  if (straightReturns.has(effect))
     return (elapsed, target) =>
-      drawReturnImprint(ctx, effect, definition.color, from, target, elapsed, travelMs);
+      drawClassicReturn(
+        ctx,
+        context,
+        effect,
+        variant,
+        definition.color,
+        from,
+        target,
+        elapsed,
+        travelMs,
+        options,
+      );
   if (effect === 'arrow_volley') {
     return (elapsed, target) => {
       const dx = target.x - from.x,
@@ -261,6 +502,7 @@ function createReturnArtwork(context, options, hit, from) {
     height: options.height,
     color: customPalette && variant ? variant.color : definition.color,
     reflectedPhase: hit.reflectedPhase,
+    alternatePalette: customPalette ? id : undefined,
   };
   const ordinary = createOrdinaryAttack(ctx, returned);
   const renderer =
@@ -288,7 +530,7 @@ export function createAttackScene(context, options) {
     options = {
       ...options,
       area: summon?.area,
-      color: summon?.slashColor || options.color,
+      color: options.copiedBoss ? options.color : summon?.slashColor || options.color,
       summonStyle: options.effect,
       effect: 'susanoo',
     };
@@ -298,13 +540,15 @@ export function createAttackScene(context, options) {
   // These alternate effects paint their own materials and highlights.
   const roseBarrage = variant?.id === 'barrage_alt';
   const customPalette = nativePalettes.has(variant?.id);
-  const palette = base && !customPalette && attackPalette(context, variant.paletteHue, base.color);
+  const palette = options.copiedBoss
+    ? attackPalette(context, 0, options.color, true)
+    : base && !customPalette && attackPalette(context, variant.paletteHue, base.color);
   const ctx = palette?.ctx ?? context;
   if (base)
     options = {
       ...options,
       effect: base.id,
-      color: customPalette ? variant.color : base.color,
+      color: options.copiedBoss ? options.color : customPalette ? variant.color : base.color,
       alternatePalette: customPalette ? variant.id : undefined,
     };
   const readCaster = options.readCaster;
@@ -709,23 +953,7 @@ export function createAttackScene(context, options) {
     const isCrimson = variant === 'crimson';
 
     // 嚴格單色定義：絕對無雙色混雜
-    const config = isCrimson
-      ? {
-          glowColor: '#ff0f3f',
-          bladeLight: '#ffffff',
-          darkCore: '#090003',
-          label: 'CRITICAL CRUSH (赤黑)!',
-          textColor: '#ff2a5f',
-          tag: 'CRIMSON',
-        }
-      : {
-          glowColor: '#00d0ff',
-          bladeLight: '#ffffff',
-          darkCore: '#000714',
-          label: 'ABYSSAL SLASH (藍黑)!',
-          textColor: '#00f0ff',
-          tag: 'AZURE',
-        };
+    const config = crescentPalette(isCrimson);
 
     const slashRadius = state.crescentRadius;
     const slashSpeed = Math.max(
@@ -761,75 +989,6 @@ export function createAttackScene(context, options) {
       config.glowColor,
       config.darkCore,
     );
-  }
-  function drawCrescentArc(x, y, angle, radius, config, alpha = 1.0, isGhost = false) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-
-    const rOuter = radius;
-    const rInner = radius * 0.68;
-    const arcSpread = Math.PI * 0.62;
-
-    if (!isGhost) {
-      ctx.shadowBlur = state.bloom;
-      ctx.shadowColor = config.glowColor;
-    } else {
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = config.glowColor;
-    }
-
-    // Crescent Path
-    ctx.beginPath();
-    ctx.arc(0, 0, rOuter, -arcSpread / 2, arcSpread / 2, false);
-    ctx.quadraticCurveTo(
-      rOuter * 0.92,
-      0,
-      rInner * Math.cos(arcSpread / 2),
-      rInner * Math.sin(arcSpread / 2),
-    );
-    ctx.arc(0, 0, rInner, arcSpread / 2, -arcSpread / 2, true);
-    ctx.quadraticCurveTo(
-      rOuter * 0.92,
-      0,
-      rOuter * Math.cos(-arcSpread / 2),
-      rOuter * Math.sin(-arcSpread / 2),
-    );
-    ctx.closePath();
-
-    // Material Fill: Deep Obsidian Void Core with radiating selected monochrome edge
-    const grad = ctx.createRadialGradient(rInner * 0.5, 0, rInner * 0.4, 0, 0, rOuter);
-    grad.addColorStop(0, config.darkCore);
-    grad.addColorStop(0.38, config.darkCore);
-    grad.addColorStop(0.78, config.glowColor);
-    grad.addColorStop(1, '#ffffff');
-
-    ctx.fillStyle = state.bladeMode === 'azure' ? config.darkCore : grad;
-    ctx.fill();
-
-    // White-Hot Incandescent Cutting Blade Edge
-    ctx.beginPath();
-    ctx.arc(0, 0, rOuter, -arcSpread / 2, arcSpread / 2, false);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = isGhost ? 1.5 : 3.5;
-    ctx.stroke();
-
-    // Outer Aura Rim (Single Pure Color)
-    ctx.beginPath();
-    ctx.arc(0, 0, rOuter + 2, -arcSpread / 2, arcSpread / 2, false);
-    ctx.strokeStyle = config.glowColor;
-    ctx.lineWidth = isGhost ? 3 : 7;
-    ctx.stroke();
-
-    // Void Inner Pitch-Black Arc
-    ctx.beginPath();
-    ctx.arc(0, 0, rInner, -arcSpread / 2.3, arcSpread / 2.3, false);
-    ctx.strokeStyle = config.darkCore;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    ctx.restore();
   }
   const ids = {
     barrage: 1,
@@ -941,6 +1100,28 @@ export function createAttackScene(context, options) {
     ctx.save();
     for (const clip of options.coverClips || []) ctx.clip(clip, 'evenodd');
     if (anchor) ctx.translate(anchor.x - from.x, anchor.y - from.y);
+    const pulse = (now - start) / 210;
+    if (
+      options.copiedBoss &&
+      pulse < 1 &&
+      from.x === to.x &&
+      from.y === to.y &&
+      !options.ultimate
+    ) {
+      ctx.save();
+      ctx.globalAlpha = (1 - pulse) * 0.86;
+      for (const side of [0, Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(from.x, from.y, 16 + pulse * 38, side - 0.52, side + 0.52);
+        ctx.strokeStyle = '#121214';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = '#f5f5f7';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     advanced?.(now - start, options.effect === 'crystal_reflection' ? reflect : undefined);
     for (const hit of options.readHits?.() || []) {
       const key = hit.reflectionIndex ?? hit.toId + ':' + hit.phase;
@@ -1000,17 +1181,19 @@ export function createAttackScene(context, options) {
           const gh = p.ghosts[g];
           const gAlpha = (g / p.ghosts.length) * 0.45;
           drawCrescentArc(
+            ctx,
             gh.x,
             gh.y,
             p.angle,
-            p.radius * (0.88 + g * 0.02),
             p.config,
             gAlpha,
             true,
+            state.bloom,
+            p.radius * (0.88 + g * 0.02),
           );
         }
 
-        drawCrescentArc(p.x, p.y, p.angle, p.radius, p.config, 1.0, false);
+        drawCrescentArc(ctx, p.x, p.y, p.angle, p.config, 1, false, state.bloom, p.radius);
 
         const dist = Math.hypot(p.x - state.dummy.x, p.y - state.dummy.y);
         if (dist < state.dummy.radius + p.radius * 0.45 || p.life <= 0) {
@@ -1071,51 +1254,14 @@ export function createAttackScene(context, options) {
           projectiles.splice(i, 1);
         }
       } else if (p.type === 'specium_beam') {
-        const progress = 1 - p.life / p.maxLife;
-        const redBeam = variant?.id === 'beam_alt' ? variant : null;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.strokeStyle = '#ffffff';
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 24;
-        ctx.lineWidth = 4;
-        ctx.globalAlpha = Math.max(0, 1 - progress);
-        ctx.beginPath();
-        ctx.moveTo(-25, 0);
-        ctx.lineTo(25, 0);
-        ctx.moveTo(0, -38);
-        ctx.lineTo(0, 38);
-        ctx.stroke();
-        ctx.restore();
-        if (redBeam) context.strokeStyle = redBeam.color;
-        else ctx.strokeStyle = p.color;
-        ctx.lineWidth = 26 * Math.sin(progress * Math.PI);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.targetX, p.targetY);
-        ctx.stroke();
-
-        // The red-and-black version has a dark core framed by the outer beam.
-        ctx.strokeStyle = redBeam ? '#080204' : '#ffffff';
-        ctx.lineWidth = 8 * Math.sin(progress * Math.PI);
-        ctx.stroke();
-
-        // Double spiral electric overlay
-        if (redBeam) context.strokeStyle = '#ff546a';
-        else ctx.strokeStyle = '#7df4ff';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        const beamDist = Math.hypot(p.targetX - p.x, p.targetY - p.y);
-        const beamAngle = Math.atan2(p.targetY - p.y, p.targetX - p.x);
-        for (let s = 0; s < beamDist; s += 14) {
-          const spiralY = Math.sin(s * 0.12 - now * 0.03) * 22;
-          const px = p.x + Math.cos(beamAngle) * s - Math.sin(beamAngle) * spiralY;
-          const py = p.y + Math.sin(beamAngle) * s + Math.cos(beamAngle) * spiralY;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-
+        drawSpeciumBeam(
+          ctx,
+          context,
+          p,
+          1 - p.life / p.maxLife,
+          now,
+          variant?.id === 'beam_alt' ? variant : null,
+        );
         if (p.life <= 0) projectiles.splice(i, 1);
       } else if (p.type === 'orbital_pillar') {
         const progress = Math.sin((1 - p.life / p.maxLife) * Math.PI);
@@ -1127,33 +1273,7 @@ export function createAttackScene(context, options) {
         if (p.life <= 0) projectiles.splice(i, 1);
       } else if (p.type === 'singularity_hole') {
         p.rotation += 0.09;
-        const progress = p.life / p.maxLife;
-        const radius = 75 * Math.sin((1 - progress) * Math.PI);
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-
-        const grad = ctx.createRadialGradient(0, 0, radius * 0.4, 0, 0, radius * 1.5);
-        grad.addColorStop(0, '#000000');
-        grad.addColorStop(0.5, p.color);
-        grad.addColorStop(1, 'transparent');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, radius * 1.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, radius * 1.35, radius * 0.4, 0.4, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(0, 0, radius * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
+        drawSingularity(ctx, p, 1 - p.life / p.maxLife);
         if (p.life <= 0) projectiles.splice(i, 1);
       } else if (p.type === 'crescent_slash') {
         p.x += p.vx;
@@ -1216,66 +1336,7 @@ export function createAttackScene(context, options) {
           projectiles.splice(i, 1);
         }
       } else if (p.type === 'inferno_vortex') {
-        const elapsed = 1 - p.life / p.maxLife,
-          growth = Math.min(1, elapsed * 3.5),
-          fade = Math.min(1, p.life / 16);
-        const tower = Math.min(230, height * 0.65, Math.max(35, p.y + 42 - 28)) * growth,
-          baseY = p.y + 42,
-          spin = elapsed * Math.PI * 11;
-        ctx.save();
-        const satelliteScale = p.scale || 1;
-        const orbitX = p.scale ? Math.cos(spin * 0.3 + p.orbit) * Math.min(110, width * 0.18) : 0;
-        const orbitY = p.scale ? Math.sin(spin * 0.3 + p.orbit) * 18 : 0;
-        ctx.translate(
-          Math.max(30, Math.min(width - 30, p.x + orbitX)),
-          Math.min(height - 8, baseY + orbitY),
-        );
-        ctx.scale(satelliteScale, satelliteScale);
-        ctx.globalAlpha = fade;
-        const glow = ctx.createRadialGradient(
-          0,
-          -tower * 0.45,
-          5,
-          0,
-          -tower * 0.45,
-          Math.max(10, tower * 0.65),
-        );
-        glow.addColorStop(0, 'rgba(255,190,30,0.22)');
-        glow.addColorStop(1, 'rgba(255,40,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(-120, -tower - 30, 240, tower + 70);
-        for (let strand = 0; strand < 5; strand++) {
-          ctx.beginPath();
-          for (let step = 0; step <= 60; step++) {
-            const t = step / 60,
-              radius = (18 + 65 * t) * growth,
-              phase = spin + strand * Math.PI * 0.4 + t * Math.PI * 6;
-            const x = Math.sin(phase) * radius,
-              y = -t * tower + Math.cos(phase) * radius * 0.18;
-            if (step === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          const strandColor = strand % 2 ? p.color1 : p.color2;
-          ctx.strokeStyle = strandColor;
-          ctx.shadowColor = strandColor;
-          ctx.shadowBlur = 18;
-          ctx.lineWidth = 5 + (strand % 2) * 2;
-          ctx.stroke();
-        }
-        for (let j = 0; j < 30; j++) {
-          const t = (elapsed * 1.8 + j / 30) % 1,
-            phase = spin + j * 2.4 + t * 8,
-            radius = (15 + 60 * t) * growth;
-          const x = Math.sin(phase) * radius,
-            y = -t * tower + Math.cos(phase) * 7;
-          ctx.fillStyle = j % 3 ? '#fb923c' : '#fff7b2';
-          ctx.shadowColor = '#ff6b00';
-          ctx.shadowBlur = 12;
-          ctx.beginPath();
-          ctx.ellipse(x, y, 2.5, 5 + (j % 3), phase, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
+        drawInfernoVortex(ctx, p, width, height);
         if (p.life <= 0) projectiles.splice(i, 1);
       }
 

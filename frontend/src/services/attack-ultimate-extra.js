@@ -133,14 +133,27 @@ export function createExtraUltimate(ctx, options, picture) {
   }
   function coffin(t, targets) {
     const [pierce, collapse] = stages.map(([at]) => at);
+    const mass = Math.min(unit * 1.95, height / 258, width / 294);
     for (const { x, y } of targets) {
       ctx.save();
-      ctx.translate(x, y + 25 * unit);
-      ctx.scale(unit, unit);
-      const rise = Math.max(3, 132 * clamp((t - 700) / 650));
+      const ground = Math.min(height - 9, Math.max(115 * mass, y + 28 * mass));
+      ctx.translate(x, ground);
+      ctx.scale(mass, mass);
+      const lift = clamp((t - 700) / 650);
+      const rise = Math.max(3, 132 * (1 - (1 - lift) ** 2));
       const burst = clamp((t - collapse) / 900);
+      ctx.globalAlpha = (1 - burst) * lift * 0.55;
+      const shadow = ctx.createRadialGradient(0, 0, 5, 0, 0, 88 + 32 * burst);
+      shadow.addColorStop(0, color);
+      shadow.addColorStop(1, 'transparent');
+      ctx.save();
+      ctx.scale(1, 0.32);
+      ctx.fillStyle = shadow;
+      ctx.fillRect(-124, -124, 248, 248);
+      ctx.restore();
       ctx.globalAlpha = 1 - burst;
-      ring(0, 0, 55 + 28 * burst, 17 + 12 * burst);
+      ring(0, 0, 55 + 28 * burst, 17 + 12 * burst, color, 2.4);
+      ring(0, 0, 79 + 40 * burst, 25 + 16 * burst, color, 1.3);
       const w = 31 + 34 * burst;
       polygon(
         [
@@ -149,7 +162,7 @@ export function createExtraUltimate(ctx, options, picture) {
           [w, -rise],
           [w, 1],
         ],
-        '#10081d',
+        '#090612',
       );
       polygon(
         [
@@ -158,7 +171,7 @@ export function createExtraUltimate(ctx, options, picture) {
           [w + 22, -rise - 14],
           [w, -rise],
         ],
-        '#251437',
+        '#231433',
       );
       polygon(
         [
@@ -217,25 +230,39 @@ export function createExtraUltimate(ctx, options, picture) {
         1,
       );
       if (t >= pierce - 150) {
-        for (let i = 0; i < 6; i++) {
+        for (let i = 0; i < 10; i++) {
           const side = i % 2 ? 1 : -1;
-          const level = -rise + 16 + i * 17;
-          const reach = 95 * clamp((t - pierce + 150) / 150) * (1 - burst);
+          const level = -rise + 13 + (i * (rise - 26)) / 9;
+          const reach =
+            (76 + 13 * (i % 4)) * clamp((t - pierce + 150 - i * 11) / 150) * (1 - burst);
+          if (reach <= 0) continue;
+          const hilt = side * (w + reach);
+          polygon(
+            [
+              [hilt, level - 19],
+              [hilt, level - 10],
+              [0, level],
+              [side * w * 0.32, level - 8],
+            ],
+            i % 3 ? '#170920' : ivory,
+            color,
+          );
           line(
             [
-              [side * (w + reach), level - 19],
+              [hilt, level - 15],
               [0, level],
             ],
             i % 3 ? color : ivory,
-            2.6,
+            1.2,
           );
         }
       }
-      if (burst > 0)
-        for (let i = 0; i < 8; i++) {
-          const a = (i * tau) / 8;
-          const u = Math.cos(a) * (25 + 84 * burst),
-            v = Math.sin(a) * (22 + 67 * burst) - 60;
+      if (burst > 0) {
+        ring(0, -rise * 0.54, 20 + 108 * burst, 13 + 87 * burst, ivory, 3.1 * (1 - burst));
+        for (let i = 0; i < 16; i++) {
+          const a = (i * tau) / 16;
+          const u = Math.cos(a) * (25 + (84 + (i % 4) * 16) * burst),
+            v = Math.sin(a) * (22 + (67 + (i % 3) * 15) * burst) - 60;
           polygon(
             [
               [u, v],
@@ -245,6 +272,7 @@ export function createExtraUltimate(ctx, options, picture) {
             color,
           );
         }
+      }
       ctx.restore();
     }
   }

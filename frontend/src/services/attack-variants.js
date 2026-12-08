@@ -54,7 +54,7 @@ function readPaint(value) {
 
 // Rotate the main hue and carry the original accents along with it. Keep the
 // alpha and lightness of each paint so the glow, core and outline still read.
-export function attackPalette(context, hue, baseColor) {
+export function attackPalette(context, hue, baseColor, monochrome = false) {
   const shift = hue - (readPaint(baseColor)?.hue ?? hue);
   const cache = new Map();
   function color(value) {
@@ -64,7 +64,7 @@ export function attackPalette(context, hue, baseColor) {
     let tinted = value;
     if (paint && paint.light > 3 && paint.light < 98) {
       const targetHue = paint.saturation >= 15 ? paint.hue + shift : hue;
-      const saturation = Math.round(Math.max(30, paint.saturation * 0.92));
+      const saturation = monochrome ? 0 : Math.round(Math.max(30, paint.saturation * 0.92));
       tinted =
         'hsla(' +
         Math.round(((targetHue % 360) + 360) % 360) +
