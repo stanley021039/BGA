@@ -11,6 +11,8 @@ import { useProfileStore } from '../../stores/profile';
 import { useSessionStore } from '../../stores/session';
 import { usePreferencesStore } from '../../stores/preferences';
 import { useMutation } from '../../composables/mutation';
+import { useGachaStore } from '../../stores/gacha';
+import { gachaItemDetails } from '../../services/effect-variants';
 import { readSettings, avatarKey } from '../../contracts/profile';
 import type { Appearance, Avatar } from '../../contracts/profile';
 import { pingTypes, pingWheel } from '../../contracts/pings';
@@ -38,6 +40,7 @@ import UiList from '../../components/UiList.vue';
 import UiListRow from '../../components/UiListRow.vue';
 import ImageChoiceGrid from '../../components/ImageChoiceGrid.vue';
 import EntranceChoices from '../../components/EntranceChoices.vue';
+import SceneCosmeticCollection from '../../components/SceneCosmeticCollection.vue';
 import { record, array, text } from '../../services/validation';
 import { requestJson } from '../../services/http';
 import { entranceEffect, entranceEffects } from '../../services/entrance-effects';
@@ -45,19 +48,36 @@ import { entranceEffect, entranceEffects } from '../../services/entrance-effects
 // One settings group per panel; the URL hash keeps the open panel across reloads.
 const panels = [
   { id: 'character', label: '角色設定', saved: true },
-  { id: 'coc-ai', label: '跑團 AI', saved: false },
-  { id: 'coc-characters', label: '調查者角色庫', saved: false },
-  { id: 'pings', label: '房間標記', saved: true },
-  { id: 'lobby', label: '大廳與開場', saved: false },
-  { id: 'barrage', label: '彈幕', saved: false },
-  { id: 'media', label: '播放器', saved: false },
+  { id: 'cosmetics', label: '角色外觀', saved: false },
   { id: 'entrance', label: '進場特效', saved: false },
   { id: 'attack', label: '攻擊特效', saved: false },
+  { id: 'barrage', label: '彈幕', saved: false },
+  { id: 'media', label: '播放器', saved: false },
+  { id: 'pings', label: '房間標記', saved: true },
+  { id: 'lobby', label: '開場', saved: false },
+  { id: 'coc-characters', label: '角色庫', saved: false },
+  { id: 'coc-ai', label: '跑團 AI', saved: false },
 ] as const;
 type PanelId = (typeof panels)[number]['id'];
 const panelFromHash = (): PanelId =>
   panels.find((panel) => '#' + panel.id === window.location.hash)?.id || 'character';
 const activePanel = ref<PanelId>(panelFromHash());
+const gacha = useGachaStore();
+const voiceRewards = computed(
+  () =>
+    new Map(
+      (gacha.state?.items ?? [])
+        .filter((item) => item.kind === 'sounds')
+        .map((item) => [item.id, item]),
+    ),
+);
+watch(
+  activePanel,
+  (panel) => {
+    if (panel === 'pings' && !gacha.state && !gacha.loading) void gacha.load();
+  },
+  { immediate: true },
+);
 const activeSaved = computed(() => panels.find((panel) => panel.id === activePanel.value)?.saved);
 const syncPanel = () => (activePanel.value = panelFromHash());
 // On narrow screens the nav is a horizontal strip; keep the current item in view.
@@ -152,11 +172,14 @@ const soundChoices = computed(() => [
     label: '內建 · ' + pingLabels[type],
     locked: false,
   })),
-  ...pingVoices.map(({ id, label }) => ({
-    key: 'effect:ping-voice-' + id,
-    label: '語音 · ' + label,
-    locked: !ownedVoices.value.includes('ping-voice-' + id),
-  })),
+  ...pingVoices.map(({ id, label }) => {
+    const reward = voiceRewards.value.get('ping-voice-' + id);
+    return {
+      key: 'effect:ping-voice-' + id,
+      label: reward ? label + ' · ' + gachaItemDetails(reward, false) : label,
+      locked: !ownedVoices.value.includes('ping-voice-' + id),
+    };
+  }),
   ...characters.value.flatMap((character) =>
     Object.entries(character.sounds).map(([expression, sound]) => ({
       locked: false,
@@ -216,6 +239,9 @@ const entranceLabel = computed(
   () => entranceEffects.find((effect) => effect.id === entranceEffect.value)?.label || '',
 );
 const characters = computed(() => profile.data?.characters || []);
+const savedCharacter = computed(() =>
+  characters.value.find((character) => character.id === profile.data?.appearance.characterId),
+);
 const selected = computed(
   () => characters.value.find((c) => c.id === appearance.value?.characterId) || characters.value[0],
 );
@@ -415,6 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
       :class="{
         'settings-panels-auto': [
           'attack',
+          'cosmetics',
           'barrage',
           'media',
           'entrance',
@@ -425,7 +452,12 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
       tabindex="0"
       role="region"
       aria-label="個人化設定內容"
-      ><section
+      ><SceneCosmeticCollection
+        v-if="activePanel === 'cosmetics'"
+        id="settings-panel-cosmetics"
+        aria-labelledby="settings-tab-cosmetics"
+        :character-id="savedCharacter?.id"
+        :image="savedCharacter?.expressions.neutral" /><section
         v-if="activePanel === 'coc-ai'"
         id="settings-panel-coc-ai"
         class="settings-panel"
@@ -686,10 +718,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
         id="settings-panel-attack"
         class="settings-panel settings-panel-attack"
         aria-labelledby="settings-tab-attack"
-        ><UiPanel
-          class="settings-attack-panel"
-          title="攻擊特效"
-          description="Q／W／E 普通招式，R 大招。"
+        ><UiPanel class="settings-attack-panel" title="攻擊特效"
           ><template #actions
             ><AttackChoiceTools
               ><UiLink
@@ -764,7 +793,12 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
         class="settings-panel settings-panel-entrance"
         aria-labelledby="settings-tab-entrance"
         ><UiPanel class="settings-barrage-panel settings-entrance-panel" title="進場特效">
-          <template #actions><a href="/collection?section=entrance">前往收藏庫 ↗</a></template>
+          <template #actions>
+            <div class="entrance-actions">
+              <UiLink href="/arena?training=1" label="進入訓練場" target="_blank" rel="noopener" />
+              <UiLink href="/collection?section=entrance" label="前往收藏庫" />
+            </div>
+          </template>
           <p
             id="settings-entrance-status"
             class="settings-frame-status"
@@ -791,8 +825,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
             v-if="activePanel === 'entrance'"
             :image="selected?.expressions.neutral"
             :name="nickname || session.user?.displayName || '玩家'"
-            class="settings-entrance-choices"
-            tabindex="0"
+            :show-training="false"
           /> </UiPanel></section></div></div
   ><form
     id="settings-form"

@@ -14,9 +14,13 @@ const emit = defineEmits<{ toggleLock: [] }>();
 
 <template>
   <div class="random-loadout-field">
+    <span class="random-loadout-label" aria-hidden="true">{{ label }}</span>
     <UiField
+      class="random-loadout-select"
+      label-hidden
       :label="label"
       :selected-label="selectedLabel"
+      :title="selectedLabel"
       :model-value="model"
       :disabled="disabled"
       control="select"
@@ -24,6 +28,7 @@ const emit = defineEmits<{ toggleLock: [] }>();
       ><slot
     /></UiField>
     <UiButton
+      class="random-loadout-lock"
       icon="lock"
       icon-only
       :label="'隨機時鎖定' + label"
@@ -39,8 +44,22 @@ const emit = defineEmits<{ toggleLock: [] }>();
 .random-loadout-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--stitch-space-8);
+  align-items: center;
+  column-gap: var(--stitch-space-8);
   min-width: 0;
+}
+.random-loadout-label {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: var(--stitch-text-label);
+}
+.random-loadout-lock {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.random-loadout-select {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 </style>

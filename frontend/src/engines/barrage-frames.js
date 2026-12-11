@@ -35,84 +35,84 @@ let BarrageFrames;
       {
         id: 'palette',
         label: '彩筆調色盤',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'draw-regular',
         achievementTitle: '畫猜常客',
       },
       {
         id: 'giftbox',
         label: '心意禮盒',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'gift-regular',
         achievementTitle: '心意常客',
       },
       {
         id: 'signal',
         label: '默契電波',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'majority-regular',
         achievementTitle: '同頻常客',
       },
       {
         id: 'ace',
         label: '王牌之夜',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'poker-regular',
         achievementTitle: '牌桌常客',
       },
       {
         id: 'dust',
         label: '廢土疾風',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'thunder-regular',
         achievementTitle: '公路常客',
       },
       {
         id: 'cauldro',
         label: '好運藥釜',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'quacks-regular',
         achievementTitle: '煉藥常客',
       },
       {
         id: 'letters',
         label: '接力信箋',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'telephone-first-match',
         achievementTitle: '傳情初體驗',
       },
       {
         id: 'lantern',
         label: '霧港骰燈',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'trpg-first-match',
         achievementTitle: '霧港歸人',
       },
       {
         id: 'geo',
         label: '幾何靈光',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'minimal-first-match',
         achievementTitle: '幾何初登場',
       },
       {
         id: 'market',
         label: '逆風指標',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'market-regular',
         achievementTitle: '預測常客',
       },
       {
         id: 'vinyl',
         label: '黑膠星光',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'musicquiz-first-match',
         achievementTitle: '金曲初登場',
       },
       {
         id: 'mic',
         label: '舞台麥克風',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementId: 'bluff-first-match',
         achievementTitle: '瞎掰初登場',
       },
@@ -120,84 +120,84 @@ let BarrageFrames;
         id: 'easel',
         label: '知音畫架',
         achievementId: 'draw-soul-artist',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '靈魂畫手，有人懂',
       },
       {
         id: 'wish',
         label: '星願信封',
         achievementId: 'gift-wishlist-echo',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '願望清單有回音',
       },
       {
         id: 'sync',
         label: '心有靈犀',
         achievementId: 'majority-one-channel',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '同頻不用 Wi-Fi',
       },
       {
         id: 'runfive',
         label: '順子王冠',
         achievementId: 'poker-showdown-straight',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '好牌不白來',
       },
       {
         id: 'finish',
         label: '終點旗幟',
         achievementId: 'thunder-race-winner',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '公路霸主',
       },
       {
         id: 'witches',
         label: '三巫星陣',
         achievementId: 'quacks-three-witches',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '女巫全員出動',
       },
       {
         id: 'sketch',
         label: '彩色接力冊',
         achievementId: 'telephone-color-relay',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '彩色接力棒',
       },
       {
         id: 'compass',
         label: '同行羅盤',
         achievementId: 'trpg-support-three',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '霧中神隊友',
       },
       {
         id: 'triform',
         label: '三筆宇宙',
         achievementId: 'minimal-three-shapes',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '三筆傳神',
       },
       {
         id: 'rebound',
         label: '逆勢之翼',
         achievementId: 'market-countertrend',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '逆風命中',
       },
       {
         id: 'encore',
         label: '前奏三連星',
         achievementId: 'musicquiz-intro-streak',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '前奏三連星',
       },
       {
         id: 'mask',
         label: '千面劇場',
         achievementId: 'bluff-convincing',
-        group: '成就獎勵',
+        group: '抽卡收藏',
         achievementTitle: '這也能唬到你',
       },
     ].map(Object.freeze),
@@ -501,7 +501,7 @@ let BarrageFrames;
       button.append(label, preview, status);
       button.onclick = () => {
         if (!canUse(option.id)) {
-          location.href = '/achievements';
+          location.href = '/gacha';
           return;
         }
         set({ selected: option.id });
@@ -518,13 +518,11 @@ let BarrageFrames;
         button.classList.toggle('reward-locked', locked);
         button.setAttribute(
           'aria-label',
-          option.label +
-            '彈幕框' +
-            (locked ? '，需達成「' + option.achievementTitle + '」並領取' : ''),
+          option.label + '彈幕框' + (locked ? '，抽卡或碎片兌換解鎖' : ''),
         );
         button.setAttribute('aria-pressed', String(selected));
         button.querySelector('.barrage-frame-selection').textContent = locked
-          ? '成就獎勵 · ' + option.achievementTitle
+          ? '抽卡或碎片兌換解鎖'
           : selected
             ? '✓ 使用中'
             : '套用彈幕框';

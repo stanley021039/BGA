@@ -34,7 +34,9 @@ function createRoomSpace(
   attackLoadout = () => null,
 ) {
   const eligibility = new WeakMap(),
-    combat = createSceneCombat(random, (_id, actor) => eligibility.get(actor) === true),
+    combat = createSceneCombat(random, (_id, actor) => eligibility.get(actor) === true, {
+      cloneAppearance: (actor) => actor.mimicAppearance || actor.roomAppearance,
+    }),
     attacks = new WeakMap();
   const spaces = new WeakMap();
   const botDrivers = new WeakMap();
@@ -107,6 +109,7 @@ function createRoomSpace(
       }
       const position = positions.get(player.id);
       eligibility.set(position, !!authorBonus(player.id, room));
+      position.roomAppearance = { name: player.name, image: scenePortrait(player) };
     });
     timeline.advance(attacks.get(room) || [], positions.values(), time, (position, at) =>
       advance(position, at, positions),
@@ -184,7 +187,7 @@ function createRoomSpace(
         })
         .map(({ player, position }) => {
           const expression = position.kind === 'clone' ? null : current.get(player.id);
-          const appearance = (position.owner || position).mimicAppearance;
+          const appearance = position.cloneAppearance || position.mimicAppearance;
           const remainingMs = Math.ceil(
             sceneWalk(position, { x: position.targetX, y: position.targetY }, 0, position.passage)
               .remainingMs / authorSpeed(position),

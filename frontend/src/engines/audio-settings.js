@@ -42,7 +42,7 @@ let AudioSettings;
       ],
     },
     'ultimate-cast': {
-      level: 0.26,
+      level: 1.53,
       duration: 0.76,
       render: renderUltimateCast,
     },
@@ -431,12 +431,24 @@ let AudioSettings;
       }
     };
   }
+  function prepareSceneAudio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context || !preferences.effects.enabled || !preferences.effects.volume || document.hidden)
+      return;
+    try {
+      const context = (sceneCueContext ||= new Context());
+      if (context.state !== 'running') Promise.resolve(context.resume()).catch(() => {});
+    } catch {
+      // A later gesture may make the browser audio device available.
+    }
+  }
   function playSceneCue(kind, options) {
     const cue = sceneCues[kind];
     const settings = preferences.effects;
     const Context = window.AudioContext || window.webkitAudioContext;
     const ultimate = kind === 'ultimate-cast';
-    if (ultimate && sceneCueVoice?.kind === 'teleport') stopEffect(sceneCueVoice);
+    if (ultimate && sceneCueVoice && sceneCueVoice.kind !== 'ultimate-cast')
+      stopEffect(sceneCueVoice);
     if (
       !Context ||
       sceneCueVoice ||
@@ -540,6 +552,7 @@ let AudioSettings;
     if (kind === 'countdown-warning') kind = 'turn';
     const cues = {
       'boss-warning': ['/assets/game-sounds/boss-warning-megaman-x4.mp3', 6643],
+      'boss-shatter': ['/assets/game-sounds/boss-stage-shatter.mp3', 850],
       'arena-countdown': ['/assets/game-sounds/arena-countdown-tick.mp3', 480],
       'arena-countdown-bell': ['/assets/game-sounds/arena-countdown-bell.mp3', 820],
       'ping-ping': ['/assets/game-sounds/ping-ping.wav', 1126],
@@ -641,14 +654,15 @@ let AudioSettings;
       const clip = playClip(cue[0], cue[1], {
         volumeScale: kind === 'combat-pickup' ? 0.22 : 1,
         onError: options.onError,
-        priority: kind.startsWith('arena-countdown') || kind === 'boss-warning',
+        priority:
+          kind.startsWith('arena-countdown') || kind === 'boss-warning' || kind === 'boss-shatter',
         onStop: (item) => {
           release?.();
           options.onStop?.(item);
         },
         game: kind !== 'invitation',
         maxStartDelayMs:
-          kind === 'gacha-glint' || kind.startsWith('combat-')
+          kind === 'gacha-glint' || kind === 'boss-shatter' || kind.startsWith('combat-')
             ? 180
             : kind === 'confirm' || kind === 'reveal'
               ? 10000
@@ -729,6 +743,7 @@ let AudioSettings;
     suspendMusic,
     isMusicSuspended: () => musicInterruptions.size > 0,
     playEffect,
+    prepareSceneAudio,
     gachaEffectAssets: Object.values(gachaCues).map(([url]) => url),
     playExpression,
     stopEffect,

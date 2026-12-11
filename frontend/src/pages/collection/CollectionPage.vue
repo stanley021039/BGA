@@ -19,16 +19,32 @@ import FrameChoices from '../../components/FrameChoices.vue';
 import AttackChoices from '../../components/AttackChoices.vue';
 import AttackChoiceTools from '../../components/AttackChoiceTools.vue';
 import UiPanel from '../../components/UiPanel.vue';
-import { attackEffectGroups, entranceEffectGroups } from '../../services/effect-variants';
+import {
+  attackEffectGroups,
+  entranceEffectGroups,
+  ownedGroupCount,
+} from '../../services/effect-variants';
+import { useGachaStore } from '../../stores/gacha';
+import { isFreeEntrance } from '../../services/entrance-effects';
 import EntranceChoices from '../../components/EntranceChoices.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import SceneCosmeticCollection from '../../components/SceneCosmeticCollection.vue';
 
 const profile = useProfileStore(),
   music = useMusicStore(),
-  prefs = usePreferencesStore();
+  prefs = usePreferencesStore(),
+  gacha = useGachaStore();
 const { pending, message, failed, run } = useMutation();
 const activeAction = ref('');
-const names = ['avatars', 'characters', 'music', 'frames', 'entrance', 'attack'] as const;
+const names = [
+  'avatars',
+  'characters',
+  'music',
+  'frames',
+  'entrance',
+  'attack',
+  'cosmetics',
+] as const;
 type Section = (typeof names)[number];
 function sectionFromUrl(): Section {
   const value = new URLSearchParams(location.search).get('section');
@@ -97,6 +113,21 @@ const tracks = computed(() =>
     matches(t.title, t.ownerId === music.data?.me ? 'mine' : 'shared', 'music'),
   ),
 );
+const ownedRewards = computed(
+  () => new Set((gacha.state?.items ?? []).filter((item) => item.owned).map((item) => item.key)),
+);
+const attackCount = computed(() =>
+  ownedGroupCount(
+    attackEffectGroups,
+    (id) => id === 'barrage' || id === 'beam' || ownedRewards.value.has('attacks:' + id),
+  ),
+);
+const entranceCount = computed(() =>
+  ownedGroupCount(
+    entranceEffectGroups,
+    (id) => isFreeEntrance(id) || ownedRewards.value.has('entrances:' + id),
+  ),
+);
 const tabs = computed(() => [
   {
     id: 'avatars',
@@ -113,9 +144,25 @@ const tabs = computed(() => [
     label: '音樂',
     count: music.data ? music.data.tracks.length + ' 首' : music.loading ? '讀取中…' : undefined,
   },
-  { id: 'frames', label: '彈幕框', count: prefs.frames.length + ' 款' },
-  { id: 'entrance', label: '進場特效', count: entranceEffectGroups.length + ' 組' },
-  { id: 'attack', label: '攻擊特效', count: attackEffectGroups.length + ' 組' },
+  {
+    id: 'frames',
+    label: '彈幕框',
+    count:
+      prefs.frames.filter((frame) => prefs.canUse(frame.id, 'barrage')).length +
+      '/' +
+      prefs.frames.length,
+  },
+  {
+    id: 'entrance',
+    label: '進場特效',
+    count: gacha.state ? entranceCount.value + '/' + entranceEffectGroups.length : undefined,
+  },
+  {
+    id: 'attack',
+    label: '攻擊特效',
+    count: gacha.state ? attackCount.value + '/' + attackEffectGroups.length : undefined,
+  },
+  { id: 'cosmetics', label: '角色外觀' },
 ]);
 const duration = (seconds: number) =>
   Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
@@ -144,7 +191,7 @@ function popstate() {
   activate(sectionFromUrl(), false);
 }
 async function refresh() {
-  await Promise.all([profile.load(), music.load()]);
+  await Promise.all([profile.load(), music.load(), gacha.load()]);
 }
 async function runAction(key: string, operation: Parameters<typeof run>[0], success = '') {
   if (pending.value) return;
@@ -575,5 +622,17 @@ onBeforeUnmount(() => {
     ><template #actions><AttackChoiceTools /></template
     ><AttackChoices expanded-list :show-tools="false"
   /></UiPanel>
+  <SceneCosmeticCollection
+    v-if="section === 'cosmetics'"
+    id="section-cosmetics"
+    class="collection-section"
+    role="tabpanel"
+    aria-labelledby="collection-tab-cosmetics"
+    :character-id="profile.data?.appearance.characterId"
+    :image="
+      profile.data?.characters.find((c) => c.id === profile.data?.appearance.characterId)
+        ?.expressions.neutral
+    "
+  />
   <ConfirmDialog ref="confirmation" />
 </template>

@@ -685,14 +685,14 @@ body[data-visual-theme='playful'] .lobby-avatar {
 body[data-visual-theme='playful'] .lobby-avatar img {
   filter: none;
 }
-body[data-visual-theme='playful'] .lobby-avatar span,
+body[data-visual-theme='playful'] .lobby-avatar > .scene-player-name,
 body[data-visual-theme='playful'] .lobby-speech {
   background: var(--play-surface);
   color: var(--play-ink);
   border: var(--play-border);
   box-shadow: var(--play-control-shadow);
 }
-body[data-visual-theme='playful'] .lobby-avatar.is-self span {
+body[data-visual-theme='playful'] .lobby-avatar.is-self > .scene-player-name {
   background: var(--play-yellow);
   color: var(--play-ink);
   border-color: var(--play-ink);

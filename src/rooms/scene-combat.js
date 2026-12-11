@@ -49,7 +49,6 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     (actor.bossHealthMultiplier || 1) *
     (actor.authorBonus ? rules.authorBonus.healthMultiplier : 1) *
     (actor.guanyinActive ? rules.guanyinBonus.multiplier : 1) *
-    (actor.archangelActive ? rules.archangelBreath.maximumMultiplier : 1) *
     profile(actor).health;
   function reset(actor, time) {
     delete actor.bossPassive;
@@ -71,7 +70,6 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     contributions.delete(actor);
     actor.guanyinUntil = 0;
     actor.guanyinActive = false;
-    actor.archangelActive = false;
     actor.archangelBreath = null;
     actor.mimicUntil = 0;
     actor.mimicAppearance = null;
@@ -87,6 +85,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     bossSeals.scatterSeals(actor, time, random, policy.sealPosition);
     actor.respawnAt = 0;
     actor.shieldUntil = 0;
+    actor.shieldStartsAt = 0;
+    actor.hexBarrier = null;
+    actor.archangelBarrier = null;
     actor.shieldResidualUntil = 0;
     actor.guardEnergyReady = false;
     actor.guardEnergy = null;
@@ -134,10 +135,7 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
   function advance(actor, time) {
     if (['fragment', 'clone', 'seal-part'].includes(actor.kind)) return;
     // Settle an expiring health modifier at its real boundary, even after a late poll.
-    const scaleBoundary = Math.min(
-      actor.guanyinActive ? actor.guanyinUntil : Infinity,
-      actor.archangelActive ? actor.archangelBreath.until : Infinity,
-    );
+    const scaleBoundary = actor.guanyinActive ? actor.guanyinUntil : Infinity;
     if (time > scaleBoundary) advance(actor, scaleBoundary);
     actor.combatAt = time;
     const entitled = !!authorBonus(actor.id, actor);
@@ -291,16 +289,10 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
   }
   function syncScale(actor, time, entitled = actor.authorBonus) {
     const active = actor.health > 0 && time < (actor.guanyinUntil || 0);
-    const archangel = actor.health > 0 && time < (actor.archangelBreath?.until || 0);
-    if (
-      actor.authorBonus !== entitled ||
-      actor.guanyinActive !== active ||
-      actor.archangelActive !== archangel
-    ) {
+    if (actor.authorBonus !== entitled || actor.guanyinActive !== active) {
       const fraction = actor.health / actor.maxHealth;
       actor.authorBonus = entitled;
       actor.guanyinActive = active;
-      actor.archangelActive = archangel;
       actor.maxHealth = Math.round(actor.baseMaxHealth * healthFactor(actor));
       actor.health = Math.round(actor.maxHealth * fraction);
     }
@@ -308,10 +300,26 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
   function alive(actor) {
     if (actor.health === 0) throw new HttpError(409, 'SCENE_RESPAWNING', '正在重生，請稍候');
   }
+  function barrier(actor, fraction, until) {
+    const health = Math.round(actor.maxHealth * fraction);
+    return { health, until };
+  }
+  function absorb(actor, damage, time) {
+    for (const shield of [actor.hexBarrier, actor.archangelBarrier]) {
+      if (!shield || shield.until <= time || !shield.health) continue;
+      const absorbed = Math.min(damage, shield.health);
+      shield.health -= absorbed;
+      damage -= absorbed;
+    }
+    return damage;
+  }
   function protect(actor, time, effect) {
     alive(actor);
     const kind = attackKind(effect);
-    actor.shieldUntil = time + rules.shield.durationMs;
+    actor.shieldStartsAt = time + (kind === 'shield' ? rules.shield.barrierDurationMs : 0);
+    if (kind === 'shield')
+      actor.hexBarrier = barrier(actor, rules.shield.barrierFraction, actor.shieldStartsAt);
+    actor.shieldUntil = actor.shieldStartsAt + rules.shield.durationMs;
     actor.guardEnergyReady = kind === 'shield' || kind === 'sphere';
     actor.shieldResidualUntil =
       actor.shieldUntil +
@@ -342,7 +350,11 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
         nextAt: time + 1000,
         until: time + rules.archangelBreath.seconds * 1000,
       };
-      syncScale(actor, time);
+      actor.archangelBarrier = barrier(
+        actor,
+        rules.archangelBreath.shieldFraction,
+        actor.archangelBreath.until,
+      );
     }
   }
   function spendHealth(actor, time, amount) {
@@ -704,7 +716,14 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       actor.baseMaxHealth *
       (actor.authorBonus ? rules.authorBonus.healthMultiplier : 1) *
       profile(actor).health;
-    shadowClones.spawnShadowClones(actor, time, random, base, policy.cloneClip?.(actor));
+    shadowClones.spawnShadowClones(
+      actor,
+      time,
+      random,
+      base,
+      policy.cloneClip?.(actor),
+      policy.cloneAppearance?.(actor),
+    );
   }
   function rollBabylonDamage(actor) {
     const reference =
@@ -789,7 +808,10 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
             (time < (from.guanyinUntil || 0) ? rules.guanyinBonus.multiplier : 1)),
     );
     let blockedPercent = 0;
-    if (time < (to.shieldResidualUntil || to.shieldUntil || 0)) {
+    if (
+      time >= (to.shieldStartsAt || 0) &&
+      time < (to.shieldResidualUntil || to.shieldUntil || 0)
+    ) {
       const min = to.authorBonus ? rules.shield.authorMinimumPercent : rules.shield.minimumPercent;
       const max = to.authorBonus ? rules.shield.authorMaximumPercent : rules.shield.maximumPercent;
       blockedPercent = min + Math.floor(random() * (max - min + 1));
@@ -842,7 +864,8 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
           );
     const passiveIncoming = bossPassives.incoming(to, time);
     const passiveOutgoing = bossPassives.outgoing(caster, time, effect);
-    const adjusted = Math.round(rawDamage * passiveIncoming * passiveOutgoing);
+    const mitigated = Math.round(rawDamage * passiveIncoming * passiveOutgoing);
+    const adjusted = absorb(to, mitigated, time);
     const damage = capBossDamage(
       to,
       effect === 'zero_equation'
@@ -862,7 +885,8 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
         cover < 1 ||
         susanooGuard < 1 ||
         (effect !== 'shaohua_devour' &&
-          (blockedPercent > 0 ||
+          (mitigated > adjusted ||
+            blockedPercent > 0 ||
             profile(to).defense < 1 ||
             time < (to.pickupShieldUntil || 0) ||
             time < (to.excaliburUntil || 0))));
@@ -1052,6 +1076,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     actor.equation = null;
     actor.blackoutUntil = 0;
     actor.shieldUntil = 0;
+    actor.shieldStartsAt = 0;
+    actor.hexBarrier = null;
+    actor.archangelBarrier = null;
     actor.shieldResidualUntil = 0;
     actor.guardEnergyReady = false;
     actor.guardEnergy = null;
@@ -1112,7 +1139,10 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
     const time = actor.combatAt || 0;
     const living = actor.health > 0;
     const guanyin = living && time < (actor.guanyinUntil || 0);
-    const guardFullUntil = Math.max(actor.shieldUntil || 0, actor.excaliburUntil || 0);
+    const guardFullUntil = Math.max(
+      time >= (actor.shieldStartsAt || 0) ? actor.shieldUntil || 0 : 0,
+      actor.excaliburUntil || 0,
+    );
     const guardUntil = Math.max(guardFullUntil, actor.shieldResidualUntil || 0);
     const identityHint =
       ownedByViewer && living
@@ -1140,7 +1170,9 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
               paralysisMs: living ? Math.max(0, (actor.immobileUntil || 0) - time) : 0,
               excalibur: living && time < (actor.excaliburUntil || 0),
               shield:
-                !living || time >= (actor.shieldResidualUntil || 0)
+                !living ||
+                time < (actor.shieldStartsAt || 0) ||
+                time >= (actor.shieldResidualUntil || 0)
                   ? 'none'
                   : time < actor.shieldUntil
                     ? 'full'
@@ -1195,6 +1227,13 @@ function createSceneCombat(random = Math.random, authorBonus = () => false, poli
       teleportCost: teleportCost(actor, time),
       bossBlessingMs: living ? Math.max(0, (actor.bossBlessingUntil || 0) - time) : 0,
       energyMaximum: energy.maximum(actor),
+      ultimateCost: energy.ultimateCost(actor),
+      shieldHealth: living
+        ? [actor.hexBarrier, actor.archangelBarrier].reduce(
+            (total, shield) => total + (shield && shield.until > time ? shield.health : 0),
+            0,
+          )
+        : 0,
       health: actor.health,
       maxHealth: actor.maxHealth,
       respawnAt: actor.respawnAt,

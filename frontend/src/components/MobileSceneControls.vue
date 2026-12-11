@@ -224,8 +224,8 @@ onBeforeUnmount(() => {
             {{ action.toUpperCase() }}：{{
               controls.pending[action]
                 ? '送出中'
-                : action === 'r' && controls.energy.value < controls.energyMaximum.value
-                  ? `能量 ${controls.energy.value}／${controls.energyMaximum.value}`
+                : action === 'r' && controls.energy.value < controls.ultimateCost.value
+                  ? `能量 ${controls.energy.value}／${controls.ultimateCost.value}`
                   : cooldown(action)
             }}
           </span>

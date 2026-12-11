@@ -85,25 +85,19 @@ onBeforeUnmount(() => controller.abort());
 <template>
   <UiPanel title="Boss 操控" density="compact" class="scene-boss-control">
     <template v-if="state?.available && state.unlocked">
-      <UiField
-        label="自己操控的 Boss"
-        control="select"
-        v-model="selected"
-        :selected-label="boss?.name || '普通角色'"
-        :disabled="disabled"
-      >
-        <option value="">普通角色</option>
-        <option v-for="item in state.catalog" :key="item.id" :value="item.id">{{
-          item.name
-        }}</option>
-      </UiField>
-      <p>點地面或用搖桿移動，Q／W／E 施放普通招式，蓄力滿 100 後按 R。</p>
-      <UiList v-if="boss">
-        <UiListRow v-for="ability in boss.abilities" :key="ability.id"
-          >{{ ability.slot.toUpperCase() }} · {{ ability.name }}</UiListRow
+      <div class="scene-boss-control-choice">
+        <UiField
+          label="自己操控的 Boss"
+          control="select"
+          v-model="selected"
+          :selected-label="boss?.name || '普通角色'"
+          :disabled="disabled"
         >
-      </UiList>
-      <div class="scene-boss-control-actions">
+          <option value="">普通角色</option>
+          <option v-for="item in state.catalog" :key="item.id" :value="item.id">{{
+            item.name
+          }}</option>
+        </UiField>
         <UiButton
           label="套用 Boss 操控"
           variant="primary"
@@ -111,26 +105,29 @@ onBeforeUnmount(() => controller.abort());
           :pending="pending"
           @click="command('select')"
         />
+      </div>
+      <p v-if="boss">Q／W／E 施放招式，能量滿 100 按 R。</p>
+      <UiList v-if="boss">
+        <UiListRow v-for="ability in boss.abilities" :key="ability.id"
+          >{{ ability.slot.toUpperCase() }} · {{ ability.name }}</UiListRow
+        >
+      </UiList>
+      <div v-if="self?.controlledBoss" class="scene-boss-control-actions">
+        <UiButton label="恢復普通角色" :disabled="disabled" @click="command('select', null)" />
         <UiButton
-          v-if="self?.controlledBoss"
-          label="恢復普通角色"
-          :disabled="disabled"
-          @click="command('select', null)"
-        />
-        <UiButton
-          v-if="self?.controlledBoss && self.health === 0"
+          v-if="self.health === 0"
           label="重新召喚自己"
           :disabled="disabled"
           @click="command('reset')"
         />
       </div>
-      <p>Boss 專屬招式依目前階段變化；下方招式與進場設定保留給普通角色使用。</p>
     </template>
     <template v-else-if="state && !state.unlocked">
       <UiNotice message="取得 Boss 操控資格後，即可選擇現有 Boss 親自操控。" persistent />
-      <UiLink href="/achievements" label="前往兌換碼" />
+      <UiLink href="/#reward-code" label="前往兌換碼" />
     </template>
     <StatusSlot
+      v-if="loading || message"
       :message="loading ? '正在讀取 Boss 操控…' : message"
       :error="failed"
       :persistent="loading || failed"
@@ -146,7 +143,17 @@ onBeforeUnmount(() => controller.abort());
 <style scoped>
 .scene-boss-control {
   display: grid;
-  gap: var(--stitch-space-16);
+  gap: var(--stitch-space-8);
+}
+.scene-boss-control-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  align-items: end;
+  gap: var(--stitch-gap-label);
+}
+.scene-boss-control-choice > :deep(.ui-field) {
+  inline-size: 100%;
 }
 .scene-boss-control-actions {
   display: flex;

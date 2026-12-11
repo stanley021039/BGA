@@ -162,7 +162,7 @@
 .lobby-avatar.facing-left img {
   transform: scaleX(-1);
 }
-.lobby-avatar span {
+.lobby-avatar > .scene-player-name {
   width: max-content;
   max-width: 96px;
   overflow: hidden;
@@ -175,7 +175,7 @@
   font-size: var(--ui-type-p3, 14px);
   color: #e8ebdc;
 }
-.lobby-avatar.is-self span {
+.lobby-avatar.is-self > .scene-player-name {
   border-color: #f6a54b;
   background: #594129;
   color: #fff0d6;

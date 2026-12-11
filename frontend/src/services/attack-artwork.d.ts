@@ -5,6 +5,7 @@ export type AttackArtworkOptions = {
   bossPhase?: number;
   bossAim?: { x: number; y: number };
   effect: string;
+  casterImage?: string;
   ageMs?: number;
   coverClips?: readonly Path2D[];
   readCaster?: () => {

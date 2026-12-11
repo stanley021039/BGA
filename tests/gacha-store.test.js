@@ -6,7 +6,7 @@ const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { openDatabase, SCHEMA_VERSION } = require('../src/db');
-const { GACHA_TABLES } = require('../src/gacha/schema');
+const { GACHA_TABLES, gachaSchema } = require('../src/gacha/schema');
 const { GachaStore, taipeiDay } = require('../src/gacha/store');
 const { catalog, poolItems } = require('../src/gacha/catalog');
 const Ownership = require('../src/gacha/ownership');
@@ -38,7 +38,7 @@ function fund(store, db, user, coins = 2000, fragments = 1000) {
 }
 test('gacha schema enforces safe nonnegative balances and complete schema shape', (t) => {
   const { db, user, store } = fixture(t);
-  assert.equal(SCHEMA_VERSION, 23);
+  assert.equal(SCHEMA_VERSION, 24);
   for (const name of GACHA_TABLES)
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
   store.wallet(user);
@@ -47,6 +47,32 @@ test('gacha schema enforces safe nonnegative balances and complete schema shape'
     db.prepare('UPDATE gacha_wallets SET fragments=1.5 WHERE user_id=?').run(user),
   );
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
+});
+
+test('schema 23 ownership survives the addition of the cosmetic reward type', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gacha-cosmetics-'));
+  let migrated;
+  t.after(() => {
+    migrated?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const file = path.join(dir, 'test.sqlite');
+  const seed = openDatabase(file);
+  const userId = addUser(seed);
+  const at = '2026-12-03T00:00:00.000Z';
+  const originalSchema = gachaSchema(23).find((sql) => sql.includes('gacha_ownership'));
+  seed.exec(`DROP TABLE gacha_ownership; ${originalSchema}; PRAGMA user_version=23`);
+  seed
+    .prepare("INSERT INTO gacha_ownership VALUES(?,'entrances','smoke','draw',?)")
+    .run(userId, at);
+  seed.close();
+  migrated = openDatabase(file);
+  assert.deepEqual(Ownership.ownedIds(migrated, userId, 'entrances'), ['smoke']);
+  assert.equal(migrated.prepare('PRAGMA user_version').get().user_version, 24);
+  migrated
+    .prepare("INSERT INTO gacha_ownership VALUES(?,'cosmetics','starlit-steps','draw',?)")
+    .run(userId, at);
+  assert.deepEqual(Ownership.ownedIds(migrated, userId, 'cosmetics'), ['starlit-steps']);
 });
 
 test('owned devour Q/E selections migrate to R and cannot bypass its energy category', (t) => {
@@ -81,16 +107,16 @@ test('daily visit and manual claim use Taipei midnight and survive store recreat
   assert.equal(store.wallet(user).coins, 0);
   assert.equal(store.checkin(user).visits, 1);
   assert.equal(store.claimCheckin(user, 'daily').claimed, true);
-  assert.equal(store.wallet(user).coins, 1000);
+  assert.equal(store.wallet(user).coins, 2000);
   new GachaStore(db, { clock: () => time }).claimCheckin(user, 'daily');
-  assert.equal(store.wallet(user).coins, 1000);
+  assert.equal(store.wallet(user).coins, 2000);
   time++;
   assert.equal(taipeiDay(time), '2026-10-30');
   store.daily(user);
   assert.equal(store.checkin(user).visits, 2);
   assert.equal(store.checkin(user).claimed, false);
   store.claimCheckin(user, 'daily');
-  assert.equal(store.wallet(user).coins, 2000);
+  assert.equal(store.wallet(user).coins, 4000);
   assert.equal(
     db.prepare("SELECT COUNT(*) n FROM gacha_ledger WHERE event_id GLOB 'login:*'").get().n,
     2,
@@ -103,7 +129,7 @@ test('daily bonuses count old credits without paying them again and repeat after
   assert.equal(store.claimCheckin(user, 'daily').visits, 1);
   assert.equal(store.wallet(user).coins, 100);
   time++;
-  const expected = [1000, 1500, 1000, 2000, 1000, 1000, 1500];
+  const expected = [2000, 3000, 2000, 4000, 2000, 2000, 3000];
   for (const coins of expected) {
     const before = store.wallet(user).coins;
     new GachaStore(db, { clock: () => time }).claimCheckin(user, 'daily');
@@ -215,10 +241,10 @@ test('weighted draw respects rarity and uniform item boundaries', (t) => {
   const entries = poolItems('all');
   for (const [sample, rarity, itemIndex] of [
     [0, 'common', 0],
-    [69, 'common', 1],
-    [70, 'rare', 0],
-    [90, 'epic', 0],
-    [97, 'legendary', 0],
+    [59, 'common', 1],
+    [60, 'rare', 0],
+    [85, 'epic', 0],
+    [95, 'legendary', 0],
     [99, 'legendary', 1],
   ]) {
     rolls.push(sample, itemIndex);
@@ -378,15 +404,15 @@ test('normal completed matches reward active humans once, preserve winners and e
     ],
   };
   assert.deepEqual(store.awardMatch(facts), [
-    { userId: user, coins: 500 },
-    { userId: other, coins: 300 },
+    { userId: user, coins: 1500 },
+    { userId: other, coins: 1000 },
   ]);
   assert.deepEqual(store.awardMatch(facts), []);
-  assert.equal(store.wallet(user).coins, 500);
-  assert.equal(store.wallet(other).coins, 300);
+  assert.equal(store.wallet(user).coins, 1500);
+  assert.equal(store.wallet(other).coins, 1000);
   assert.equal(store.wallet(afk).coins, 0);
-  assert.deepEqual(store.matchReward(facts, user), { id: facts.id, coins: 500, winner: true });
-  assert.deepEqual(store.matchReward(facts, other), { id: facts.id, coins: 300, winner: false });
+  assert.deepEqual(store.matchReward(facts, user), { id: facts.id, coins: 1500, winner: true });
+  assert.deepEqual(store.matchReward(facts, other), { id: facts.id, coins: 1000, winner: false });
   assert.deepEqual(store.matchReward(facts, afk), { id: facts.id, coins: 0, winner: false });
   assert.deepEqual(store.awardMatch({ ...facts, id: randomUUID(), purpose: 'test' }), []);
   assert.deepEqual(store.awardMatch({ ...facts, id: randomUUID(), normalEnd: false }), []);
@@ -406,7 +432,7 @@ test('normal completed matches reward active humans once, preserve winners and e
       }),
     (e) => e.code === 'GACHA_EVENT_CONFLICT',
   );
-  assert.equal(store.wallet(user).coins, 500);
+  assert.equal(store.wallet(user).coins, 1500);
 });
 test('schema21 migration preserves achievements without importing attack rewards', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'bga-gacha-'));
@@ -488,6 +514,58 @@ test('former starter entrances are obtainable from the arrival pool or by fragme
   store.exchange(user, { key: 'entrances:ink', requestId: randomUUID() });
   assert.deepEqual([...store.owned(user).entrances].sort(), ['ink', 'smoke']);
   assert.equal(store.owned(other).entrances.size, 0);
+});
+
+test('cosmetic variants are separate rewards and both pools share ownership', (t) => {
+  const entries = poolItems('appearance');
+  const all = new Set(poolItems('all').map((item) => item.key));
+  assert.ok(entries.every((item) => item.kind === 'cosmetics' && all.has(item.key)));
+  for (const { id, variantOf } of require('../public/shared/scene-cosmetics.json')) {
+    if (!variantOf) continue;
+    const get = (key) => entries.find((item) => item.id === key);
+    assert.equal(get(id)?.rarity, get(variantOf)?.rarity);
+  }
+  const { db, store, user } = fixture(t, { choose: () => 0 });
+  const { setCosmetic, sceneCosmetics } = require('../src/profiles/scene-cosmetics');
+  assert.ok(!all.has('cosmetics:basic-memorial'));
+  assert.deepEqual(setCosmetic(db, user, { slot: 'tombstone', id: 'basic-memorial' }), {
+    tombstone: 'basic-memorial',
+  });
+  fund(store, db, user);
+  assert.throws(() => setCosmetic(db, user, { slot: 'trail', id: 'embers-steps' }), {
+    code: 'SCENE_COSMETIC_LOCKED',
+  });
+  const draw = store.draw(user, { pool: 'appearance', count: 1, requestId: randomUUID() });
+  assert.equal(draw.results[0].id, 'round-memorial');
+  assert.deepEqual(setCosmetic(db, user, { slot: 'tombstone', id: 'round-memorial' }), {
+    tombstone: 'round-memorial',
+  });
+  assert.throws(() => setCosmetic(db, user, { slot: 'tombstone', id: 'sand-memorial' }), {
+    code: 'SCENE_COSMETIC_LOCKED',
+  });
+  store.exchange(user, { key: 'cosmetics:sand-memorial', requestId: randomUUID() });
+  assert.deepEqual(setCosmetic(db, user, { slot: 'tombstone', id: 'sand-memorial' }), {
+    tombstone: 'sand-memorial',
+  });
+  setCosmetic(db, user, { slot: 'tombstone', id: null });
+  store.exchange(user, { key: 'cosmetics:starlit-steps', requestId: randomUUID() });
+  assert.deepEqual(setCosmetic(db, user, { slot: 'trail', id: 'starlit-steps' }), {
+    trail: 'starlit-steps',
+  });
+  assert.ok(!store.owned(user).cosmetics.has('embers-steps'));
+  store.exchange(user, { key: 'cosmetics:embers-steps', requestId: randomUUID() });
+  for (const id of ['amber-scarab-wings', 'night-walker', 'moonlit-name']) {
+    assert.ok(!all.has('cosmetics:' + id));
+    assert.ok(!entries.some((item) => item.id === id));
+  }
+  assert.deepEqual(setCosmetic(db, user, { slot: 'trail', id: 'embers-steps' }), {
+    trail: 'embers-steps',
+  });
+  assert.throws(() => setCosmetic(db, user, { slot: 'outfit', id: 'amber-scarab-wings' }), {
+    code: 'SCENE_COSMETIC_LOCKED',
+  });
+  assert.deepEqual(sceneCosmetics(db, user), { trail: 'embers-steps' });
+  assert.deepEqual(setCosmetic(db, user, { slot: 'trail', id: null }), {});
 });
 
 test('every new palette is an independent draw and exchange reward with the original rarity', (t) => {
@@ -733,4 +811,158 @@ test('third-login claim grants only a voucher; redemption is a free idempotent e
   assert.doesNotThrow(() => validateGachaDatabase(db));
   db.prepare('DELETE FROM gacha_ledger WHERE event_id=?').run('third-login-epic-ten-claim:' + user);
   assert.throws(() => validateGachaDatabase(db), /Invalid epic ten-draw voucher receipt/);
+});
+
+test('47 mount pairs appear in both pools, and each color must be acquired to equip it', (t) => {
+  const mounts = require('../public/shared/scene-cosmetics.json').filter((item) =>
+    item.id.startsWith('mount-'),
+  );
+  const appearance = new Map(poolItems('appearance').map((item) => [item.id, item]));
+  const all = new Set(poolItems('all').map((item) => item.key));
+  const speedByRarity = { common: 5, rare: 10, epic: 15, legendary: 20 };
+  assert.equal(mounts.length, 96);
+  assert.equal(mounts.filter((item) => item.slot === 'mount').length, 48);
+  const updatedNames = {
+    'mount-23': '紅蓮螺巖',
+    'mount-24': 'Berserker',
+    'mount-27': '牙吠伊卡洛斯',
+    'mount-28': '雙輪甲騎兵',
+  };
+  for (const mount of mounts) {
+    const reward = appearance.get(mount.id);
+    if (mount.redeemOnly) {
+      assert.equal(reward, undefined);
+      assert.ok(!all.has('cosmetics:' + mount.id));
+      continue;
+    }
+    assert.ok(all.has(reward.key));
+    assert.doesNotMatch(reward.label, /[（）()]/, reward.key);
+    const name = updatedNames[mount.variantOf || mount.id];
+    if (name) assert.equal(reward.label.split('・')[0], name, reward.key);
+    if (mount.variantOf) assert.equal(reward.rarity, appearance.get(mount.variantOf).rarity);
+    else assert.equal(mount.speedPercent, speedByRarity[reward.rarity]);
+  }
+
+  const { db, store, user } = fixture(t);
+  const { setCosmetic, sceneCosmetics } = require('../src/profiles/scene-cosmetics');
+  fund(store, db, user, 2000, 1200);
+  assert.throws(
+    () => store.exchange(user, { key: 'cosmetics:mount-02', requestId: randomUUID() }),
+    { code: 'INVALID_GACHA_REWARD' },
+  );
+  store.exchange(user, { key: 'cosmetics:mount-48', requestId: randomUUID() });
+  assert.deepEqual(setCosmetic(db, user, { slot: 'mount', id: 'mount-48' }), { mount: 'mount-48' });
+  assert.throws(() => setCosmetic(db, user, { slot: 'mount', id: 'mount-48-alt' }), {
+    code: 'SCENE_COSMETIC_LOCKED',
+  });
+  store.exchange(user, { key: 'cosmetics:mount-48-alt', requestId: randomUUID() });
+  setCosmetic(db, user, { slot: 'mount', id: 'mount-48-alt' });
+  assert.deepEqual(sceneCosmetics(db, user), { mount: 'mount-48-alt' });
+  assert.deepEqual(setCosmetic(db, user, { slot: 'mount', id: null }), {});
+});
+
+test('win streak adds 200 per consecutive win, resets on a loss and survives replay', (t) => {
+  const { db, user, other, store } = fixture(t);
+  const match = (minute, winner) => ({
+    id: randomUUID(),
+    game: 'draw',
+    purpose: 'production',
+    normalEnd: true,
+    completedAt: '2026-10-29T12:0' + minute + ':00.000Z',
+    participants: [user, other].map((id) => ({
+      userId: id,
+      operated: true,
+      winner: id === winner,
+    })),
+  });
+  assert.equal(store.awardMatch(match(1, user))[0].coins, 1500);
+  const second = match(2, user);
+  assert.equal(new GachaStore(db).awardMatch(second)[0].coins, 1700);
+  assert.deepEqual(store.awardMatch(second), []);
+  assert.equal(store.awardMatch(match(3, user))[0].coins, 1900);
+  assert.equal(store.awardMatch(match(4, other))[0].coins, 1000);
+  assert.equal(store.awardMatch(match(5, user))[0].coins, 1500);
+});
+
+test('the two special titles award only through their code and can be equipped', (t) => {
+  const { db, user, other, store } = fixture(t);
+  const { redeem } = require('../src/achievements/redemption');
+  const achievements = { db, list: () => ({}) };
+  const { setCosmetic } = require('../src/profiles/scene-cosmetics');
+  const title = (player, id) => store.state(player).items.find((item) => item.id === id);
+  for (const [code, id, lockedName, name] of [
+    ['我愛其學', 'title-citizen', '未知', '其學的子民'],
+    ['vip888', 'title-demon-general', '魔關羽', '魔關羽'],
+  ]) {
+    assert.equal(title(user, id).label, lockedName);
+    assert.ok(!poolItems('all').some((item) => item.id === id));
+    assert.ok(!poolItems('appearance').some((item) => item.id === id));
+    assert.throws(() => store.exchange(user, { key: 'cosmetics:' + id, requestId: randomUUID() }), {
+      code: 'INVALID_GACHA_REWARD',
+    });
+    assert.throws(() => setCosmetic(db, other, { slot: 'title', id }), {
+      code: 'SCENE_COSMETIC_LOCKED',
+    });
+    const [reward] = redeem(achievements, user, code).redemption.rewards[0].items;
+    assert.equal(reward.id, id);
+    assert.equal(reward.label, name);
+    assert.equal(title(user, id).label, name);
+    assert.equal(title(other, id).label, lockedName);
+    assert.equal(redeem(achievements, user, code).redemption.alreadyRedeemed, true);
+    assert.deepEqual(setCosmetic(db, user, { slot: 'title', id }), { title: id });
+  }
+});
+
+test('VIP rewards are once per account and 我愛其學 renews at Taipei midnight', (t) => {
+  const { db, user, other, store } = fixture(t);
+  const { redeem } = require('../src/achievements/redemption');
+  const achievements = { db, list: () => ({}) };
+  let now = Date.parse('2026-12-10T15:59:59.999Z');
+  const claim = (id, code) => redeem(achievements, id, code, { clock: () => now }).redemption;
+  for (const [code, coins, fragments] of [
+    ['vip777', 7700, 70],
+    ['vip888', 8800, 80],
+    ['vip999', 9900, 90],
+    ['我愛其學', 1000, 50],
+  ]) {
+    const first = claim(user, code);
+    assert.equal(first.alreadyRedeemed, false);
+    assert.equal(first.coins, coins);
+    assert.equal(first.fragments, fragments);
+    assert.equal(claim(user, code).alreadyRedeemed, true);
+  }
+  assert.equal(store.wallet(user).coins, 27400);
+  assert.equal(store.wallet(user).fragments, 290);
+  for (const id of [
+    'mount-02',
+    'mount-02-alt',
+    'starlit-steps',
+    'title-demon-general',
+    'name-citizen',
+  ])
+    assert.ok(store.owned(user).cosmetics.has(id));
+  for (const pool of ['all', 'cosmetics'])
+    assert.ok(!poolItems(pool).some(({ id }) => id === 'mount-02' || id === 'mount-02-alt'));
+  assert.equal(
+    require('../src/profiles/scene-cosmetics').setCosmetic(db, user, {
+      slot: 'name',
+      id: 'name-citizen',
+    }).name,
+    'name-citizen',
+  );
+  assert.ok(!poolItems('all').some((item) => item.id === 'name-citizen'));
+  assert.equal(claim(user, '我愛少華').barrage, 'shaohua');
+  db.prepare("DELETE FROM gacha_ownership WHERE user_id=? AND reward_id='name-citizen'").run(user);
+  const catchup = claim(user, '我愛其學');
+  assert.equal(catchup.rewards[0].items[0].id, 'name-citizen');
+  assert.equal(catchup.coins, 0);
+  assert.equal(claim(other, 'vip777').alreadyRedeemed, false);
+  now++;
+  assert.equal(claim(user, 'vip999').alreadyRedeemed, true);
+  const next = claim(user, '我愛其學');
+  assert.equal(next.alreadyRedeemed, false);
+  assert.deepEqual(next.rewards, []);
+  assert.equal(store.wallet(user).coins, 28400);
+  assert.equal(store.wallet(user).fragments, 340);
+  assert.equal(store.checkin(user, taipeiDay(now)).visits, 0);
 });

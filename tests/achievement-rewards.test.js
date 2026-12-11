@@ -403,7 +403,7 @@ test('new reward descriptors and client art preserve every old ID while enforcin
     const option = options.find((o) => o.id === r.frameId);
     assert.equal(option.achievementId, r.achievementId);
     assert.equal(option.achievementTitle, r.achievementTitle);
-    assert.equal(option.group, '成就獎勵');
+    assert.equal(option.group, '抽卡收藏');
     assert.ok(r.frameId.length <= 7);
     assert.ok(artwork[r.frameId].startsWith('<div'), r.frameId + ' has real client artwork');
   }

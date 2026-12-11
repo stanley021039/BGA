@@ -14,6 +14,7 @@ export function sceneEdgeTarget(from: Point | null | undefined, edge: SceneEdge)
 export function validPassage(value: unknown): value is Passage;
 export function passageTarget(from: Point, target: Point, box?: Passage | null): Point;
 export interface SceneSpeed {
+  speed?: number;
   slowMs?: number;
   hasteMs?: number;
   bossSlowMs?: number;

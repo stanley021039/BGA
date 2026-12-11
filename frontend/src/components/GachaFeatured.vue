@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gachaItemDetails } from '../services/effect-variants';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { GachaItem } from '../contracts/gacha';
 import MotionPolicy from '../engines/motion-policy.js';
@@ -21,14 +22,6 @@ const props = defineProps<{
   image?: string;
 }>();
 const emit = defineEmits<{ playVoice: [GachaItem] }>();
-const kinds = {
-  attacks: '攻擊招式',
-  entrances: '進場特效',
-  backgrounds: '大廳背景',
-  frames: '彈幕框',
-  media: '播放器風格',
-  sounds: '標記語音',
-};
 const tones = { legendary: 'primary', epic: 'epic', rare: 'info', common: 'neutral' } as const;
 const stage = ref<HTMLElement | null>(null);
 const index = ref(0),
@@ -109,7 +102,7 @@ onBeforeUnmount(() => {
   <div v-if="item" class="gacha-feature" role="group" aria-label="卡池特效展示">
     <div class="gacha-feature-copy">
       <div class="gacha-feature-controls">
-        <UiBadge :tone="tones[item.rarity]">{{ item.rarityLabel }}・{{ kinds[item.kind] }}</UiBadge>
+        <UiBadge :tone="tones[item.rarity]">{{ gachaItemDetails(item) }}</UiBadge>
         <UiBadge v-if="item.owned" tone="success">已擁有</UiBadge>
       </div>
       <UiHeading :level="2">{{ item.label }}</UiHeading>
@@ -152,12 +145,13 @@ onBeforeUnmount(() => {
         :key="item.key"
         :effect="item.id"
         :play-key="replay"
+        :caster-image="image"
       />
       <LobbyBackgroundArt v-else-if="item.kind === 'backgrounds'" :id="item.id" fit="contain" />
       <UiHeading v-else-if="item.kind === 'sounds'" :level="3" kind="card" card-size="page">
         {{ item.label }}
       </UiHeading>
-      <GachaRewardThumbnail v-else :kind="item.kind" :effect="item.id" />
+      <GachaRewardThumbnail v-else :kind="item.kind" :effect="item.id" :image="image" frameless />
     </div>
   </div>
 </template>

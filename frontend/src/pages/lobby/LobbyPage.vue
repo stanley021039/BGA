@@ -200,16 +200,22 @@ onBeforeUnmount(() => {
     >
     <GameCarousel v-model="selected" @create="open" @join="openJoin()"
       ><template #lobby-action
-        ><UiLink href="/arena" label="戰鬥競技場" icon="shield" /><SceneNpcControls /><UiButton
+        ><UiButton
           icon="chat"
           caption="對話"
           label="對話"
           aria-haspopup="dialog"
           :disabled="!lobby.connected"
-          @click="backdrop?.openChat()" /><LobbyBackgroundPicker compact /><UiLink
+          @click="backdrop?.openChat()" /><UiLink
           href="/gacha"
           label="獎勵抽卡機"
-          icon="gift" /><UiLink href="/rules" label="遊戲規則" icon="book"
+          icon="gift" /><SceneNpcControls /><UiLink
+          href="/arena"
+          label="戰鬥競技場"
+          icon="shield" /><LobbyBackgroundPicker compact /><UiLink
+          href="/rules"
+          label="遊戲規則"
+          icon="book"
       /></template>
     </GameCarousel>
     <LobbyBackdrop ref="backdrop" /><StatusSlot
@@ -466,7 +472,7 @@ onBeforeUnmount(() => {
           <UiButton
             :icon="npcMinimized ? 'users' : 'minimize'"
             icon-only
-            :label="npcMinimized ? '展開機器人與 Boss' : '最小化機器人與 Boss'"
+            :label="npcMinimized ? '展開個人化與陪練' : '最小化個人化與陪練'"
             :aria-expanded="!npcMinimized"
             @click="npcMinimized = !npcMinimized"
           />

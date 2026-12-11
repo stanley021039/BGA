@@ -222,8 +222,10 @@ test('no backlog spawn burst and empty scenes do not generate loot', () => {
   assert.equal(f.at(100001).pickups.length, 0);
 });
 test('contact and travel clocks honor tangents, exact expiry and speed expiring mid-path', () => {
-  assert.equal(contact({ x: 0, y: 3 }, { x: 10, y: 3 }, { x: 5, y: 0 }), 0.5);
-  assert.equal(contact({ x: 0, y: 4 }, { x: 10, y: 4 }, { x: 5, y: 0 }), null);
+  const approaching = contact({ x: 0, y: 3.5 }, { x: 10, y: 3.5 }, { x: 5, y: 0 });
+  assert.ok(approaching > 0 && approaching < 0.5);
+  assert.equal(contact({ x: 0, y: 4 }, { x: 10, y: 4 }, { x: 5, y: 0 }), 0.5);
+  assert.equal(contact({ x: 0, y: 4.01 }, { x: 10, y: 4.01 }, { x: 5, y: 0 }), null);
   assert.equal(travelTime(9, 1000, 1000, 7000), 7000);
   assert.equal(travelTime(11, 1000, 1000, 7000), 9000);
   assert.equal(travelTime(1, 1000, 1000, 1000), 2000);

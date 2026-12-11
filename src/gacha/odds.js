@@ -1,6 +1,10 @@
 'use strict';
 const { createHash } = require('node:crypto');
-const { bonusInterval, bonusPercent } = require('../../public/shared/gacha-economy.json');
+const {
+  bonusInterval,
+  bonusPercent,
+  allPoolWeights,
+} = require('../../public/shared/gacha-economy.json');
 const { catalog, poolGroups, tiers } = require('./catalog');
 const { HttpError } = require('../http/errors');
 const names = Object.keys(tiers);
@@ -30,7 +34,16 @@ function weights(value, tiers = names) {
 }
 function revision(value) {
   return createHash('sha256')
-    .update(JSON.stringify([settingName, catalogRevision, bonusInterval, bonusPercent, value]))
+    .update(
+      JSON.stringify([
+        settingName,
+        catalogRevision,
+        bonusInterval,
+        bonusPercent,
+        allPoolWeights,
+        value,
+      ]),
+    )
     .digest('hex');
 }
 function readSaved(db, name, tiers) {

@@ -53,6 +53,7 @@ test('unopened legendary and epic cards play a cue on pulse peaks and stop on po
     raw,
     {
       vue,
+      '../services/effect-variants': { gachaItemDetails: () => '' },
       '../engines/barrage-frames.js': { default: { options: [] } },
       '../engines/audio-settings.js': {
         default: {
@@ -155,6 +156,7 @@ test('epic or legendary wins before testing all-common or duplicate receipts', (
   assert.equal(helper.gachaEnding([]), 'flat');
 });
 test('fake-outs can swing either way before settlement, for every possible receipt', () => {
+  assert.equal(helper.gachaChart('rise', () => 0.99999).settlement, 120000);
   const variantPaths = { rise: new Set(), fall: new Set() };
   const leadDirections = new Set();
   for (const sample of Array.from({ length: 100 }, (_, i) => i / 100)) {
@@ -176,7 +178,7 @@ test('fake-outs can swing either way before settlement, for every possible recei
     assert.equal(good.baselineY, good.candles[0].y);
     assert.ok(good.last.y < good.baselineY && good.last.y < turnY);
     assert.ok(bad.last.y > bad.baselineY && bad.last.y > turnY);
-    assert.ok(good.settlement >= 60000 && good.settlement <= 99999);
+    assert.ok(good.settlement >= 60000 && good.settlement <= 120000);
     assert.ok(bad.settlement >= 500 && bad.settlement <= 29999);
     assert.ok(mixed.settlement >= 35000 && mixed.settlement <= 45000);
     const openingPoints = [
@@ -640,6 +642,7 @@ test('single effect cards autoplay while compact cards play only when selected',
     raw,
     {
       vue,
+      '../services/effect-variants': { gachaItemDetails: () => '' },
       '../engines/barrage-frames.js': { default: { options: [] } },
       '../engines/audio-settings.js': { default: { stopEffect() {} } },
       '../engines/motion-policy.js': { default: {} },

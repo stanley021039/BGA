@@ -6,6 +6,7 @@ const props = withDefaults(
     title: string;
     titleHidden?: boolean;
     compact?: boolean;
+    wide?: boolean;
     fullViewport?: boolean;
     dismissible?: boolean;
   }>(),
@@ -49,9 +50,14 @@ defineExpose({ open, close });
 <template>
   <dialog
     ref="dialog"
+    data-ui-owner="vue"
     autofocus
     class="vue-dialog ui-dialog vue-stitch-dialog"
-    :class="{ 'vue-dialog-compact': compact, 'vue-dialog-full-viewport': fullViewport }"
+    :class="{
+      'vue-dialog-compact': compact,
+      'vue-dialog-wide': wide,
+      'vue-dialog-full-viewport': fullViewport,
+    }"
     :aria-labelledby="headingId"
     @cancel="cancel"
     @close="closed"

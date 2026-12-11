@@ -38,9 +38,9 @@ test('shield first guard grants fifteen once, and beam grants ten percent additi
   assert.equal(a.energy, 13.2);
   b.energy = 0;
   c.protect(b, 0, 'shield');
-  c.hit(a, b, 1, 'beam');
+  c.hit(a, b, 2000, 'beam');
   assert.equal(b.energy, 20);
-  c.hit(a, b, 2, 'beam');
+  c.hit(a, b, 2001, 'beam');
   assert.equal(b.energy, 25);
 });
 test('direct heals are capped per cast and Guanyin starts at first impact', () => {

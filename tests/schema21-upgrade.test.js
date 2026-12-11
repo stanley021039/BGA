@@ -7,6 +7,7 @@ const fs = require('node:fs'),
 const { DatabaseSync } = require('node:sqlite');
 const { openDatabase, SCHEMA_VERSION } = require('../src/db');
 const { MATCH_EVENT_SQL_V22 } = require('../src/achievements/reward-schema');
+const { gachaSchema } = require('../src/gacha/schema');
 const { dropEmptyGachaTables } = require('./helpers/pre-gacha-schema.cjs');
 
 // Production databases at schema 21/22 carry the shorter schema 20-22 game list
@@ -21,7 +22,8 @@ function legacyDatabase(t, version, matchEventSql = MATCH_EVENT_SQL_V22) {
   const insert = db.prepare('INSERT INTO achievement_match_events VALUES (?,?,?,?,?,?)');
   insert.run('event-1', 'quacks', '2026-10-20T00:00:00Z', 'production', 'a'.repeat(64), '{}');
   insert.run('event-2', 'bluff', '2026-10-21T00:00:00Z', 'production', 'b'.repeat(64), '{"x":1}');
-  if (version < 22) dropEmptyGachaTables(db);
+  dropEmptyGachaTables(db);
+  if (version >= 22) db.exec(gachaSchema(version).join(';'));
   db.exec(`PRAGMA user_version=${version}`);
   db.close();
   return file;

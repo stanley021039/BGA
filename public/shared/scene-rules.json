@@ -7,6 +7,7 @@
     "maximum": 100,
     "lobbyInitial": 20,
     "lobbyMaximum": 150,
+    "lobbyUltimateCost": 130,
     "lobbyTeleportCost": 20,
     "ordinaryHit": 12,
     "lobbyOrdinaryHit": 12,
@@ -51,6 +52,11 @@
   "utilitySkills": {
     "hostile_takeover": { "durationMs": 2000, "warningMs": 850 },
     "green_fur_mines": {
+      "offsets": [
+        [0, -2.8],
+        [-2.5, 1.5],
+        [2.5, 1.5]
+      ],
       "cooldownMs": 2000,
       "groups": 3,
       "durationMs": 20000,
@@ -85,7 +91,7 @@
       "hitRadius": 2.8
     }
   },
-  "archangelBreath": { "seconds": 5, "maximumMultiplier": 2, "healFractionPerTick": 0.1 },
+  "archangelBreath": { "seconds": 5, "shieldFraction": 0.5, "healFractionPerTick": 0.1 },
   "singleUltimateContactRadius": 8,
   "zeroEquation": {
     "radius": 7.5,
@@ -123,6 +129,8 @@
   "shield": {
     "durationMs": 2000,
     "guardEnergy": 15,
+    "barrierFraction": 0.1,
+    "barrierDurationMs": 2000,
     "guardResidualDurationMs": 2000,
     "guardNoticeMs": 1800,
     "minimumPercent": 30,

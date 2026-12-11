@@ -77,7 +77,11 @@ function fixture(send = async () => true) {
       module: loaded,
       exports: loaded.exports,
       require: (id) =>
-        id === 'vue' ? vue : { default: require('../../public/shared/scene-rules.json') },
+        id === 'vue'
+          ? vue
+          : id === './action-sounds'
+            ? { prepareActionAudio() {} }
+            : { default: require('../../public/shared/scene-rules.json') },
       document,
       Element,
       Date: { now: () => time },

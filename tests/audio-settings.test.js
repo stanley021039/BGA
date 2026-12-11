@@ -607,6 +607,24 @@ test('cold boss warning loading is not cancelled at the ordinary one-second soun
   assert.equal(ui.clips.length, 1);
 });
 
+test('boss stage break plays the supplied short clip with effect gain and rejects late playback', () => {
+  const ui = harness();
+  const shatter = ui.api.playEffect('boss-shatter');
+  assert.equal(shatter.src, '/assets/game-sounds/boss-stage-shatter.mp3');
+  assert.equal(shatter.volume, 0.25);
+  ui.advance(179);
+  assert.equal(shatter.paused, false);
+  ui.advance(1);
+  assert.equal(shatter.paused, true);
+  const next = ui.api.playEffect('boss-shatter');
+  next.onplaying();
+  ui.api.set('effects', { volume: 0.5 });
+  assert.equal(next.volume, 0.5);
+  ui.api.set('effects', { enabled: false });
+  assert.equal(next.paused, true);
+  assert.equal(ui.api.playEffect('boss-shatter'), undefined);
+});
+
 test('combat cues reuse existing short assets, honour effect caps and discard late starts after 180ms', () => {
   for (const [cue, file] of [
     ['combat-hit', 'slam.wav'],
@@ -747,7 +765,7 @@ test('teleport synthesis is soft, bounded, shares game caps and follows live vol
   assert.equal(ui.api.playEffect('teleport'), undefined);
   assert.equal(synth.contexts.length, 1);
 });
-test('the ultimate cast cue is short, quiet, and takes priority over the teleport voice', async () => {
+test('the ultimate cast cue is short, uses the boosted gain, and takes priority over teleport', async () => {
   const ui = harness(),
     synth = installTeleportContext(ui);
   assert.ok(ui.api.playEffect('teleport'));
@@ -758,7 +776,7 @@ test('the ultimate cast cue is short, quiet, and takes priority over the telepor
   await tick();
   assert.ok(synth.sources[0].disconnected);
   assert.equal(synth.contexts.length, 1);
-  assert.equal(synth.output().gain.value, 0.25 * 0.26);
+  assert.equal(synth.output().gain.value, 0.25 * 0.765 * 2);
   const castSources = synth.sources.slice(2);
   assert.deepEqual(
     castSources.map((node) => node.stopped[0]),
@@ -767,6 +785,7 @@ test('the ultimate cast cue is short, quiet, and takes priority over the telepor
   const buffer = castSources[0].buffer;
   const samples = buffer.getChannelData(0);
   assert.equal(samples.length, 36480);
+  assert.ok(samples.every((sample) => Math.abs(sample * 1.53) < 1));
   const tail = samples.slice(28800, 33600);
   const tailRms = Math.sqrt(tail.reduce((energy, value) => energy + value ** 2, 0) / tail.length);
   assert.ok(tailRms > 0.015 && tailRms < 0.025, 'the horn sustains through the tail');

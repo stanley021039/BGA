@@ -11,6 +11,7 @@ export function gachaChartRandom(id: string) {
   };
 }
 const marketMoves = 48;
+const maximumMarketIndex = 120000;
 const candleStep = 20;
 const candleInterval = 95;
 const panStart = 24;
@@ -157,7 +158,7 @@ export function gachaChart(ending: GachaEnding, random: () => number = Math.rand
   const turn = points[points.length - 1];
   const settlement =
     ending === 'rise'
-      ? 60000 + Math.round((offset * 39999) / 9999)
+      ? 60000 + Math.round((offset * (maximumMarketIndex - 60000)) / 9999)
       : ending === 'fall'
         ? 29999 - Math.round((offset * 29499) / 9999)
         : drawIndex(35000, 45000);

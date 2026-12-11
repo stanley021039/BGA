@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { effectVersionLabel, gachaItemDetails } from '../services/effect-variants';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { GachaItem } from '../contracts/gacha';
+import { cosmetic } from '../contracts/scene-cosmetics';
 import { entranceVariant, isEntranceEffect } from '../services/entrance-effects';
 import effects from '../../../public/shared/attack-effects.json';
 import { motionAllowed, watchMotionCancellation } from '../services/motion-lifetime.js';
@@ -9,6 +11,7 @@ import AttackArtwork from './AttackArtwork.vue';
 import EntrancePreview from './EntrancePreview.vue';
 import FramePreview from './FramePreview.vue';
 import GachaRewardThumbnail from './GachaRewardThumbnail.vue';
+import SceneCosmeticPreview from './SceneCosmeticPreview.vue';
 import LobbyBackgroundArt from './LobbyBackgroundArt.vue';
 import UiBadge from './UiBadge.vue';
 import UiButton from './UiButton.vue';
@@ -60,7 +63,36 @@ const attackChants: Partial<Record<string, readonly [string, string]>> = {
   archangel_breath: ['展開雙翼，讓微光回到血脈。', '聽見了嗎？這是生命再度搏動。'],
   zero_equation: ['將未知數交給我。', '當最後一道等式成立，一切歸零。'],
 };
+const scarabWingChant = ['金屬翼脈依序點亮。', '展開雙翼，穿過沙塵。'] as const;
+const firmamentChant = ['星圖已在足下展開。', '讓長夜記住這座碑。'] as const;
+const throneChant = ['台階自沉寂中升起。', '王冠歸位，王座長存。'] as const;
+const mountChants: Partial<Record<string, readonly [string, string]>> = {
+  'mount-01': ['深海低鳴，潮流轉向。', '抬起雙翼，讓整片海隨我前行。'],
+  'mount-03': ['翼架解鎖，推進器同步。', '座標確認。現在，升空！'],
+  'mount-04': ['雲層裂開，雷聲沿著龍脊奔走。', '讓蒼穹記住這道龍影！'],
+  'mount-16': ['龍羽翻起，白焰沿翼燃燒。', '乘著這道火光，越過天際！'],
+  'mount-23': ['螺旋接上，鑽頭開始轉動。', '一口氣鑽出通往明天的路！'],
+  'mount-25': ['第一束光，點亮沉睡的枝角。', '踏過長夜，讓大地重新甦醒。'],
+  'mount-27': ['各部就位，合體核心點火。', '展開雙翼，帶我穿過雲端！'],
+  'mount-38': ['重甲閉鎖，踏板落地。', '引擎全開，連大地都跟著震動！'],
+  'mount-45': ['甲殼下的晶光，已經藏不住了。', '六足踏響，讓裂谷一路張開！'],
+  'mount-47': ['幽焰沿蹄燃起，韁繩已握在手中。', '疾馳吧，讓夜色也追不上我！'],
+  'mount-48': ['石鋼裂開，紅眼在塵中亮起。', '這不是怪獸，是神!'],
+};
+const trailChants: Partial<Record<string, readonly [string, string]>> = {
+  'trail-black-hole': ['光已越過邊界。', '聽，萬物正墜向同一點。'],
+  'trail-dragon-spine': ['赤鱗一節一節醒來。', '龍脊伏地，隨我前行。'],
+};
 const rewardChants: Partial<Record<string, readonly [string, string]>> = {
+  'cosmetics:title-citizen': ['金印落下，城門為你敞開。', '從今以後，你就是其學的子民。'],
+  'cosmetics:name-citizen': ['金印落下，刻上你的名字。', '從今以後，城中皆知你名。'],
+  'cosmetics:title-demon-general': ['青龍睜眼，刀鋒映出赤焰。', '今夜，見魔關羽出陣。'],
+  'cosmetics:scarab-wings': scarabWingChant,
+  'cosmetics:amber-scarab-wings': scarabWingChant,
+  'cosmetics:firmament-memorial': firmamentChant,
+  'cosmetics:dusk-firmament-memorial': firmamentChant,
+  'cosmetics:throne-memorial': throneChant,
+  'cosmetics:frost-throne-memorial': throneChant,
   'entrances:arrival-coffin-dance': ['黑人抬轎，鼓點開路。', '今夜不送別，只迎我登場'],
   'entrances:arrival-math-dimension': ['萬象入式，星軌為盤。', '解開無窮，演算我的降臨。'],
   'entrances:arrival-delivery-scooter': ['穿過街燈，甩開長夜。', '你點的驚喜，現在送到！'],
@@ -112,6 +144,11 @@ const chant = computed(() => {
   if (props.item.kind === 'attacks' && attackChants[props.item.id])
     return attackChants[props.item.id];
   if (props.attackId && attackChants[props.attackId]) return attackChants[props.attackId];
+  if (props.item.kind === 'cosmetics' && props.item.rarity === 'legendary') {
+    const item = cosmetic(props.item.id);
+    if (item?.slot === 'mount') return mountChants[item.variantOf || item.id];
+    if (item?.slot === 'trail') return trailChants[item.variantOf || item.id];
+  }
   const variant = entrance.value && entranceVariant(entrance.value);
   return rewardChants[variant ? 'entrances:' + variant.variantOf : props.item.key];
 });
@@ -197,7 +234,7 @@ onBeforeUnmount(() => {
     <div class="gacha-spotlight-title" role="status">
       <template v-if="showing">
         <div class="gacha-spotlight-badges">
-          <UiBadge :tone="tones[item.rarity]">{{ item.rarityLabel }}</UiBadge>
+          <UiBadge :tone="tones[item.rarity]">{{ gachaItemDetails(item) }}</UiBadge>
           <UiBadge v-if="area">範圍招式</UiBadge>
         </div>
         <UiHeading :level="2" kind="card">{{ item.label }}</UiHeading>
@@ -252,7 +289,14 @@ onBeforeUnmount(() => {
           :message="item.label"
         />
         <UiIcon v-else-if="item.kind === 'sounds'" name="sound" class="gacha-spotlight-voice" />
-        <GachaRewardThumbnail v-else :kind="item.kind" :effect="item.id" />
+        <SceneCosmeticPreview
+          v-else-if="item.kind === 'cosmetics'"
+          :id="item.id"
+          :image="image"
+          :name="name"
+          frameless
+        />
+        <GachaRewardThumbnail v-else :kind="item.kind" :effect="item.id" frameless />
       </div>
     </div>
     <div class="gacha-spotlight-actions">
@@ -264,9 +308,13 @@ onBeforeUnmount(() => {
         :model-value="shownAttack"
         @update:model-value="selectStyle"
       >
-        <option v-for="style in summonStyles" :key="style.id" :value="style.id">{{
-          style.styleLabel
-        }}</option>
+        <option
+          v-for="style in summonStyles"
+          :key="style.id"
+          :value="style.id"
+          :title="style.label"
+          >{{ effectVersionLabel(style, summonStyles[0]) }}</option
+        >
       </UiField>
       <UiButton
         v-if="
@@ -396,6 +444,9 @@ onBeforeUnmount(() => {
 }
 .gacha-spotlight-art :deep(.entrance-preview) {
   inline-size: min(100%, 44rem);
+}
+.gacha-spotlight-art :deep(.cosmetic-preview.is-frameless) {
+  inline-size: min(88%, 16rem);
 }
 .gacha-spotlight-art :deep(.entrance-stage) {
   block-size: clamp(9rem, 44dvh, 25rem);

@@ -82,7 +82,13 @@ let MediaAppearance;
     for (const button of picker.querySelectorAll('[data-media-frame-choice]')) {
       const locked = BarrageFrames?.canUse?.(button.dataset.mediaFrameChoice, 'media') === false;
       button.classList.toggle('reward-locked', locked);
-      button.setAttribute('aria-pressed', String(button.dataset.mediaFrameChoice === get()));
+      const selected = button.dataset.mediaFrameChoice === get();
+      button.setAttribute('aria-pressed', String(selected));
+      button.querySelector('.barrage-frame-selection').textContent = locked
+        ? '抽卡或碎片兌換解鎖'
+        : selected
+          ? '✓ 使用中'
+          : '套用外觀';
     }
   }
   function openPicker(source) {
@@ -96,7 +102,8 @@ let MediaAppearance;
       for (const option of options()) {
         const choice = document.createElement('button'),
           label = document.createElement('span'),
-          preview = document.createElement('span');
+          preview = document.createElement('span'),
+          hint = document.createElement('small');
         choice.type = 'button';
         choice.className = 'barrage-frame-choice';
         choice.dataset.mediaFrameChoice = option.id;
@@ -110,15 +117,11 @@ let MediaAppearance;
           '播放器',
           '我的風格',
         );
-        choice.append(label, preview);
-        if (option.achievementId) {
-          const hint = document.createElement('small');
-          hint.textContent = '成就獎勵 · ' + option.achievementTitle;
-          choice.append(hint);
-        }
+        hint.className = 'barrage-frame-selection';
+        choice.append(label, preview, hint);
         choice.onclick = () => {
           if (BarrageFrames?.canUse?.(option.id, 'media') === false) {
-            location.href = '/achievements';
+            location.href = '/gacha';
             return;
           }
           set(option.id);

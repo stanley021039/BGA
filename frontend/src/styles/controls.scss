@@ -332,6 +332,9 @@
 .vue-dialog.vue-dialog-compact {
   inline-size: min(28rem, calc(100vw - 2rem));
 }
+.vue-dialog.vue-dialog-wide {
+  inline-size: min(72rem, calc(100vw - var(--stitch-space-32)));
+}
 .vue-confirm-message {
   overflow-wrap: anywhere;
   white-space: pre-wrap;

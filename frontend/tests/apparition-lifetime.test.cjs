@@ -21,6 +21,7 @@ for (const renderer of ['imported', 'arrival'])
       sequence = 0;
     const subscriptions = new Set(),
       bodyAnimations = [],
+      mountAnimations = [],
       timers = new Map();
     const root = {
       document: { hidden: false },
@@ -98,23 +99,29 @@ for (const renderer of ['imported', 'arrival'])
     );
     vm.runInContext(code, sandbox);
     const anchors = [];
-    const play = (id = renderer === 'arrival' ? 'arrival-test' : 'stitch-imported') => {
+    const play = (
+      id = renderer === 'arrival' ? 'arrival-test' : 'stitch-imported',
+      mounted = false,
+    ) => {
       const classes = new Set();
+      const makeImage = (height, animations) => ({
+        animate() {
+          const a = {
+            cancelled: 0,
+            cancel() {
+              this.cancelled++;
+            },
+          };
+          animations.push(a);
+          return a;
+        },
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height, bottom: height }),
+      });
+      const portrait = makeImage(78, bodyAnimations);
+      const mount = mounted ? makeImage(176, mountAnimations) : null;
       const anchor = {
         dataset: {},
-        querySelector: () => ({
-          animate() {
-            const a = {
-              cancelled: 0,
-              cancel() {
-                this.cancelled++;
-              },
-            };
-            bodyAnimations.push(a);
-            return a;
-          },
-          getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height: 78, bottom: 78 }),
-        }),
+        querySelector: (selector) => (selector.includes('.mount-image') ? mount : portrait),
         classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 72, height: 78, bottom: 78 }),
       };
@@ -128,6 +135,7 @@ for (const renderer of ['imported', 'arrival'])
     for (let i = 0; i < 7; i++)
       play(
         renderer === 'arrival' ? 'arrival-test' : i % 2 ? 'stitch-imported-alt' : 'stitch-imported',
+        i % 2 === 0,
       );
     assert.equal(started, 6);
     assert.equal(timers.size, 6);
@@ -139,6 +147,8 @@ for (const renderer of ['imported', 'arrival'])
     assert.ok(anchors.every((a) => !a.classes.has('is-apparating')));
     assert.equal(bodyAnimations.length, renderer === 'arrival' ? 0 : 12);
     assert.ok(bodyAnimations.every((a) => a.cancelled === 1));
+    assert.equal(mountAnimations.length, 3);
+    assert.ok(mountAnimations.every((a) => a.cancelled === 1));
     play();
     assert.equal(started, 6);
     allowed = true;

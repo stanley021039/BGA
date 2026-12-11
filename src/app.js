@@ -402,6 +402,7 @@ function initializeApp(config, dataLock, acquired) {
   const makeLobby = (requireReady = false, options = {}) =>
     createLobby(undefined, (userId) => portraitUrl(userId), undefined, authorCombatBonus, {
       attackLoadout: (userId) => require('./profiles/settings').getAttackSettings(db, userId),
+      cosmetics: (userId) => require('./profiles/scene-cosmetics').sceneCosmetics(db, userId),
       playerBoss: {
         read: (userId) => require('./profiles/boss-control').state(db, userId),
         write: (userId, bossId) => require('./profiles/boss-control').select(db, userId, bossId),
@@ -1330,13 +1331,20 @@ function initializeApp(config, dataLock, acquired) {
   // lobby to about two views a second per visitor, like the old polling.
   const LOBBY_CHANNEL = { code: '__LOBBY__' };
   const lobbyStream = createStateStream({
-    project: (_channel, _playerId, entry) =>
-      (entry.context?.training
-        ? trainingGrounds.get(entry.user).handlers
-        : entry.context?.arena
-          ? arenaRooms.handlers(entry.user.id)
-          : lobbyHandlers
-      ).view(entry.user, entry.context?.entrance),
+    project: (_channel, _playerId, entry) => {
+      const context = entry.context;
+      const view = (
+        context?.training
+          ? trainingGrounds.get(entry.user).handlers
+          : context?.arena
+            ? arenaRooms.handlers(entry.user.id)
+            : lobbyHandlers
+      ).view(entry.user, context?.entrance);
+      // A stream receives the initial selection once. Its original URL must not
+      // overwrite a newer choice every time presence is projected.
+      if (context) delete context.entrance;
+      return view;
+    },
     valid: (entry) => !!auth.sessionFrom(entry.req),
     sweepMs: 250,
     minGapMs: 400,
@@ -2195,6 +2203,14 @@ function initializeApp(config, dataLock, acquired) {
           return send({
             sound: setExpressionSound(db, user.id, expressionSound[1], expressionSound[2], data),
           });
+        }
+        if (url.pathname === '/api/profile/scene-cosmetics' && req.method === 'GET')
+          return send(require('./profiles/scene-cosmetics').readCosmetics(db, user.id));
+        if (url.pathname === '/api/profile/scene-cosmetics' && req.method === 'POST') {
+          limitRate(accountRate, 'scene-cosmetics:' + user.id, 30);
+          return send(
+            lobbyChanged(require('./profiles/scene-cosmetics').setCosmetic(db, user.id, data)),
+          );
         }
         if (url.pathname === '/api/profile/appearance' && req.method === 'POST') {
           const { appearance } = selectedImage(db, user.id, data);
@@ -3783,11 +3799,14 @@ function initializeApp(config, dataLock, acquired) {
         for (const width of [64, 88, 176])
           files[`/assets/auth/${name}-${width}.webp`] = `assets/auth/${name}-${width}.webp`;
       // Old WAV URLs remain compatible, but deliver the checked compressed bytes.
-      for (const sound of require('../public/assets/game-sounds/compressed-manifest.json').sounds) {
+      const audioManifest = require('../public/assets/game-sounds/compressed-manifest.json');
+      for (const sound of audioManifest.sounds) {
         for (const name of [sound.source, sound.file])
           files['/assets/' + sound.directory + '/' + name] =
             'assets/' + sound.directory + '/' + sound.file;
       }
+      for (const { file } of audioManifest.sceneTransitions)
+        files['/assets/game-sounds/' + file] = 'assets/game-sounds/' + file;
       for (const { file } of require('../public/assets/game-sounds/gacha-manifest.json').files)
         files['/assets/game-sounds/' + file] = 'assets/game-sounds/' + file;
       files['/shared/entry-intro.css'] = 'shared/entry-intro.css';

@@ -8,6 +8,7 @@ const props = defineProps<{
   size?: 'avatar' | 'panel';
 }>();
 const maximum = computed(() => props.visitor?.energyMaximum ?? sceneRules.energy.maximum);
+const castCost = computed(() => props.visitor?.ultimateCost ?? maximum.value);
 </script>
 <template>
   <div
@@ -18,16 +19,24 @@ const maximum = computed(() => props.visitor?.energyMaximum ?? sceneRules.energy
     aria-valuemin="0"
     :aria-valuemax="maximum"
     :aria-valuenow="visitor?.energy || 0"
+    :aria-valuetext="(visitor?.energy || 0) + '／' + maximum + '，大招需 ' + castCost"
     :aria-busy="!connected"
   >
     <div :style="{ width: ((visitor?.energy || 0) / maximum) * 100 + '%' }" />
+    <span
+      v-if="castCost < maximum"
+      class="scene-energy-threshold"
+      :style="{ left: (castCost / maximum) * 100 + '%' }"
+      aria-hidden="true"
+    />
   </div>
 </template>
 <style scoped>
 .scene-energy {
+  position: relative;
   flex: none;
-  inline-size: 42px;
-  block-size: 2px;
+  inline-size: var(--scene-meter-width, 52px);
+  block-size: 3px;
   margin-block: 2px;
   overflow: hidden;
   background: var(--stitch-line);
@@ -36,6 +45,12 @@ const maximum = computed(() => props.visitor?.energyMaximum ?? sceneRules.energy
 .scene-energy > div {
   block-size: 100%;
   background: var(--stitch-info-ink);
+}
+.scene-energy-threshold {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background: var(--stitch-ink);
 }
 .scene-energy.is-panel {
   inline-size: 100%;

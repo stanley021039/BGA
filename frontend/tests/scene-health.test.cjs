@@ -43,7 +43,20 @@ test('thin living HP bars track health without visible numbers; death and respaw
                     }),
                 }),
               }
-            : { default: '/tombstone.svg' },
+            : id === '../contracts/scene-cosmetics'
+              ? {
+                  bossTombstoneId: 'boss-obsidian-memorial',
+                  tombstoneDuration: (id) => (id === 'boss-obsidian-memorial' ? 1300 : 0),
+                }
+              : id === './SceneTombstoneArt.vue'
+                ? {
+                    default: vue.defineComponent({
+                      props: ['id', 'play'],
+                      setup: (props) => () =>
+                        vue.h('div', { 'data-design': props.id, 'data-playing': props.play }),
+                    }),
+                  }
+                : { default: '/tombstone.svg' },
       performance: { now: () => clock },
       setInterval: (fn) => {
         timers.set(1, fn);
@@ -104,7 +117,13 @@ test('thin living HP bars track health without visible numbers; death and respaw
     await vue.nextTick();
     const energy = host.querySelector('.scene-energy');
     assert.equal(energy.getAttribute('aria-valuenow'), '40');
-    assert.equal(energy.previousElementSibling.className, 'scene-health-bar');
+    assert.equal(energy.previousElementSibling.className, 'scene-health-row');
+    visitor.shieldHealth = 5500;
+    await vue.nextTick();
+    const health = host.querySelector('.scene-health-bar');
+    const shield = host.querySelector('.scene-shield-bar');
+    assert.equal(health.nextElementSibling, shield);
+    assert.equal(shield.style.width, '50%');
     assert.equal(host.textContent, '');
     state.self = false;
     await vue.nextTick();
@@ -121,6 +140,11 @@ test('thin living HP bars track health without visible numbers; death and respaw
     });
     await vue.nextTick();
     assert.equal(host.textContent, visitor.name + '已長眠');
+    assert.equal(
+      host.querySelector('[data-design="boss-obsidian-memorial"]').dataset.playing,
+      'false',
+      'joining during a death displays the terminal pose',
+    );
     assert.doesNotMatch(host.textContent, /秒後重生/);
     assert.equal(timers.size, 0, 'defeated bosses do not keep a respawn countdown timer');
     assert.equal(timeouts.get(1).ms, 3000);
@@ -157,6 +181,11 @@ test('thin living HP bars track health without visible numbers; death and respaw
     Object.assign(visitor, { health: 0, bossTombstoneRemainingMs: 3000 });
     await vue.nextTick();
     assert.ok(host.querySelector('.scene-tombstone'), 'a new death has its own tombstone');
+    assert.equal(
+      host.querySelector('[data-design="boss-obsidian-memorial"]').dataset.playing,
+      'true',
+      'a newly defeated Boss plays the shared formation',
+    );
   } finally {
     app.unmount();
     host.remove();

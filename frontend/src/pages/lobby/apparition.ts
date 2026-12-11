@@ -466,7 +466,9 @@ export function apparate(
   const base = variant?.variantOf ?? kind;
   const duration = entranceDuration(kind);
   const follow = document.createElement('div');
-  const img = anchor.querySelector('img'),
+  const img =
+      anchor.querySelector<HTMLImageElement>('.scene-avatar-image') || anchor.querySelector('img'),
+    mount = anchor.querySelector<HTMLImageElement>('.mount-art--scene > .mount-image'),
     origin = layer.getBoundingClientRect(),
     box = (img || anchor).getBoundingClientRect(),
     scene: Scene = {
@@ -506,6 +508,15 @@ export function apparate(
     ? playArrival(scene, base, duration, DURATION[base] || duration)
     : (effects[base] || classic)(scene);
   const cancelBody = isArrival(base) ? () => {} : playEntranceBody(anchor, img, base, duration);
+  const mountReveal = mount?.animate?.(
+    [
+      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 0, offset: 0.27 },
+      { opacity: 1, transform: 'translateY(0)', offset: 0.62 },
+      { opacity: 1 },
+    ],
+    { duration, easing: 'ease-out', fill: 'both' },
+  );
   const cancelBackdrop = base.startsWith('stitch-') ? playEntranceBackdrop(follow, duration) : null;
   let done = false,
     releaseMotion = () => {};
@@ -522,6 +533,7 @@ export function apparate(
     releaseMotion();
     cancel();
     cancelBody();
+    mountReveal?.cancel();
     cancelBackdrop?.();
     anchor.classList.remove('is-apparating');
     delete anchor.dataset.entrance;

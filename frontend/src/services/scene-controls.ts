@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
 import type { LobbySnapshot } from '../contracts/lobby';
+import { prepareActionAudio } from './action-sounds';
 import combatRules from '../../../public/shared/scene-rules.json';
 
 export type SceneAction = 'q' | 'w' | 'e' | 'r' | 'c' | 'up' | 'down' | 'left' | 'right';
@@ -66,6 +67,7 @@ export function useSceneControls(options: {
   });
   const energy = computed(() => own.value?.energy ?? 0);
   const energyMaximum = computed(() => own.value?.energyMaximum ?? combatRules.energy.maximum);
+  const ultimateCost = computed(() => own.value?.ultimateCost ?? energyMaximum.value);
   function disabled(action: SceneAction) {
     return (
       !options.enabled() ||
@@ -79,13 +81,14 @@ export function useSceneControls(options: {
       (action === 'c' &&
         ((until.teleportBlocked || 0) > now.value ||
           energy.value < (own.value?.teleportCost ?? options.teleportCost ?? 0))) ||
-      (action === 'r' && energy.value < energyMaximum.value) ||
+      (action === 'r' && energy.value < ultimateCost.value) ||
       (!(action in sceneDirections) && (until.frenzy || 0) > now.value)
     );
   }
   async function run(action: SceneAction, direction?: SceneDirection) {
     tick();
     if (disposed || sceneInputBlocked() || disabled(action)) return false;
+    if (action === 'r') prepareActionAudio();
     const epoch = generation,
       key = group(action);
     pending[key] = true;
@@ -151,5 +154,5 @@ export function useSceneControls(options: {
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', tick);
   });
-  return { run, pending, seconds, disabled, knockedOut, energy, energyMaximum };
+  return { run, pending, seconds, disabled, knockedOut, energy, energyMaximum, ultimateCost };
 }

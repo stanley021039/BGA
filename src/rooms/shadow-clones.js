@@ -9,7 +9,7 @@ function destination(from, x, y, clip) {
   return clip?.(from, point) || point;
 }
 
-function spawnShadowClones(actor, time, random, maxHealth, clip) {
+function spawnShadowClones(actor, time, random, maxHealth, clip, appearance) {
   const heading = random() * Math.PI * 2;
   const points = [];
   for (let i = 0; points.length < 3 && i < 12; i++) {
@@ -33,7 +33,8 @@ function spawnShadowClones(actor, time, random, maxHealth, clip) {
     ownerId: actor.id,
     owner: actor,
     lifeId: generation,
-    name: actor.mimicAppearance?.name || actor.name,
+    name: appearance?.name || actor.mimicAppearance?.name || actor.name,
+    cloneAppearance: appearance,
     ...point,
     combatAt: time,
     updatedAt: time,

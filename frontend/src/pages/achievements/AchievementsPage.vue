@@ -3,8 +3,6 @@ import { onMounted } from 'vue';
 import { useAchievementsStore } from '../../stores/achievements';
 import UiIcon from '../../components/UiIcon.vue';
 import AchievementCard from './AchievementCard.vue';
-import AchievementRewards from '../../components/AchievementRewards.vue';
-import AchievementRedeem from '../../components/AchievementRedeem.vue';
 import UiLink from '../../components/UiLink.vue';
 const store = useAchievementsStore();
 onMounted(() => void store.load());
@@ -16,7 +14,6 @@ onMounted(() => void store.load());
   >
   <UiLink href="/gacha" label="獎勵抽卡機" icon="gift" variant="primary" />
   <p>外觀可透過抽卡、碎片兌換或兌換碼獲得。既有獎勵保留。</p>
-  <AchievementRedeem @redeemed="store.load()" />
   <section
     class="page-panel vue-stitch-panel achievements-panel"
     aria-labelledby="achievementHeading"
@@ -109,6 +106,6 @@ onMounted(() => void store.load());
         @click="store.load()"
         ><UiIcon name="refresh" />重新載入成就</button
       ></div
-    > </section
-  ><AchievementRewards />
+    >
+  </section>
 </template>

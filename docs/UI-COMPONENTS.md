@@ -1,5 +1,9 @@
 # 共用 UI 元件與 token
 
+2026-12-11／#459：時裝沿角色外觀分頁、稀有度排序和原版／異色選擇。暗夜之翼和光矩之翼以肩背為共同錨點，騎乘時跟隨乘客。靜態卡保持固定比例，場景在待機和移動時微幅收展，關閉動態、減少動態和背景頁面保留靜態外觀。機器人設定的兩個主要操作在寬版放到角色與行為下方，窄版則放在招式欄之後。
+
+2026-12-10／#459：獎品卡片、設定、收藏、抽卡結果及兌換共用「原版／異色 · 稀有度 · 額外資訊」。一般卡面與兌換按鈕不顯示碎片價格，確認視窗保留兌換後餘額。寬版攻擊設定將配招放在 R 預覽旁，窄版依序排列。場上資訊由上至下為稱號、名字、血量、能量；卸下稱號時收起該列。聖潔石來源將金額對齊右側，連勝加成單獨換行。
+
 2026-12-01／#452被動美術續修：本體反應使用原貼圖的姿態層，局部蒸汽／機械火花／污染滴落只放在適合的Boss；基多龜以同一張鱗片貼圖局部提亮。不得回加通用圓框、硬亮紋、光圈或平面裝甲圖案。沿BossPuppet既有owner與motion取消，發射位置讀包含姿態層的SVG矩陣；狀態不變不重播，結束／卸載即釋放，動態關閉時保留HUD提示。詳[#452](specs/LOBBY-PICKUPS-BOSS-IDENTITY-452.md)。
 
 2026-12-01／#452補充：scenePortrait也用於SiteHeader帳號按鈕／選單及共用PlayerAvatar，透明內容置中需扣除圖片padding，依實際object-fit尺寸計算。Boss特效的地面材質、爆炸與安全區沿權威幾何裁切；空中的嘴部發射段、飛行物及伸出的武器另層繪製，不能套同一個地面clip，避免招式被截斷。發射點讀實際SVG動作矩陣，曲線尾跡與飛行物共用方程。基多龜HUD顯示三首蓄雷0–3／共鳴；依使用者最終回饋，不在本體額外疊被動圓框、亮紋或光圈。Boss操控解鎖提示不得顯示兌換碼的實際名稱。
@@ -18,7 +22,7 @@ UiField外層保留相對定位，讓label-hidden的絕對定位無障礙標籤�
 
 BossPassiveDetails沿權威被動active／主導頭狀態，用各Boss專屬靜態向量與本體alpha遮罩呈現材質改變，每體少於30節點；不得加逐Boss計時器、rAF、無限動畫或整張重下載貼圖。斷線／死亡／解除不留舊狀態，關閉動態仍可看見靜態提示；新增Boss需補對應被動材質與後階段錨點。
 
-SceneNpcControls 的「自己」分頁沿 SceneSelfPanel 共用表單：UiPanel、UiField、UiButton 與 StatusSlot，Q／W／E 依欄寬換行、R 通欄，窄容器改單欄，長選項沿 selectedLabel 完整換行。只有選取自己分頁時載入，對戰中鎖定；訓練場使用獨立設定，不改永久配裝。此分頁不掛載卡片預覽或特效動畫。
+SceneNpcControls 的「個人化」分頁沿 SceneSelfPanel 共用表單：寬版 Q／W 與 E／R 各一列，窄版改單欄，長選項完整換行。底部將小型 Boss 操控放左側，配招與儲存按鈕放右側；空間不足時分列。只有選取個人化分頁時載入，對戰中鎖定；訓練場使用獨立設定，不改永久配裝。Boss 分頁將選單放左側（最多 24rem），「加入 Boss」放同列右側，窄容器可換行。
 
 攻擊設定的 Q／W／E／R 目前特效卡共用三列 subgrid（名稱、預覽、重播），同列名稱區依最長內容自然增高，預覽與按鈕對齊。窄畫面按原欄寬重排，長名稱完整換行，不以截斷文字換取等高。
 
@@ -31,6 +35,8 @@ RoomSceneLayout由寬版切入1180px以下時，先收合玩家與聊天兩側�
 手機介面與測試以橫向操作為主要基準，優先844×390／740×360等短橫向；直向保留基本相容與不溢出檢查。機器人管理依實際容器寬度：設定區至少640px時角色／配招並排，每張分區的內容至少360px時欄位並排；較窄則自然往下排。保留44px觸控目標與完整名稱。
 
 UiField原生下拉選單可傳selectedLabel顯示可換行的完整目前選項；原生select保留鍵盤、觸控、disabled及v-model，外層沿共用輸入框token與focus-visible。NPC設定已套用，長名稱隨內容增高。UiDialog的before-content插槽可放固定分頁，與捲動內容分開；機器人／Boss切換在捲動設定時仍可見。
+
+個人化的進場搜尋與選擇同列，角色外觀在下方依可用寬度排成三、兩或一欄。個人化與機器人的招式、進場搜尋先比對名稱，必要時才載入 Unihan 常用國語讀音資料進行同音比對。共用選單以招式、特效或外觀的名稱分組，只在組內顯示「原版」或各版名稱，目前選取仍顯示完整名稱。
 
 競技場即時操作HUD採UiPanel的hud密度與translucent外觀，六個操作在同一個可換行按鈕列，時間／分數／HP為下一列；面板依內容自然增高，在手機橫向一屏完整顯示。沿44px操作尺寸，無內部捲軸。
 
@@ -199,7 +205,7 @@ SiteHeader C03 在大廳、設定、收藏庫、成就收藏冊及遊戲房間�
 <ConfirmDialog ref="confirm" />  <!-- await confirm.value.ask('確定刪除？') -->
 ```
 
-原生 `showModal()`，Escape 與關閉鈕返焦觸發元素；`dismissible=false` 時不可關閉（例如送出中）。`compact` 為 28rem 寬，`full-viewport` 用於填滿瀏覽器內容區的演出。外觀（2026-10-23 選定，同 C07-R2 加入房間）：白底、2px 深色邊、圓角 16px、硬陰影 `--stitch-shadow-raised`、內距 16px、標題 20px／700；底部按鈕列間距 `--stitch-gap-controls`。`UiPopover` 浮動選單同一套立體外觀。
+原生 `showModal()`，Escape 與關閉鈕返焦觸發元素；`dismissible=false` 時不可關閉（例如送出中）。`compact` 為 28rem 寬，`wide` 最寬 72rem，用於個人化與陪練設定等多欄表單。`full-viewport` 用於填滿瀏覽器內容區的演出。外觀（2026-10-23 選定，同 C07-R2 加入房間）：白底、2px 深色邊、圓角 16px、硬陰影 `--stitch-shadow-raised`、內距 16px、標題 20px／700；底部按鈕列間距 `--stitch-gap-controls`。`UiPopover` 浮動選單同一套立體外觀。
 
 ### UiPanel
 
@@ -312,7 +318,7 @@ SiteHeader C03 在大廳、設定、收藏庫、成就收藏冊及遊戲房間�
 
 玩家卡 `RoomPlayerCard.progressLabel` 用於常駐的提交／等待文字，與僅供細節說明的 `status` tooltip 分開；`RoomRoster` 依本階段公開的完成 ID／布林值產生文字和完成框線，不讀取尚未揭曉的答案。離線與提交狀態並列，換階段後不沿用前階段的完成標記。
 
-- `UiBadge`：`tone=primary|success|info|warning|danger|neutral|disabled`，深邊 2px、膠囊、14px／700；`counter` 保留 28px 計數槽。只表達狀態，不額外偽造可點語意。
+- `UiBadge`：`tone=primary|success|info|warning|danger|neutral|disabled`，深邊 2px、膠囊、14px／700；`counter` 保留 28px 計數槽。`compact` 用於場上角色名牌，沿用徽章外觀及隊伍、本人與其他角色的狀態配色。只表達狀態，不額外偽造可點語意。
 - `UiNotice`：`message`、`tone`、`error`、`active`、`noticeKey`、`duration`（預設 4000ms）、`persistent`。狀態解除立刻隱藏；短暫訊息到時隱藏；保留外層寬高，內文過長可局部捲動。相同訊息再次發生時增加 `noticeKey`，重新開始計時。卸載會清除計時器。`StatusSlot` 轉交同一 API，使用 44px／14px 緊湊樣式；既有遊戲有明確較矮槽位時沿用該固定布局並允許內文捲動。
 - 未確認的操作結果、必須重試的狀態、必要遊戲決策／指令及真正空狀態不能定時清除；依來源條件設定 `persistent`，並在狀態解除時清空 `message` 或關閉 `active`。不要將所有 error 一律永久顯示。
 - `UiChoiceCard`：`label`、`selected`、`disabled`；淡色中性底、預設無邊，選取時同一底色、3px 深色外圈加 2px offset，以及可見的勾選文字。標記保留槽位，不改外框尺寸。`action` 表示立即操作，不附加持續選取語意；`unavailable` 表示只能預覽的鎖定內容。`readable-disabled` 保留停用卡片正文的正常文字對比，供輪到別人時仍必須閱讀的遊戲能力；原生停用與不可用標記不變，預設關閉。`#label`／`#selection` 可保留既有可讀內容，但不能隱藏必要資訊。`ImageChoiceGrid`、`FrameChoices`、`EntranceChoices`、`ArtworkPicker` 都沿用這個外觀。
@@ -505,3 +511,7 @@ AttackChoices一般／大招預覽不採sticky；固定的Grid列分配預覽與
 
 
 UiHeading可指定tone="artwork"，使用--stitch-artwork-preview-ink供固定深色特效舞台；預設tone="default"保留一般標題字色。抽卡攻擊招式靜態縮圖採artwork，透明底進場縮圖仍採default，避免淺色模式深底黑字。
+
+角色外觀、進場與攻擊的版本卡共用 EffectVariantGroup。選單中的原版只顯示「原版」，異色保留主題名稱，長名稱用 UiField 的 selectedLabel 換行。以卡片原版在抽卡目錄的稀有度由高至低排序，基本墓碑固定在前。UiChoiceCard 的 lockedPreview 提供與播放器相同的 55% 暗化，保留可用的預覽按鈕與版本控制；未取得時獨立停用裝備。
+
+場上與名字外觀預覽共用 SceneNameplate。兌換限定外框沿共用 UiBadge 字體與尺寸，並保留長暱稱、隊伍與狀態顯示。進場演出以角色本體量尺寸，坐騎沿同一演出生命週期顯影。步行軌跡依當前角色及名牌底緣調整位置，遠離遮擋。

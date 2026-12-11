@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import RandomLoadoutField from './RandomLoadoutField.vue';
+import LoadoutEffectOptions from './LoadoutEffectOptions.vue';
 import { computed, ref, onMounted } from 'vue';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
@@ -9,7 +10,7 @@ import {
   attackSlots,
   fitsAttackSlot,
 } from '../stores/attack-loadout';
-import { entranceEffectGroups, orderedAttackEffects } from '../services/effect-variants';
+import { attackEffectGroups, entranceEffectGroups } from '../services/effect-variants';
 import type { RandomLock } from '../stores/random-locks';
 import { randomAttacks, randomEntrance, randomEffect } from '../services/random-effects';
 import UiButton from './UiButton.vue';
@@ -157,6 +158,8 @@ async function command(action: string) {
     pending.value = false;
   }
 }
+const attackSearch = ref(''),
+  entranceSearch = ref('');
 const emit = defineEmits<{ preview: [] }>();
 onMounted(() => {
   void load();
@@ -201,6 +204,7 @@ onMounted(() => {
     <p v-if="selectedBot && selectedBot.ownerId !== state?.selfId">其他玩家加入，僅供查看。</p>
     <div class="scene-bot-editor">
       <UiPanel
+        class="scene-bot-character"
         :title="selectedBot ? selectedBot.name + ' · 角色與行為' : '角色與行為'"
         density="compact"
       >
@@ -237,6 +241,7 @@ onMounted(() => {
             :disabled="pending || !editable"
             ><option value="red">綠隊</option><option value="blue">藍隊</option></UiField
           >
+          <UiField v-model="entranceSearch" label="搜尋進場" :disabled="pending || !editable" />
           <RandomLoadoutField
             label="進場特效"
             :selected-label="entranceLabels.get(form.entrance) || '選擇進場特效'"
@@ -245,74 +250,73 @@ onMounted(() => {
             :locked="form.randomLocks.includes('entrance')"
             @toggle-lock="toggleLock('entrance')"
             :disabled="pending || !editable"
-            ><optgroup
-              v-for="group in entranceEffectGroups"
-              :key="group.original.id"
-              :label="group.original.label"
-              ><option v-for="effect in group.versions" :key="effect.id" :value="effect.id">{{
-                effect.label
-              }}</option></optgroup
-            ></RandomLoadoutField
           >
+            <LoadoutEffectOptions
+              :groups="entranceEffectGroups"
+              :query="entranceSearch"
+              :selected="form.entrance"
+            />
+          </RandomLoadoutField>
         </div>
       </UiPanel>
-      <UiPanel title="招式配置" density="compact">
+      <UiPanel title="招式配置" density="compact" class="scene-bot-attacks">
+        <UiField v-model="attackSearch" label="搜尋招式" :disabled="pending || !editable" />
         <div class="scene-bot-fields">
           <RandomLoadoutField
             v-for="slot in attackSlots"
             :key="slot"
-            :class="{ 'scene-bot-wide': slot === 'r' }"
             :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
             :selected-label="attackLabels.get(form[slot]) || '未裝備'"
             v-model="form[slot]"
             :locked="form.randomLocks.includes(slot)"
             @toggle-lock="toggleLock(slot)"
             :disabled="pending || !editable"
-            ><option v-if="slot === 'w'" value="">未裝備</option
-            ><option
-              v-for="effect in orderedAttackEffects.filter((e) => fitsAttackSlot(slot, e.id))"
-              :key="effect.id"
-              :value="effect.id"
-              :disabled="attackAlreadyEquipped(form, slot, effect.id)"
-              >{{ effect.label }}</option
-            ></RandomLoadoutField
           >
+            <option v-if="slot === 'w'" value="">未裝備</option>
+            <LoadoutEffectOptions
+              :groups="attackEffectGroups"
+              :query="attackSearch"
+              :selected="form[slot]"
+              :allowed="(id) => fitsAttackSlot(slot, id)"
+              :unavailable="(id) => attackAlreadyEquipped(form, slot, id)"
+            />
+          </RandomLoadoutField>
         </div>
       </UiPanel>
-    </div>
-    <div class="scene-bot-actions">
-      <UiButton
-        label="隨機角色、配招與進場"
-        :disabled="pending || !state || !editable"
-        @click="randomize"
-      />
-      <UiButton
-        :label="selected ? '儲存設定' : '加入機器人'"
-        variant="primary"
-        :disabled="
-          pending || !state || !editable || (!selected && state.bots.length >= state.limit)
-        "
-        @click="command(selected ? 'update' : 'add')"
-      />
-      <UiButton
-        v-if="selected"
-        label="重播進場"
-        :disabled="pending || !editable"
-        @click="command('replay')"
-      />
-      <UiButton
-        v-if="selected"
-        label="恢復狀態"
-        :disabled="pending || !editable"
-        @click="command('reset')"
-      />
-      <UiButton
-        v-if="selected"
-        label="移除"
-        variant="danger"
-        :disabled="pending || !editable"
-        @click="command('remove')"
-      />
+      <div class="scene-bot-actions">
+        <UiButton
+          label="隨機角色、配招與進場"
+          :disabled="pending || !state || !editable"
+          @click="randomize"
+        />
+        <UiButton
+          :label="selected ? '儲存設定' : '加入機器人'"
+          variant="primary"
+          :disabled="
+            pending || !state || !editable || (!selected && state.bots.length >= state.limit)
+          "
+          @click="command(selected ? 'update' : 'add')"
+        />
+        <UiButton
+          v-if="selected"
+          label="重播進場"
+          :disabled="pending || !editable"
+          @click="command('replay')"
+        />
+        <UiButton
+          v-if="selected"
+          label="恢復狀態"
+          :disabled="pending || !editable"
+          @click="command('reset')"
+        />
+        <UiButton
+          v-if="selected"
+          label="移除"
+          variant="danger"
+          :disabled="pending || !editable"
+          @click="command('remove')"
+        />
+      </div>
     </div>
     <StatusSlot :message="error" error persistent />
   </div>
@@ -328,12 +332,16 @@ onMounted(() => {
   container-type: inline-size;
   container-name: scene-bot-settings;
 }
+.scene-bot-fields {
+  align-items: start;
+}
 .scene-bot-editor > :deep(.ui-panel) {
   container-type: inline-size;
   container-name: scene-bot-section;
 }
 .scene-bot-actions {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--stitch-space-16);
 }
@@ -350,9 +358,6 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--stitch-space-12);
-}
-.scene-bot-wide {
-  grid-column: 1 / -1;
 }
 .scene-bot-picker :deep(.vue-player-avatar) {
   align-self: center;
@@ -373,7 +378,19 @@ onMounted(() => {
 }
 @container scene-bot-settings (min-width: 640px) {
   .scene-bot-editor {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: 'character attacks' 'actions attacks';
+  }
+  .scene-bot-character {
+    grid-area: character;
+  }
+  .scene-bot-attacks {
+    grid-area: attacks;
+  }
+  .scene-bot-actions {
+    grid-area: actions;
   }
 }
 </style>

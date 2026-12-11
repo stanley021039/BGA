@@ -384,12 +384,20 @@ test('HTTP mixed human/AI blank answers officially merged into one group award a
 
 test('retired codes reject new claims and revoke only code and achievement access', async (t) => {
   const f = await fixture(t, 'production', { retiredRewards: true });
-  for (const code of ['我愛少華', '我愛其學', '我愛士憲']) {
-    for (const seat of [0, 2]) {
-      const response = await f.raw(seat, 'achievements/redeem', { code });
-      assert.equal(response.status, 400);
-    }
+  for (const seat of [0, 2]) {
+    const response = await f.raw(seat, 'achievements/redeem', { code: '我愛士憲' });
+    assert.equal(response.status, 400);
+    const greeting = await f.api(seat, 'achievements/redeem', { code: '我愛少華' });
+    assert.deepEqual(greeting.redemption, { label: '我愛少華', barrage: 'shaohua' });
   }
+  const title = await f.api(0, 'achievements/redeem', { code: '我愛其學' });
+  const [item] = title.redemption.rewards[0].items;
+  assert.equal(item.id, 'title-citizen');
+  assert.equal(item.label, '其學的子民');
+  assert.equal(title.redemption.rewards[1].items[0].id, 'name-citizen');
+  assert.equal(title.redemption.alreadyRedeemed, false);
+  const repeat = await f.api(0, 'achievements/redeem', { code: '我愛其學' });
+  assert.equal(repeat.redemption.alreadyRedeemed, true);
   await f.restart();
   for (const seat of [0, 1, 2]) {
     const state = await f.api(seat, 'achievements');
@@ -421,4 +429,37 @@ test('retired codes reject new claims and revoke only code and achievement acces
   assert.deepEqual(unlocked(other), []);
   const pack = await f.api(2, 'achievements/redeem', { code: '新手大禮包' });
   assert.equal(pack.redemption.label, '新手大禮包');
+});
+
+test('dream wings code grants both color pairs once without moving the wallet', async (t) => {
+  const f = await fixture(t, 'production');
+  const ids = ['night-wings', 'night-wings-alt', 'light-matrix-wings', 'light-matrix-wings-alt'];
+  const wallet = await f.api(0, 'gacha');
+  assert.equal(
+    (await f.raw(0, 'profile/scene-cosmetics', { slot: 'outfit', id: ids[0] })).status,
+    403,
+  );
+  const claim = await f.api(0, 'achievements/redeem', { code: ' 夢的翅膀 ' });
+  assert.equal(claim.redemption.alreadyRedeemed, false);
+  assert.equal(claim.redemption.coins, 0);
+  assert.equal(claim.redemption.fragments, 0);
+  assert.deepEqual(
+    claim.redemption.rewards.flatMap(({ items }) => items.map(({ id }) => id)),
+    ids,
+  );
+  assert.ok(claim.redemption.rewards.every((reward) => reward.label === '時裝'));
+  assert.deepEqual((await f.api(0, 'gacha')).wallet, wallet.wallet);
+  for (const id of ids) {
+    assert.deepEqual(await f.api(0, 'profile/scene-cosmetics', { slot: 'outfit', id }), {
+      outfit: id,
+    });
+  }
+  await f.restart();
+  const repeat = await f.api(0, 'achievements/redeem', { code: '夢的翅膀' });
+  assert.equal(repeat.redemption.alreadyRedeemed, true);
+  assert.deepEqual(repeat.redemption.rewards, []);
+  assert.equal(
+    (await f.raw(1, 'profile/scene-cosmetics', { slot: 'outfit', id: ids[0] })).status,
+    403,
+  );
 });

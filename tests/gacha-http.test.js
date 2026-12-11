@@ -11,6 +11,63 @@ const { GachaStore } = require('../src/gacha/store');
 const { appFixture } = require('./helpers/app-fixture.cjs');
 const { versionFor } = require('../src/http/static-cache');
 
+test('equipped scene cosmetics persist and appear in another player’s lobby view', async (t) => {
+  const { base } = await appFixture(t, {
+    seed: async (db) => {
+      await createAuth(db).bootstrap('cosmetic_host', 'test-password-123');
+      db.prepare(
+        "INSERT INTO users(id,username,display_name,password_hash,role,created_at) SELECT ?,?,?,password_hash,'member',created_at FROM users WHERE username='cosmetic_host'",
+      ).run(randomUUID(), 'cosmetic_peer', '觀眾');
+      const host = db.prepare("SELECT id FROM users WHERE username='cosmetic_host'").get();
+      db.prepare("INSERT INTO gacha_ownership VALUES(?,'cosmetics','starlit-steps','draw',?)").run(
+        host.id,
+        '2026-12-03T00:00:00.000Z',
+      );
+    },
+  });
+  function call(route, body, cookie) {
+    return fetch(base + '/api/' + route, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+  async function login(username) {
+    const response = await call('auth/login', { username, password: 'test-password-123' });
+    assert.equal(response.status, 200);
+    return response.headers.get('set-cookie').split(';')[0];
+  }
+  const hostCookie = await login('cosmetic_host');
+  const peerCookie = await login('cosmetic_peer');
+  assert.equal(
+    (await call('profile/scene-cosmetics', { slot: 'trail', id: 'starlit-steps' }, peerCookie))
+      .status,
+    403,
+  );
+  const hostLobby = await (await call('lobby', undefined, hostCookie)).json();
+  const equip = await call(
+    'profile/scene-cosmetics',
+    { slot: 'trail', id: 'starlit-steps' },
+    hostCookie,
+  );
+  assert.equal(equip.status, 200);
+  const moved = await call('lobby/move', { x: 46, y: 48 }, hostCookie);
+  assert.equal(moved.status, 200);
+  const peerView = await (await call('lobby', undefined, peerCookie)).json();
+  const visibleHost = peerView.visitors.find((visitor) => visitor.id === hostLobby.selfId);
+  assert.deepEqual(visibleHost.cosmetics, { trail: 'starlit-steps' });
+  assert.equal(visibleHost.cosmeticWalk, true);
+  const profile = await call(
+    'profile/appearance',
+    { version: 5, characterId: 'builtin:community-asian', expression: 'neutral' },
+    hostCookie,
+  );
+  assert.equal(profile.status, 200);
+  assert.deepEqual(await (await call('profile/scene-cosmetics', undefined, hostCookie)).json(), {
+    trail: 'starlit-steps',
+  });
+});
+
 test('settlement shows only the requesting seat’s actual stone credit', async (t) => {
   const { base } = await appFixture(t, {
     seed: async (db) => {
@@ -61,7 +118,7 @@ test('settlement shows only the requesting seat’s actual stone credit', async 
   assert.equal(room.phase, 'showdown');
   for (const actor of [0, 1]) {
     const { matchReward } = await state(actor);
-    assert.equal(matchReward.coins, matchReward.winner ? 500 : 300);
+    assert.equal(matchReward.coins, matchReward.winner ? 1500 : 1000);
     assert.deepEqual(Object.keys(matchReward).sort(), ['coins', 'id', 'winner']);
     assert.equal((await call(actor, 'gacha')).wallet.coins, matchReward.coins);
   }
@@ -588,13 +645,13 @@ test('gacha HTTP authenticates, claims daily once, settles/replays ten pulls and
   ]);
   assert.ok(
     claims.every(
-      ({ status, body }) => status === 200 && body.claimed && body.wallet.coins === 2000,
+      ({ status, body }) => status === 200 && body.claimed && body.wallet.coins === 3000,
     ),
   );
-  assert.equal(state.body.rules.dailyCoins, 1000);
-  assert.deepEqual(state.body.rules.dailyLoginBonuses, [0, 0, 500, 0, 1000]);
-  assert.equal(state.body.rules.matchCoins, 300);
-  assert.equal(state.body.rules.winnerCoins, 200);
+  assert.equal(state.body.rules.dailyCoins, 2000);
+  assert.deepEqual(state.body.rules.dailyLoginBonuses, [0, 0, 1000, 0, 2000]);
+  assert.equal(state.body.rules.matchCoins, 1000);
+  assert.equal(state.body.rules.winnerCoins, 500);
   assert.equal(state.body.rules.noPullPity, false);
   for (const { rarity, exchangeCost } of state.body.items)
     assert.equal(exchangeCost, { common: 40, rare: 160, epic: 320, legendary: 560 }[rarity]);
@@ -609,7 +666,7 @@ test('gacha HTTP authenticates, claims daily once, settles/replays ten pulls and
   }
   assert.deepEqual(
     state.body.pools.map((pool) => pool.id),
-    ['all', 'styles', 'combat', 'arrival'],
+    ['all', 'styles', 'combat', 'arrival', 'appearance'],
   );
   assert.deepEqual(
     [
@@ -617,7 +674,7 @@ test('gacha HTTP authenticates, claims daily once, settles/replays ten pulls and
         state.body.items.filter((item) => item.rarity === 'legendary').map((item) => item.kind),
       ),
     ].sort(),
-    ['attacks', 'backgrounds', 'entrances', 'frames', 'media', 'sounds'],
+    ['attacks', 'backgrounds', 'cosmetics', 'entrances', 'frames', 'media', 'sounds'],
   );
   assert.ok(state.body.items.length >= 115);
   assert.match(state.body.characterImage, /^\/characters\/[a-f0-9-]{36}\?v=[\w-]{16}&size=256$/);
@@ -644,10 +701,10 @@ test('gacha HTTP authenticates, claims daily once, settles/replays ten pulls and
   const first = await req('/api/gacha/draw', input);
   assert.equal(first.status, 200);
   assert.equal(first.body.results.length, 10);
-  assert.equal(first.body.wallet.coins, 1000);
+  assert.equal(first.body.wallet.coins, 2000);
   assert.deepEqual(await req('/api/gacha/draw', input), first);
   const later = await req('/api/gacha');
-  assert.equal(later.body.wallet.coins, 1000);
+  assert.equal(later.body.wallet.coins, 2000);
   const owned = new Set(later.body.items.filter((i) => i.owned).map((i) => i.key));
   for (const item of first.body.results) assert.ok(owned.has(item.key));
   assert.equal(
@@ -662,7 +719,7 @@ test('gacha HTTP authenticates, claims daily once, settles/replays ten pulls and
     results: [{ rarity: 'legendary' }],
   });
   assert.equal(forged.status, 400);
-  assert.equal((await req('/api/gacha')).body.wallet.coins, 1000);
+  assert.equal((await req('/api/gacha')).body.wallet.coins, 2000);
   assert.equal((await req('/api/gacha/draw', null)).status, 400);
   assert.equal((await req('/api/gacha/draw')).status, 405);
 });

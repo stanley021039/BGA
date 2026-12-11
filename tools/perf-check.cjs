@@ -87,6 +87,9 @@ function check(base = root, { build = false } = {}) {
     'gacha-success.mp3',
     'gacha-scream.mp3',
   ]);
+  if (!Array.isArray(manifest.sceneTransitions))
+    throw Error('Invalid scene transition audio manifest');
+  checkAudioDerivatives(manifest.sceneTransitions, 'Scene transition', ['boss-stage-shatter.mp3']);
   const voices = JSON.parse(read('public/shared/ping-voices.json'));
   const ping = JSON.parse(read('public/assets/game-sounds/ping-voice-manifest.json'));
   if (ping.version !== 1 || !Array.isArray(ping.cues)) throw Error('Invalid Ping voice manifest');

@@ -29,7 +29,16 @@ const intro = (id) =>
     ? 'common'
     : 'rare';
 const items = [];
-function add(kind, id, label, rarity, achievementIds = [], legacy = true, gachaExclusive = false) {
+function add(
+  kind,
+  id,
+  label,
+  rarity,
+  achievementIds = [],
+  legacy = true,
+  gachaExclusive = false,
+  { redeemOnly = false, concealUntilOwned = false } = {},
+) {
   const key = kind + ':' + id;
   rarity = overrides[key] || rarity;
   if (!Object.hasOwn(tiers, rarity)) throw Error('Invalid gacha rarity: ' + key);
@@ -49,6 +58,8 @@ function add(kind, id, label, rarity, achievementIds = [], legacy = true, gachaE
       // A new skill must not be retroactively granted by an old achievement.
       legacy,
       gachaExclusive,
+      ...(redeemOnly && { redeemOnly }),
+      ...(concealUntilOwned && { concealUntilOwned }),
       achievementIds: achievementIds.filter(Boolean),
     }),
   );
@@ -118,21 +129,49 @@ for (const [a, , ids, names] of require('../achievements/bonus-rewards').pairs)
 for (const [id, e] of voices) add('sounds', id, e.label, e.rarity, e.achievementIds);
 for (const { id, label, gachaOnly } of require('../../public/shared/ping-voices.json'))
   if (gachaOnly) add('sounds', 'ping-voice-' + id, label, 'common', [], false, true);
+const sceneCosmetics = require('../../public/shared/scene-cosmetics.json');
+const availableCosmeticSlots = new Set(['tombstone', 'trail', 'mount']);
+const cosmeticsById = new Map(sceneCosmetics.map((item) => [item.id, item]));
+for (const { id, label, rarity, variantOf, redeemOnly, concealUntilOwned } of sceneCosmetics.filter(
+  (item) =>
+    !item.starter &&
+    (availableCosmeticSlots.has(item.slot || cosmeticsById.get(item.variantOf)?.slot) ||
+      (item.art || cosmeticsById.get(item.variantOf)?.art) === 'back-wings' ||
+      item.id.startsWith('title-') ||
+      (item.slot === 'name' && item.redeemOnly)),
+))
+  add('cosmetics', id, label, rarity || cosmeticsById.get(variantOf)?.rarity, [], false, true, {
+    redeemOnly,
+    concealUntilOwned,
+  });
 const catalog = Object.freeze(items);
 const byKey = new Map(catalog.map((i) => [i.key, i]));
 function poolItems(pool) {
   if (typeof pool !== 'string') return null;
-  if (pool === 'all') return catalog;
+  if (pool === 'all') return catalog.filter((item) => !item.redeemOnly);
   // Older requests and their persisted receipts still use single-kind pool IDs.
   const included = Object.hasOwn(poolGroups, pool)
     ? poolGroups[pool].kinds
     : kinds.includes(pool)
       ? [pool]
       : null;
-  return included ? catalog.filter((item) => included.includes(item.kind)) : null;
+  return included
+    ? catalog.filter((item) => included.includes(item.kind) && !item.redeemOnly)
+    : null;
 }
-function publicItem(i) {
+function publicItem(i, reveal = true) {
   const { key, kind, id, label, rarity, rarityLabel, weight, duplicateFragments, exchangeCost } = i;
-  return { key, kind, id, label, rarity, rarityLabel, weight, duplicateFragments, exchangeCost };
+  return {
+    key,
+    kind,
+    id,
+    label: reveal || !i.concealUntilOwned ? label : '未知',
+    rarity,
+    rarityLabel,
+    weight,
+    duplicateFragments,
+    exchangeCost,
+    ...(i.redeemOnly && { redeemOnly: true }),
+  };
 }
 module.exports = { catalog, tiers, kinds, poolGroups, poolLabels, poolItems, byKey, publicItem };

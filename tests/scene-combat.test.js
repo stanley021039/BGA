@@ -166,7 +166,7 @@ test('regeneration waits for two quiet seconds, is polling-independent and caps 
 });
 test('death freezes movement, respawns after three seconds elsewhere with fresh health', () => {
   const combat = createSceneCombat(() => 0.5),
-    actor = { x: 50, y: 50, targetX: 80, targetY: 80 };
+    actor = { x: 50, y: 50, targetX: 80, targetY: 80, entrance: 'arrival-gift-box' };
   combat.advance(actor, 0);
   assert.equal(actor.health, 1200000);
   for (let i = 0; i < 6; i++) combat.hit({ health: 100 }, actor, 1000);
@@ -180,6 +180,7 @@ test('death freezes movement, respawns after three seconds elsewhere with fresh 
   assert.equal(actor.health, 1200000);
   assert.notEqual(actor.x, 50);
   assert.equal(actor.teleportId, 1);
+  assert.equal(actor.entrance, 'arrival-gift-box');
 });
 test('room attacks obey range, cooldown and retry, while shields do not damage self', () => {
   let now = 1000;

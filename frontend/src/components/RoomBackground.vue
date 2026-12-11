@@ -14,6 +14,8 @@ import { visibleSummons } from '../services/attack-placement';
 import SceneKda from './SceneKda.vue';
 import StatusSlot from './StatusSlot.vue';
 import MobileSceneControls from './MobileSceneControls.vue';
+import SceneOnlinePlayers from './SceneOnlinePlayers.vue';
+import { playActionFeedback } from '../services/action-sounds';
 import SceneEdgeControls from './SceneEdgeControls.vue';
 import { sceneDirections, useSceneControls } from '../services/scene-controls';
 import type { Passage, Point, SceneEdge } from '../engines/scene-path.js';
@@ -115,7 +117,7 @@ const controls = useSceneControls({
       const [dx, dy] = direction || sceneDirections[action as keyof typeof sceneDirections];
       return sceneAction({ action: 'step', dx, dy });
     }
-    return sceneAction(
+    const ok = await sceneAction(
       action === 'c'
         ? { action: 'teleport' }
         : {
@@ -126,6 +128,8 @@ const controls = useSceneControls({
             aspectRatio: Math.max(0.2, Math.min(5, (rect?.width || 1) / (rect?.height || 1))),
           },
     );
+    if (ok && action === 'r') playActionFeedback('ultimate-cast');
+    return ok;
   },
 });
 let attackAim: { x: number; y: number } | undefined;
@@ -286,6 +290,16 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
+  <SceneOnlinePlayers
+    :enabled="connected && !focused && !inert && !!snapshot"
+    :stage="stage"
+    :self-id="room.snapshot?.me"
+    :players="
+      (room.snapshot?.players || []).filter(
+        (player) => player.online && !player.bot && !player.kicked,
+      )
+    "
+  />
   <SceneEdgeControls
     room
     :visitor="self"
