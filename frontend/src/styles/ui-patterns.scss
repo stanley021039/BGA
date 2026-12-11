@@ -31,6 +31,11 @@
     padding: var(--stitch-space-2) var(--stitch-space-4);
     font-variant-numeric: tabular-nums;
   }
+  &[data-compact] {
+    min-block-size: var(--stitch-space-24);
+    padding: var(--stitch-space-2) var(--stitch-space-8);
+    font-size: calc(var(--stitch-text-hint) * 0.85);
+  }
   &[data-nowrap] {
     flex-shrink: 0;
     min-inline-size: max-content;
@@ -220,6 +225,9 @@
   &[aria-disabled='true'] {
     color: var(--stitch-disabled-ink);
     cursor: not-allowed;
+  }
+  &[data-locked-preview='true'] {
+    opacity: var(--stitch-choice-locked-opacity);
   }
   &[data-readable-disabled='true'] {
     color: var(--stitch-ink);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gachaItemDetails } from '../services/effect-variants';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { GachaResult } from '../contracts/gacha';
 import BarrageFrames from '../engines/barrage-frames.js';
@@ -107,15 +108,6 @@ function flip() {
 }
 onBeforeUnmount(stopGlint);
 const previewFrames = new Set(BarrageFrames.options.map(({ id }: { id: string }) => id));
-const kinds = {
-  attacks: '攻擊招式',
-  entrances: '進場特效',
-  backgrounds: '大廳背景',
-  frames: '彈幕框',
-  media: '播放器風格',
-  sounds: '標記語音',
-};
-const rarityTone = { legendary: 'primary', epic: 'epic', rare: 'info', common: 'neutral' } as const;
 </script>
 
 <template>
@@ -187,12 +179,11 @@ const rarityTone = { legendary: 'primary', epic: 'epic', rare: 'info', common: '
         {{ item.label }}
       </UiHeading>
       <div class="gacha-card-badges">
-        <UiBadge :tone="rarityTone[item.rarity]">{{ item.rarityLabel }}</UiBadge>
         <UiBadge :tone="item.duplicate ? 'neutral' : 'success'">
           {{ item.duplicate ? '重複 +' + item.fragments + ' 片' : '新獲得' }}
         </UiBadge>
       </div>
-      <span v-if="item.kind !== 'sounds'" class="gacha-card-kind">{{ kinds[item.kind] }}</span>
+      <span class="gacha-card-kind">{{ gachaItemDetails(item) }}</span>
       <UiButton
         v-if="effectCard"
         icon="replay"

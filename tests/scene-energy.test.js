@@ -5,23 +5,31 @@ const { createRoomSpace } = require('../src/rooms/space');
 const { createSceneCombat } = require('../src/rooms/scene-combat');
 const energy = require('../src/rooms/scene-energy');
 
-test('hex shield has shorter residual protection; neither shield grants bonus in that phase', () => {
+test('hex barrier absorbs damage first, then full and half guard each last two seconds', () => {
   const combat = createSceneCombat(() => 0.5);
-  const attacker = { id: 'attacker' };
-  const hex = { id: 'hex' };
-  const sphere = { id: 'sphere' };
+  const attacker = { id: 'attacker' },
+    hex = { id: 'hex' },
+    sphere = { id: 'sphere' };
   for (const actor of [attacker, hex, sphere]) combat.advance(actor, 0);
   combat.protect(hex, 0, 'shield');
   combat.protect(sphere, 0, 'sphere');
+  const initial = hex.maxHealth / 10;
+  assert.equal(combat.view(hex, true).shieldHealth, initial);
+  assert.equal(combat.hit(attacker, hex, 300, 'beam', 0.01).damage, 0);
+  combat.advance(hex, 300);
+  assert.ok(combat.view(hex, true).shieldHealth < initial);
   for (const actor of [hex, sphere]) {
     combat.advance(actor, 2000);
     combat.hit(attacker, actor, 2000, 'beam');
-    assert.equal(actor.energy, 5);
-    assert.equal(combat.view(actor, true).combatStatus.guardEnergy, 0);
   }
-  for (const actor of [hex, sphere]) combat.advance(actor, 4000);
+  assert.equal(hex.energy, 20);
+  assert.equal(sphere.energy, 5);
+  assert.equal(combat.view(hex, true).shieldHealth, 0);
+  assert.equal(combat.view(hex, true).combatStatus.shield, 'full');
+  combat.advance(hex, 4000);
+  assert.equal(combat.view(hex, true).combatStatus.shield, 'residual');
+  combat.advance(hex, 6000);
   assert.equal(combat.view(hex, true).combatStatus.shield, 'none');
-  assert.equal(combat.view(sphere, true).combatStatus.shield, 'residual');
 });
 
 test('energy counts actual fractional walking time, caps at 100, and never banks overflow', () => {
@@ -101,7 +109,7 @@ test('author energy stacks with the chosen archetype without raising the cap', (
   }
 });
 
-function fixture(kind) {
+function fixture(kind, cosmetics) {
   let now = 1000;
   const users = ['a', 'b'].map((id) => ({ id, display_name: id, name: id }));
   const room = { players: users };
@@ -111,6 +119,8 @@ function fixture(kind) {
           () => now,
           undefined,
           () => 0.5,
+          undefined,
+          { cosmetics },
         )
       : createRoomSpace(
           () => now,
@@ -152,7 +162,7 @@ function fixture(kind) {
   return { view, move, attack, tick, actor, charge, scene, room };
 }
 
-test('Archangel credits five healing ticks, then restores the same fraction after a late poll', () => {
+test('Archangel grants a half-HP shield without scaling life and keeps five healing ticks', () => {
   const combat = createSceneCombat(() => 0.5);
   const player = { id: 'angel' };
   combat.advance(player, 0);
@@ -161,58 +171,53 @@ test('Archangel credits five healing ticks, then restores the same fraction afte
   player.regenBlockedUntil = 1000;
   player.lastHitAt = 4000;
   combat.cast(player, 'archangel_breath', 0);
-  assert.equal(player.health, max * 0.8);
-  assert.equal(player.maxHealth, max * 2);
+  assert.equal(player.health, max * 0.4);
+  assert.equal(player.maxHealth, max);
+  assert.equal(combat.view(player, true).shieldHealth, max / 2);
   combat.advance(player, 999);
-  assert.equal(player.health, max * 0.8);
+  assert.equal(player.health, max * 0.4);
   combat.advance(player, 1000);
-  assert.equal(player.health, max);
+  assert.equal(player.health, max * 0.5);
   combat.advance(player, 4000);
-  assert.equal(player.health, max * 1.6);
+  assert.equal(player.health, max * 0.8);
   combat.advance(player, 5100);
   assert.equal(player.maxHealth, max);
   assert.equal(player.health, max * 0.9);
-  assert.equal(player.archangelBreath, null);
+  assert.equal(combat.view(player, true).shieldHealth, 0);
 });
-
 for (const kind of ['lobby', 'room']) {
-  test(
-    kind + ': Archangel doubles life without adding a shield and restores its original maximum',
-    () => {
-      const f = fixture(kind);
-      f.charge();
-      const max = f.actor().maxHealth;
-      f.attack('r', 'archangel_breath');
-      assert.equal(f.actor().maxHealth, max * 2);
-      assert.equal(f.actor().guardMs, 0);
-      assert.equal(f.actor().energy, 0);
-      f.tick(4999);
-      assert.equal(f.actor().maxHealth, max * 2);
-      f.tick(1);
-      assert.equal(f.actor().maxHealth, max);
-    },
-  );
-  for (const shield of ['shield', 'sphere'])
-    test(kind + ': ' + shield + ' grants bonus once and only during full protection', () => {
-      const f = fixture(kind);
-      f.move('a', { x: 40, y: 50 });
-      f.move('b', { x: 45, y: 50 });
-      f.tick(6500);
-      const baseline = f.actor('b').energy;
-      f.attack('q', shield, 'shield-request-001', 'b');
-      f.attack('q', 'barrage');
-      f.tick(1200);
-      const b = f.view('b').visitors.find((v) => v.id === 'b');
-      assert.equal(b.energy - baseline, 30);
-      assert.equal(b.combatStatus.guardEnergy, 15);
-      assert.equal(f.actor('b').combatStatus, undefined);
-      f.attack('q', shield, 'shield-request-001', 'b');
-      f.tick(800);
-      f.attack('q', 'barrage', 'barrage-request-002');
-      f.tick(1200);
-      assert.equal(f.actor('b').energy - baseline, 45);
-      assert.equal(f.view('b').visitors.find((v) => v.id === 'b').combatStatus.guardEnergy, 0);
-    });
+  test(kind + ': Archangel exposes shield HP without changing max health', () => {
+    const f = fixture(kind);
+    f.charge();
+    const max = f.actor().maxHealth;
+    f.attack('r', 'archangel_breath');
+    assert.equal(f.actor().maxHealth, max);
+    assert.equal(f.actor().shieldHealth, max / 2);
+    f.tick(4999);
+    assert.equal(f.actor().shieldHealth, max / 2);
+    f.tick(1);
+    assert.equal(f.actor().shieldHealth, 0);
+  });
+  test(kind + ': sphere grants guard energy once and only during full protection', () => {
+    const f = fixture(kind);
+    f.move('a', { x: 40, y: 50 });
+    f.move('b', { x: 45, y: 50 });
+    f.tick(6500);
+    const baseline = f.actor('b').energy;
+    f.attack('q', 'sphere', 'guard-request-001', 'b');
+    f.attack('q', 'barrage');
+    f.tick(1200);
+    const b = f.view('b').visitors.find((v) => v.id === 'b');
+    assert.equal(b.energy - baseline, 30);
+    assert.equal(b.combatStatus.guardEnergy, 15);
+    assert.equal(f.actor('b').combatStatus, undefined);
+    f.attack('q', 'sphere', 'guard-request-001', 'b');
+    f.tick(800);
+    f.attack('q', 'barrage', 'barrage-request-002');
+    f.tick(1200);
+    assert.equal(f.actor('b').energy - baseline, 45);
+    assert.equal(f.view('b').visitors.find((v) => v.id === 'b').combatStatus.guardEnergy, 0);
+  });
   test(kind + ': frost slows movement once and a blade hit speeds up the caster', () => {
     const f = fixture(kind);
     f.move('a', { x: 40, y: 50 });
@@ -245,14 +250,14 @@ for (const kind of ['lobby', 'room']) {
       assert.throws(() => f.attack('r', effect), { code: 'INSUFFICIENT_SCENE_ENERGY' });
       f.charge();
       f.attack('r', effect);
-      assert.equal(f.actor().energy, 0);
+      assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
       f.attack('r', effect);
-      assert.equal(f.actor().energy, 0);
+      assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
       f.tick(1600);
       const event = f.view().attacks.find((event) => event.effect === effect);
       assert.ok(event?.head);
       assert.equal(event.hits.length, 1);
-      assert.equal(f.actor().energy, 0);
+      assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
       assert.throws(() => f.attack('r', effect, 'second-devour-001'), {
         code: 'INSUFFICIENT_SCENE_ENERGY',
       });
@@ -268,11 +273,11 @@ for (const kind of ['lobby', 'room']) {
       f.charge();
       const before = f.actor().health;
       f.attack('r', effect);
-      assert.equal(f.actor().energy, 0);
+      assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
       const after = f.actor().health;
       if (effect.startsWith('reaper')) assert.equal(after, before - Math.ceil(before * 0.1));
       f.attack('r', effect);
-      assert.equal(f.actor().energy, 0);
+      assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
       assert.equal(f.actor().health, after, 'retry never repeats health cost');
       if (effect.startsWith('gate')) {
         assert.throws(() => f.attack('q', 'railgun', 'flight-blocked-001'), {
@@ -289,7 +294,11 @@ for (const kind of ['lobby', 'room']) {
         assert.throws(teleport, { code: 'SCENE_SEALED' });
         f.move('b', { x: 46, y: 50 });
       }
-      assert.equal(f.actor().energy, 0, 'new R skills never recharge their caster on impact');
+      assert.equal(
+        f.actor().energy,
+        kind === 'lobby' ? 20 : 0,
+        'new R skills never recharge their caster on impact',
+      );
     });
   }
   test(`${kind}: walking accrues only until arrival; idle, repeats and teleport add no energy`, () => {
@@ -348,11 +357,19 @@ for (const kind of ['lobby', 'room']) {
     assert.equal(f.actor().energy, kind === 'lobby' ? 150 : 100);
     const before = f.actor('b').energy;
     f.attack('r', 'guanyin_barrage');
-    assert.equal(f.actor().energy, 0);
+    assert.equal(f.actor().energy, kind === 'lobby' ? 20 : 0);
     f.attack('r', 'guanyin_barrage');
-    assert.equal(f.actor().energy, 0, 'same request succeeds without another charge');
+    assert.equal(
+      f.actor().energy,
+      kind === 'lobby' ? 20 : 0,
+      'same request succeeds without another charge',
+    );
     f.tick(4100);
-    assert.equal(f.actor().energy, 0, 'multi caster does not refill on damage');
+    assert.equal(
+      f.actor().energy,
+      kind === 'lobby' ? 20 : 0,
+      'multi caster does not refill on damage',
+    );
     assert.ok(f.actor('b').energy > before);
     assert.throws(() => f.attack('r', 'guanyin_barrage', 'energy-request-0002'), {
       code: 'INSUFFICIENT_SCENE_ENERGY',
@@ -500,6 +517,38 @@ for (const scope of ['lobby', 'room']) {
   );
 }
 
+test('lobby disguise and clones snapshot visible cosmetics without inheriting mount speed', () => {
+  const original = { mount: 'mount-08', trail: 'starlit-steps' };
+  const copied = {
+    mount: 'mount-22',
+    title: 'title-citizen',
+    name: 'name-citizen',
+    trail: 'trail-rainbow',
+  };
+  const loadouts = { a: original, b: copied };
+  const f = fixture('lobby', (id) => loadouts[id]);
+  f.move('a', { x: 40, y: 50 });
+  f.move('b', { x: 45, y: 50 });
+  f.tick(6500);
+  f.attack('w', 'nicoco_mimic');
+  assert.deepEqual(f.actor().cosmetics, copied);
+  assert.equal(f.actor().mountSpeedMultiplier, 1.1);
+  loadouts.b = {};
+  assert.deepEqual(f.actor().cosmetics, copied);
+  f.tick(8000);
+  assert.deepEqual(f.actor().cosmetics, original);
+  f.attack('w', 'shadow_clones', 'copy-appearance-002');
+  f.tick(180);
+  loadouts.a = {};
+  const copies = f.view('b').visitors.filter((visitor) => visitor.id.startsWith('a:clone:'));
+  assert.equal(copies.length, 2);
+  for (const clone of copies) {
+    assert.deepEqual(clone.cosmetics, original);
+    assert.equal(clone.mountSpeedMultiplier, 1);
+    assert.equal(clone.cosmeticWalk, true);
+  }
+});
+
 test('destroying a shadow clone does not alter its owner or award kill points or energy', () => {
   const combat = createSceneCombat(() => 0.5);
   const self = { id: 'real', x: 50, y: 50, name: 'Real' };
@@ -572,4 +621,14 @@ test('frenzy driver prefers teammates and can never choose the instigator', () =
   const combat = createSceneCombat(() => 0.5);
   combat.advance(source, 0);
   assert.equal(combat.hit({ ...driven, frenzyBy: source.id }, source, 200, 'barrage').damage, 0);
+});
+
+test('fully charged lobby players can teleport once and still cast their ultimate', () => {
+  const f = fixture('lobby');
+  f.charge();
+  assert.equal(f.actor().energy, 150);
+  f.scene.teleport({ id: 'a', display_name: 'a' });
+  assert.equal(f.actor().energy, 130);
+  f.attack('r', 'archangel_breath');
+  assert.equal(f.actor().energy, 0);
 });

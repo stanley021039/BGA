@@ -1,5 +1,7 @@
+import { shallowRef } from 'vue';
 import { attackEffects } from '../stores/attack-loadout';
-import type { GachaItem } from '../contracts/gacha';
+import { gachaRarities, type GachaItem, type GachaKind } from '../contracts/gacha';
+import { cosmetic, cosmeticSlots } from '../contracts/scene-cosmetics';
 import { entranceEffects } from './entrance-effects';
 
 export interface EffectVersion {
@@ -9,7 +11,14 @@ export interface EffectVersion {
   styleLabel?: string;
 }
 
-function groupEffectVariants<T extends EffectVersion>(
+export function ownedGroupCount(
+  groups: readonly { versions: readonly EffectVersion[] }[],
+  owns: (id: string) => boolean,
+) {
+  return groups.filter(({ versions }) => versions.some(({ id }) => owns(id))).length;
+}
+
+export function groupEffectVariants<T extends EffectVersion>(
   effects: readonly T[],
   existingPairs: Readonly<Record<string, string>> = {},
 ) {
@@ -40,7 +49,23 @@ export const attackEffectGroups = groupEffectVariants(attackEffects, {
 export const orderedAttackEffects = attackEffectGroups.flatMap(({ versions }) => versions);
 export const entranceEffectGroups = groupEffectVariants(entranceEffects);
 
+export function sortEffectGroups<T extends EffectVersion>(
+  groups: readonly { original: T; versions: readonly T[] }[],
+  items: readonly GachaItem[],
+  kind: 'attacks' | 'entrances',
+) {
+  const ranks = new Map(
+    items
+      .filter((item) => item.kind === kind)
+      .map((item) => [item.id, gachaRarities.indexOf(item.rarity)]),
+  );
+  return [...groups].sort(
+    (a, b) => (ranks.get(b.original.id) ?? 0) - (ranks.get(a.original.id) ?? 0),
+  );
+}
+
 const gachaEffectParents = new Map<string, string>();
+const gachaEffectVersions = new Map<string, EffectVersion>();
 for (const [kind, groups] of [
   ['attacks', attackEffectGroups],
   ['entrances', entranceEffectGroups],
@@ -48,14 +73,79 @@ for (const [kind, groups] of [
   for (const { original, versions } of groups) {
     for (const version of versions) {
       gachaEffectParents.set(kind + ':' + version.id, kind + ':' + original.id);
+      gachaEffectVersions.set(kind + ':' + version.id, version);
     }
   }
+}
+
+const gachaKindLabels: Record<GachaKind, string> = {
+  attacks: '攻擊招式',
+  entrances: '進場特效',
+  backgrounds: '大廳背景',
+  frames: '彈幕框',
+  media: '播放器風格',
+  sounds: '標記語音',
+  cosmetics: '角色外觀',
+};
+
+function versionName(effect: EffectVersion, alternate: boolean) {
+  return effect.styleLabel?.match(/^(原版|異色)[・·]/)?.[1] ?? (alternate ? '異色' : '原版');
+}
+
+function effectVersionDetail(effect: EffectVersion, original: EffectVersion) {
+  const alternate = effect.id !== original.id;
+  const detail = effect.styleLabel
+    ? effect.styleLabel.replace(/^(原版|異色)[・·]/, '').replaceAll('・', ' · ')
+    : effect.label.startsWith(original.label + '・')
+      ? effect.label.slice(original.label.length + 1)
+      : alternate
+        ? effect.label
+            .slice(effect.label.startsWith(original.label) ? original.label.length : 0)
+            .replace(/^[（(]([^）)]+)[）)]$/, '$1')
+        : undefined;
+  return alternate && !effect.styleLabel ? detail?.replace(/異色(?:版)?$/, '').trim() : detail;
+}
+
+export function effectVersionLabel(effect: EffectVersion, original: EffectVersion) {
+  const version = versionName(effect, effect.id !== original.id);
+  return version === '原版'
+    ? version
+    : [version, effectVersionDetail(effect, original)].filter(Boolean).join(' · ');
+}
+
+export function loadoutVersionLabel(effect: EffectVersion, original: EffectVersion) {
+  if (effect.id === original.id) return '原版';
+  const detail = effectVersionDetail(effect, original)
+    ?.replace(/異色(?:版)?$/, '')
+    .trim();
+  if (versionName(effect, true) === '原版') return detail || '原版';
+  return (detail ?? '') + '異色';
+}
+
+export function gachaItemDetails(item: GachaItem, includeKind = true, extra?: string) {
+  const appearance = item.kind === 'cosmetics' ? cosmetic(item.id) : undefined;
+  const effect = gachaEffectVersions.get(item.key);
+  const parent = gachaEffectParents.get(item.key);
+  const alternate = !!appearance?.variantOf || (!!parent && parent !== item.key);
+  return [
+    effect ? versionName(effect, alternate) : versionName(item, alternate),
+    item.rarityLabel,
+    includeKind && (appearance ? cosmeticSlots[appearance.slot] : gachaKindLabels[item.kind]),
+    appearance?.speedPercent ? '移速 +' + appearance.speedPercent + '%' : undefined,
+    item.redeemOnly && '兌換碼限定',
+    extra,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export function groupGachaEffects(items: readonly GachaItem[]) {
   const groups = new Map<string, GachaItem[]>();
   for (const item of items) {
-    const key = gachaEffectParents.get(item.key) ?? item.key;
+    const variantOf = item.kind === 'cosmetics' ? cosmetic(item.id)?.variantOf : undefined;
+    const key = variantOf
+      ? 'cosmetics:' + variantOf
+      : (gachaEffectParents.get(item.key) ?? item.key);
     let versions = groups.get(key);
     if (!versions) {
       versions = [];
@@ -65,4 +155,25 @@ export function groupGachaEffects(items: readonly GachaItem[]) {
     else versions.push(item);
   }
   return [...groups].map(([key, versions]) => ({ key, versions }));
+}
+
+const phoneticMatch = shallowRef<typeof import('./effect-pronunciation').includesPronunciation>();
+let loadingPhonetics = false;
+
+export function matchesEffectName(query: string, label: string, id: string, selected: string) {
+  const name = query.normalize('NFKC').trim().toLowerCase();
+  if (id === selected || !name) return true;
+  const target = label.normalize('NFKC').toLowerCase();
+  if (target.includes(name)) return true;
+  if (!/\p{Script=Han}/u.test(name)) return false;
+  if (phoneticMatch.value) return phoneticMatch.value(target, name);
+  if (!loadingPhonetics) {
+    loadingPhonetics = true;
+    void import('./effect-pronunciation')
+      .then(({ includesPronunciation }) => (phoneticMatch.value = includesPronunciation))
+      .catch(() => {
+        loadingPhonetics = false;
+      });
+  }
+  return false;
 }

@@ -1,5 +1,6 @@
 import { readPickupEffects, type PickupEffects } from './lobby-pickups';
 import { readBossPassive, type BossPassive } from './boss-passives';
+import { readSceneCosmetics, type SceneCosmetics } from './scene-cosmetics';
 import {
   readArenaRooms,
   readArchetype,
@@ -125,6 +126,9 @@ export interface SceneEquationPuzzle {
 }
 export interface LobbyVisitor {
   bossPassive?: BossPassive;
+  cosmetics?: SceneCosmetics;
+  cosmeticWalk?: boolean;
+  mountSpeedMultiplier?: number;
   bossArrivalAt?: number;
   bossBlessingMs?: number;
   frenzyMs?: number;
@@ -159,6 +163,8 @@ export interface LobbyVisitor {
   teleportBlockedUntil?: number;
   energy?: number;
   energyMaximum?: number;
+  ultimateCost?: number;
+  shieldHealth?: number;
   archetype?: ArenaArchetype | null;
   hazardKind?: 'mud' | 'embers' | null;
   pickupEffects?: PickupEffects;
@@ -344,7 +350,9 @@ export function readPublicRooms(value: unknown): PublicRoom[] {
   });
 }
 function readEnergyMaximum(value: unknown) {
-  return value === sceneRules.energy.lobbyMaximum ? value : sceneRules.energy.maximum;
+  return value === sceneRules.energy.lobbyMaximum || value === sceneRules.energy.lobbyUltimateCost
+    ? value
+    : sceneRules.energy.maximum;
 }
 function readMines(value: unknown): SceneMine[] {
   return array(value).flatMap((entry) => {
@@ -565,6 +573,11 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
         ? Math.max(0, Math.min(readEnergyMaximum(item.energyMaximum), item.energy))
         : 0,
       energyMaximum: readEnergyMaximum(item.energyMaximum),
+      ultimateCost:
+        finite(item.ultimateCost) && item.ultimateCost > 0
+          ? Math.min(item.ultimateCost, readEnergyMaximum(item.energyMaximum))
+          : readEnergyMaximum(item.energyMaximum),
+      shieldHealth: finite(item.shieldHealth) ? Math.max(0, item.shieldHealth) : 0,
       health: finite(item.health) ? item.health : undefined,
       bossArrivalAt: finite(item.bossArrivalAt) ? item.bossArrivalAt : 0,
       teleportCost: finite(item.teleportCost)
@@ -629,6 +642,13 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
       item.identityHint === 'clone' ||
       item.identityHint === 'disguise'
         ? { identityHint: item.identityHint }
+        : {}),
+      ...(item.cosmetics ? { cosmetics: readSceneCosmetics(item.cosmetics) } : {}),
+      ...(item.cosmeticWalk === true ? { cosmeticWalk: true } : {}),
+      ...(typeof item.mountSpeedMultiplier === 'number' &&
+      item.mountSpeedMultiplier >= 1 &&
+      item.mountSpeedMultiplier <= 1.2
+        ? { mountSpeedMultiplier: item.mountSpeedMultiplier }
         : {}),
       ...(typeof item.bossId === 'string' ? { bossId: item.bossId } : {}),
       ...(typeof item.bossId === 'string'

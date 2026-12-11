@@ -18,13 +18,13 @@ withDefaults(
 );
 const dialog = ref<InstanceType<typeof UiDialog> | null>(null);
 const opened = ref(false),
-  tab = ref('bots');
+  tab = ref('self');
 const prefix = 'scene-npc-' + useId();
 const training =
   location.pathname === '/arena' && new URLSearchParams(location.search).has('training');
 const arena = location.pathname === '/arena' && !training;
 const tabs = [
-  { id: 'self', label: '自己' },
+  { id: 'self', label: '個人化' },
   { id: 'bots', label: '機器人', count: arena ? '固定主動攻擊' : '最多5隻' },
   { id: 'bosses', label: 'Boss', count: arena || training ? '最多1隻' : '最多5隻' },
 ];
@@ -35,13 +35,13 @@ function open() {
 </script>
 <template>
   <UiButton
-    label="機器人與 Boss"
+    label="個人化／機器人／Boss"
     :caption="caption"
     icon="users"
     :variant="variant"
     @click="open"
   />
-  <UiDialog ref="dialog" title="機器人與 Boss" @closed="opened = false">
+  <UiDialog ref="dialog" title="個人化／機器人／Boss" wide @closed="opened = false">
     <template #before-content>
       <UiTabs
         v-if="opened"
@@ -59,14 +59,16 @@ function open() {
         :id="prefix + '-panel-self'"
         role="tabpanel"
         :aria-labelledby="prefix + '-self'"
-        class="scene-self-container"
       >
-        <SceneBossControl v-if="tab === 'self' && !arena" :locked="botsLocked" />
         <SceneSelfPanel
           v-if="tab === 'self'"
           :locked="botsLocked"
           @training-settings="emit('trainingSettings', $event)"
-        />
+        >
+          <template v-if="!arena" #boss-control>
+            <SceneBossControl :locked="botsLocked" />
+          </template>
+        </SceneSelfPanel>
       </div>
       <div
         v-show="tab === 'bots'"
@@ -94,9 +96,5 @@ function open() {
 }
 .scene-npc-tabs {
   flex-shrink: 0;
-}
-.scene-self-container {
-  display: grid;
-  gap: var(--stitch-space-24);
 }
 </style>

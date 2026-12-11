@@ -10,6 +10,10 @@ const feedbackCues = {
   'ultimate-cast': 'ultimate-cast',
 } as const;
 
+export function prepareActionAudio() {
+  AudioSettings?.prepareSceneAudio?.();
+}
+
 export function playActionFeedback(kind: keyof typeof feedbackCues = 'confirm') {
   return AudioSettings?.playEffect?.(feedbackCues[kind]);
 }

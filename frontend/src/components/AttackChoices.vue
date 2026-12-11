@@ -4,10 +4,17 @@ import { useRandomLockStore } from '../stores/random-locks';
 import AttackChoiceTools from './AttackChoiceTools.vue';
 import sceneRules from '../../../public/shared/scene-rules.json';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { attackEffectGroups } from '../services/effect-variants';
+import {
+  attackEffectGroups,
+  effectVersionLabel,
+  gachaItemDetails,
+  sortEffectGroups,
+} from '../services/effect-variants';
 import { requestJson } from '../services/http';
 import { randomAttacks } from '../services/random-effects';
 import { useSessionStore } from '../stores/session';
+import { useProfileStore } from '../stores/profile';
+import { useGachaStore } from '../stores/gacha';
 import {
   attackEffects,
   attackAlreadyEquipped,
@@ -36,6 +43,15 @@ withDefaults(
   },
 );
 const locks = useRandomLockStore();
+const profile = useProfileStore();
+const casterImage = computed(
+  () =>
+    profile.data?.characters.find((entry) => entry.id === profile.data?.appearance.characterId)
+      ?.expressions.neutral ?? profile.data?.characters[0]?.expressions.neutral,
+);
+onMounted(() => {
+  if (!profile.data && !profile.loading) void profile.load();
+});
 const currentRevision = ref({ q: 0, w: 0, e: 0, r: 0 });
 const previewTabs: { id: 'normal' | 'ultimate'; label: string }[] = [
   { id: 'normal', label: '一般招式' },
@@ -45,11 +61,29 @@ const previewTabsId = useId();
 const previewMode = ref('normal');
 const previewBySlot = ref({ q: 'barrage', r: 'guanyin_barrage' });
 const previewSlot = computed(() => (previewMode.value === 'ultimate' ? 'r' : 'q'));
-const preview = computed(() => previewBySlot.value[previewSlot.value]);
-const previewGroups = {
-  normal: attackEffectGroups.filter((group) => fitsAttackSlot('q', group.original.id)),
-  ultimate: attackEffectGroups.filter((group) => fitsAttackSlot('r', group.original.id)),
-};
+const gacha = useGachaStore();
+const rewardItems = computed(
+  () =>
+    new Map(
+      (gacha.state?.items ?? [])
+        .filter((item) => item.kind === 'attacks')
+        .map((item) => [item.id, item]),
+    ),
+);
+onMounted(() => {
+  if (!gacha.state && !gacha.loading) void gacha.load();
+});
+function selectedAttackLabel(slot: AttackSlot) {
+  const name = attackEffects.find((effect) => effect.id === selection.value[slot])?.label;
+  return name || '尚未配裝';
+}
+const sortedGroups = computed(() =>
+  sortEffectGroups(attackEffectGroups, gacha.state?.items ?? [], 'attacks'),
+);
+const previewGroups = computed(() => ({
+  normal: sortedGroups.value.filter((group) => fitsAttackSlot('q', group.original.id)),
+  ultimate: sortedGroups.value.filter((group) => fitsAttackSlot('r', group.original.id)),
+}));
 const store = useAttackLoadoutStore(),
   revision = ref(0),
   noticeKey = ref(0),
@@ -72,14 +106,12 @@ watch(
 );
 const owned = ref<string[]>(['barrage', 'beam']),
   ownershipPending = ref(false),
-  conditions = ref<Record<string, string>>({}),
   ownershipError = ref(''),
   session = useSessionStore();
 let ownershipRequest: AbortController | null = null;
 async function loadOwnership() {
   ownershipRequest?.abort();
   owned.value = ['barrage', 'beam'];
-  conditions.value = {};
   ownershipError.value = '';
   noticeKey.value++;
   ownershipPending.value = !!session.user?.id;
@@ -88,11 +120,9 @@ async function loadOwnership() {
   try {
     const data = (await requestJson('/api/achievements', { signal: request.signal })) as {
       bonusRewards: { attacks: string[] };
-      achievements: { id: string; description: string }[];
     };
     if (ownershipRequest !== request || request.signal.aborted) return;
     owned.value = data.bonusRewards.attacks;
-    conditions.value = Object.fromEntries(data.achievements.map((a) => [a.id, a.description]));
   } catch {
     if (!request.signal.aborted) ownershipError.value = '無法讀取解鎖狀態，請重新開啟選單';
   } finally {
@@ -109,6 +139,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('achievement-rewards-updated', loadOwnership);
 });
 const allowed = (id: string) => owned.value.includes(id);
+const preview = computed(() => {
+  const selected = previewBySlot.value[previewSlot.value];
+  if (allowed(selected)) return selected;
+  const ownedVersions = previewGroups.value[
+    previewSlot.value === 'r' ? 'ultimate' : 'normal'
+  ].flatMap((group) => group.versions);
+  return ownedVersions.find((effect) => allowed(effect.id))?.id ?? '';
+});
 
 async function change(slot: AttackSlot, value: string | number | null | undefined) {
   selection.value[slot] = String(value ?? '');
@@ -121,6 +159,7 @@ async function change(slot: AttackSlot, value: string | number | null | undefine
   }
 }
 function play(id: string) {
+  if (!allowed(id)) return;
   previewBySlot.value[previewSlot.value] = id;
   revision.value++;
 }
@@ -132,14 +171,11 @@ async function randomize() {
 </script>
 <template>
   <div class="attack-choices" :class="{ 'attack-choices-expanded': expandedList }"
-    ><AttackChoiceTools v-if="showTools" /><div
-      v-if="showCurrent"
-      class="attack-current-previews"
-      role="group"
-      aria-label="目前攻擊特效預覽"
-    >
+    ><AttackChoiceTools v-if="showTools" />
+    <div :class="{ 'attack-current-previews': showCurrent }">
       <UiPanel
-        v-for="slot in attackSlots"
+        v-for="slot in showCurrent ? attackSlots : []"
+        class="attack-current-card"
         :key="slot"
         :title="slot.toUpperCase() + ' 鍵目前特效'"
         :description="
@@ -153,7 +189,11 @@ async function randomize() {
           class="attack-preview"
           :aria-label="slot.toUpperCase() + ' 鍵目前特效預覽'"
         >
-          <AttackArtwork :effect="store.loadout[slot]" :play-key="currentRevision[slot]" />
+          <AttackArtwork
+            :effect="store.loadout[slot]"
+            :play-key="currentRevision[slot]"
+            :caster-image="casterImage"
+          />
         </div>
         <UiButton
           v-if="store.ready && store.loadout[slot]"
@@ -161,89 +201,96 @@ async function randomize() {
           :label="'重播 ' + slot.toUpperCase() + ' 鍵目前特效'"
           @click="currentRevision[slot]++"
         />
-      </UiPanel> </div
-    ><div class="attack-guide">
-      <p
-        ><strong>操作</strong
-        ><span
-          >Q／W／E 普通招式，R 大招（大廳與競技場消耗
-          {{ sceneRules.energy.lobbyMaximum }} 能量）<span v-if="!disableTeleport">，C 瞬移</span
-          >。</span
-        ></p
-      >
-      <p
-        ><strong>回能</strong
-        ><span
-          >普通招式首段命中 +{{ sceneRules.energy.lobbyOrdinaryHit }}，受傷 +{{
-            sceneRules.energy.receivedHit
-          }}，移動每秒 +{{
-            sceneRules.energy.movementPerSecond
-          }}。第二、三段回能減半，第四段起不回能。大招命中不回能。</span
-        ></p
-      > </div
-    ><UiButton
-      label="隨機配招"
-      :disabled="
-        !store.ready ||
-        store.pending ||
-        ownershipPending ||
-        !!ownershipError ||
-        attackSlots.every((slot) => locks.personal.includes(slot))
-      "
-      @click="randomize"
-    />
-    <div class="attack-loadout" :class="{ 'has-confirm': $slots.confirm }"
-      ><RandomLoadoutField
-        v-for="slot in attackSlots"
-        :key="slot"
-        :class="{ 'attack-normal-slot': slot !== 'r' }"
-        :label="slot.toUpperCase() + (slot === 'r' ? ' 鍵大招' : ' 鍵普通招式')"
-        :model-value="selection[slot]"
-        :locked="locks.personal.includes(slot)"
-        @toggle-lock="locks.toggle(slot)"
-        :disabled="!store.ready || store.pending"
-        @update:model-value="change(slot, $event)"
-        ><option v-if="slot === 'w' || slot === 'r'" value="">尚未配裝</option
-        ><optgroup
-          v-for="group in attackEffectGroups.filter((group) =>
-            fitsAttackSlot(slot, group.original.id),
-          )"
-          :key="group.original.id"
-          :label="group.original.label"
-          ><option
-            v-for="effect in group.versions"
-            :key="effect.id"
-            :value="effect.id"
-            :disabled="!allowed(effect.id) || attackAlreadyEquipped(selection, slot, effect.id)"
-            >{{
-              (('styleLabel' in effect && effect.styleLabel) || effect.label) +
-              (!allowed(effect.id)
-                ? '（未解鎖）'
-                : attackAlreadyEquipped(selection, slot, effect.id)
-                  ? '（已配裝）'
-                  : '')
-            }}</option
-          ></optgroup
-        ></RandomLoadoutField
-      ><div v-if="$slots.confirm" class="attack-confirm"><slot name="confirm" /></div></div
-    ><div class="attack-feedback"
-      ><StatusSlot
-        :message="
-          ownershipError ||
-          store.message ||
-          (!store.ready ? '正在讀取攻擊設定…' : store.pending ? '正在儲存…' : '')
-        "
-        :notice-key="noticeKey"
-        :persistent="loadPending || store.pending || (!store.ready && !!store.message)"
-        :error="!!store.message || !!ownershipError" /><div class="attack-retry-slot"
-        ><UiButton
-          v-if="!store.ready && store.message"
-          icon="refresh"
-          icon-only
-          label="重新讀取攻擊設定"
-          :pending="loadPending"
-          @click="loadLoadout" /></div></div
-    ><slot name="rules" /><UiTabs
+      </UiPanel>
+      <UiPanel class="attack-settings" title="配招設定" :heading-level="3">
+        <template #actions>
+          <UiButton
+            label="隨機配招"
+            :disabled="
+              !store.ready ||
+              store.pending ||
+              ownershipPending ||
+              !!ownershipError ||
+              attackSlots.every((slot) => locks.personal.includes(slot))
+            "
+            @click="randomize"
+          />
+        </template>
+        <div class="attack-guide">
+          <p>
+            <strong>能量</strong>
+            <span
+              >上限 {{ sceneRules.energy.lobbyMaximum }} · R 大招
+              {{ sceneRules.energy.lobbyUltimateCost
+              }}<template v-if="!disableTeleport">
+                · C 瞬移 {{ sceneRules.energy.lobbyTeleportCost }}</template
+              ></span
+            >
+          </p>
+          <p>
+            <strong>回能</strong>
+            <span
+              >普通招式首擊 +{{ sceneRules.energy.lobbyOrdinaryHit }}、受傷 +{{
+                sceneRules.energy.receivedHit
+              }}、移動每秒 +{{ sceneRules.energy.movementPerSecond }}。第 2、3 擊減半。第 4
+              擊起及大招不回能。</span
+            >
+          </p>
+        </div>
+        <div class="attack-loadout" :class="{ 'has-confirm': $slots.confirm }"
+          ><RandomLoadoutField
+            v-for="slot in attackSlots"
+            :key="slot"
+            :class="{ 'attack-normal-slot': slot !== 'r' }"
+            :label="slot.toUpperCase() + (slot === 'r' ? ' 大招' : ' 普通招式')"
+            :model-value="selection[slot]"
+            :selected-label="selectedAttackLabel(slot)"
+            :locked="locks.personal.includes(slot)"
+            @toggle-lock="locks.toggle(slot)"
+            :disabled="!store.ready || store.pending"
+            @update:model-value="change(slot, $event)"
+            ><option v-if="slot === 'w' || slot === 'r'" value="">尚未配裝</option
+            ><optgroup
+              v-for="group in sortedGroups.filter((group) =>
+                fitsAttackSlot(slot, group.original.id),
+              )"
+              :key="group.original.id"
+              :label="group.original.label"
+              ><option
+                v-for="effect in group.versions"
+                :key="effect.id"
+                :value="effect.id"
+                :disabled="!allowed(effect.id) || attackAlreadyEquipped(selection, slot, effect.id)"
+                >{{
+                  effectVersionLabel(effect, group.original) +
+                  (allowed(effect.id) && attackAlreadyEquipped(selection, slot, effect.id)
+                    ? '（已配裝）'
+                    : '')
+                }}</option
+              ></optgroup
+            ></RandomLoadoutField
+          ><div v-if="$slots.confirm" class="attack-confirm"><slot name="confirm" /></div></div
+        ><div class="attack-feedback"
+          ><StatusSlot
+            :message="
+              ownershipError ||
+              store.message ||
+              (!store.ready ? '正在讀取攻擊設定…' : store.pending ? '正在儲存…' : '')
+            "
+            :notice-key="noticeKey"
+            :persistent="loadPending || store.pending || (!store.ready && !!store.message)"
+            :error="!!store.message || !!ownershipError" /><div class="attack-retry-slot"
+            ><UiButton
+              v-if="!store.ready && store.message"
+              icon="refresh"
+              icon-only
+              label="重新讀取攻擊設定"
+              :pending="loadPending"
+              @click="loadLoadout" /></div
+        ></div>
+      </UiPanel>
+    </div>
+    <slot name="rules" /><UiTabs
       v-model="previewMode"
       :items="previewTabs"
       label="招式預覽分類"
@@ -262,10 +309,15 @@ async function randomize() {
           class="attack-preview attack-preview-main"
           :class="{ 'is-ultimate': previewMode === 'ultimate' }"
           :aria-label="previewMode === 'ultimate' ? '大招預覽' : '一般招式預覽'"
-          ><AttackArtwork :effect="preview" :play-key="revision" /><span
-            class="attack-preview-label"
-            >{{ attackEffects.find((e) => e.id === preview)?.label }}</span
-          ></div
+          ><AttackArtwork
+            v-if="preview"
+            :effect="preview"
+            :play-key="revision"
+            :caster-image="casterImage"
+          /><span class="attack-preview-label">{{
+            attackEffects.find((e) => e.id === preview)?.label ||
+            (ownershipPending ? '正在讀取招式…' : '尚無可預覽的大招')
+          }}</span></div
         ></template
       ><div class="attack-effect-grid" role="group" aria-label="攻擊特效預覽選擇" tabindex="0"
         ><EffectVariantGroup
@@ -278,8 +330,10 @@ async function randomize() {
           @preview="play"
           v-slot="{ effect }"
           ><UiChoiceCard
-            :label="effect.label + '預覽' + (allowed(effect.id) ? '' : '（未解鎖）')"
+            :label="effect.label + (allowed(effect.id) ? '預覽' : '')"
+            :disabled="!allowed(effect.id)"
             :selected="preview === effect.id"
+            :locked-preview="!ownershipPending && !ownershipError && !allowed(effect.id)"
             @click="play(effect.id)"
             ><template #label
               ><span class="attack-effect-heading"
@@ -290,10 +344,11 @@ async function randomize() {
                 ></span
                 ><span class="ui-choice-label">{{ effect.label }}</span></span
               ><span class="attack-effect-detail">{{
-                allowed(effect.id) ? '已解鎖・預覽' : '未解鎖・預覽'
-              }}</span
-              ><span v-if="!allowed(effect.id)" class="attack-effect-detail">{{
-                'paletteHue' in effect ? '抽卡或碎片兌換解鎖' : '抽卡、碎片兌換或兌換碼解鎖'
+                rewardItems.has(effect.id)
+                  ? gachaItemDetails(rewardItems.get(effect.id)!, false)
+                  : allowed(effect.id)
+                    ? '免費使用'
+                    : ''
               }}</span></template
             ><template #selection
               ><span class="ui-choice-state" aria-hidden="true">{{
@@ -322,20 +377,29 @@ async function randomize() {
 }
 .attack-current-previews {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--stitch-gap-controls);
   min-inline-size: 0;
 }
-.attack-current-previews > :deep(.ui-panel) {
+.attack-current-card {
   grid-row: span 3;
   grid-template-rows: subgrid;
 }
-.attack-current-previews > :deep(.ui-panel > .ui-panel-heading) {
+.attack-current-card :deep(.ui-panel-heading) {
   align-items: flex-start;
+}
+.attack-current-previews .attack-settings {
+  grid-column: 2 / -1;
+  grid-row: span 3;
+  align-content: start;
+}
+.attack-settings {
+  min-inline-size: 0;
 }
 .attack-loadout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: var(--stitch-gap-controls);
 }
 .attack-guide {
@@ -424,6 +488,19 @@ async function randomize() {
   block-size: var(--stitch-space-12);
   flex: none;
   border-radius: var(--stitch-radius-pill);
+}
+@media (max-width: 850px) {
+  .attack-current-previews {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .attack-current-previews .attack-settings {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 570px) {
+  .attack-current-previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 600px) {
   .attack-loadout.has-confirm {

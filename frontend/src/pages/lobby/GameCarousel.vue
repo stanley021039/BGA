@@ -216,15 +216,13 @@ onBeforeUnmount(() => {
       <p class="ui-sr-only" role="status" aria-live="polite">{{ chosen.title }}</p>
     </div>
     <div class="carousel-actions"
-      ><a v-if="chosen.guide" class="quiet carousel-guide" :href="chosen.guide"
-        >{{ chosen.title }}玩法 ↗</a
       ><div class="carousel-create"
-        ><UiButton
+        ><slot name="lobby-action" /><UiButton
           variant="secondary"
           icon="users"
           label="正在進行的遊戲"
           aria-haspopup="dialog"
-          @click="emit('join')" /><slot name="lobby-action" /><a
+          @click="emit('join')" /><a
           v-if="chosen.id === 'market'"
           class="button orange"
           href="/market"

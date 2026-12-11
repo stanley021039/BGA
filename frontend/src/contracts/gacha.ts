@@ -7,6 +7,7 @@ export const gachaKinds = [
   'frames',
   'media',
   'sounds',
+  'cosmetics',
 ] as const;
 export type GachaKind = (typeof gachaKinds)[number];
 export const gachaRarities = ['common', 'rare', 'epic', 'legendary'] as const;
@@ -28,6 +29,7 @@ export interface GachaItem {
   duplicateFragments: number;
   exchangeCost: number;
   owned: boolean;
+  redeemOnly?: boolean;
 }
 export function gachaShowcaseItems(items: readonly GachaItem[]): GachaItem[] {
   const ordered = [...gachaRarities].reverse().map((rarity) => {
@@ -70,6 +72,7 @@ export interface GachaState {
     count: number;
     totalWeight: number;
     drawCount: number;
+    weights?: GachaOdds['weights'];
     bonusWeights?: GachaOdds['weights'];
   }[];
   items: GachaItem[];
@@ -216,6 +219,7 @@ export function readGachaItem(value: unknown): GachaItem {
     rarity,
     rarityLabel: required(r.rarityLabel),
     weight: integer(r.weight),
+    ...(r.redeemOnly === true && { redeemOnly: true }),
     duplicateFragments: integer(r.duplicateFragments),
     exchangeCost: integer(r.exchangeCost),
     owned: r.owned === true,
@@ -226,6 +230,7 @@ export function readGachaState(value: unknown): GachaState {
     items = array(r.items).map(readGachaItem),
     pools = array(r.pools).map((v) => {
       const p = record(v);
+      const weights = p.weights === undefined ? undefined : record(p.weights);
       const bonus = p.bonusWeights === undefined ? undefined : record(p.bonusWeights);
       return {
         id: required(p.id),
@@ -233,6 +238,14 @@ export function readGachaState(value: unknown): GachaState {
         count: integer(p.count),
         totalWeight: integer(p.totalWeight),
         drawCount: integer(p.drawCount ?? 0),
+        ...(weights && {
+          weights: {
+            common: integer(weights.common),
+            rare: integer(weights.rare),
+            epic: integer(weights.epic),
+            legendary: integer(weights.legendary),
+          },
+        }),
         ...(bonus && {
           bonusWeights: {
             common: integer(bonus.common ?? 0),

@@ -50,31 +50,37 @@ onMounted(() => {
 </script>
 <template>
   <div class="scene-boss-controls">
-    <p>與機器人分開計算；加入後預告五秒，再從空中登場。Boss會主動攻擊。</p>
     <p v-if="state">目前 {{ state.bosses.length }}／{{ state.limit }} 隻</p>
-    <UiField label="選擇 Boss" control="select" v-model="bossId" :disabled="pending">
-      <option v-for="boss in state?.catalog || []" :key="boss.id" :value="boss.id">{{
-        boss.name
-      }}</option>
-    </UiField>
-    <img
-      v-if="selected"
-      class="scene-boss-preview"
-      :src="sizedImage(selected.image, 256)"
-      :alt="selected.name"
-    />
+    <div class="scene-boss-picker">
+      <UiField label="選擇 Boss" control="select" v-model="bossId" :disabled="pending">
+        <option v-for="boss in state?.catalog || []" :key="boss.id" :value="boss.id">{{
+          boss.name
+        }}</option>
+      </UiField>
+      <img
+        v-if="selected"
+        class="scene-boss-preview"
+        :src="sizedImage(selected.image, 256)"
+        :alt="selected.name"
+      />
+      <UiButton
+        class="scene-boss-add"
+        label="加入 Boss"
+        :disabled="pending || !state || !selected || state.bosses.length >= state.limit"
+        @click="command('add')"
+      />
+    </div>
     <UiPanel v-if="selected" title="專屬招式" density="compact">
-      <p v-if="passive">被動・{{ passive.name }}：{{ passive.description }}</p>
-      <p v-for="skill in selected.abilities" :key="skill.id"
-        >{{ skill.slot === 'r' ? '蓄力大招' : '普通招式' }}：{{ skill.name
-        }}{{ skill.slot === 'r' ? '（蓄力2.6秒）' : '' }}</p
+      <p v-if="passive" class="scene-boss-passive"
+        >被動・{{ passive.name }}：{{ passive.description }}</p
+      >
+      <div class="scene-boss-skills"
+        ><p v-for="skill in selected.abilities" :key="skill.id"
+          >{{ skill.slot === 'r' ? '蓄力大招' : '普通招式' }}：{{ skill.name
+          }}{{ skill.slot === 'r' ? '（蓄力2.6秒）' : '' }}</p
+        ></div
       >
     </UiPanel>
-    <UiButton
-      label="加入 Boss"
-      :disabled="pending || !state || state.bosses.length >= state.limit"
-      @click="command('add')"
-    />
     <UiPanel
       v-for="boss in state?.bosses || []"
       :key="boss.id"
@@ -92,7 +98,7 @@ onMounted(() => {
       </div>
       <p v-else>由其他玩家加入</p>
     </UiPanel>
-    <StatusSlot :message="error" error persistent />
+    <StatusSlot v-if="error" :message="error" error persistent />
   </div>
 </template>
 <style scoped>
@@ -100,11 +106,35 @@ onMounted(() => {
   display: grid;
   gap: var(--stitch-space-16);
 }
+.scene-boss-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-16);
+}
+.scene-boss-picker > :deep(.ui-field) {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  max-inline-size: 24rem;
+}
+.scene-boss-picker > :deep(.vue-button) {
+  margin-inline-start: auto;
+}
 .scene-boss-preview {
-  width: 128px;
-  height: 128px;
+  inline-size: 154px;
+  block-size: 112px;
+  margin-inline: auto;
   object-fit: contain;
   justify-self: center;
+}
+.scene-boss-skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--stitch-space-12);
+}
+.scene-boss-skills p,
+.scene-boss-controls > p {
+  margin: 0;
 }
 .scene-boss-actions {
   display: flex;

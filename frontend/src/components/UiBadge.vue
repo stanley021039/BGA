@@ -4,6 +4,7 @@ withDefaults(
   defineProps<{
     tone?: 'primary' | 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'disabled' | 'epic';
     counter?: boolean;
+    compact?: boolean;
     nowrap?: boolean;
     shape?: 'pill' | 'circle';
     label?: string;
@@ -16,6 +17,7 @@ withDefaults(
     class="ui-stitch-badge"
     :data-tone="tone"
     :data-counter="counter || undefined"
+    :data-compact="compact || undefined"
     :data-nowrap="nowrap || undefined"
     :data-shape="shape"
     ><slot>{{ label }}</slot></span

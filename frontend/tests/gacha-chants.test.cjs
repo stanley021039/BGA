@@ -5,6 +5,7 @@ const path = require('node:path');
 const ts = require('typescript');
 const { catalog } = require('../../src/gacha/catalog');
 const attacks = require('../../public/shared/attack-effects.json');
+const cosmetics = require('../../public/shared/scene-cosmetics.json');
 const variants = require('../../public/shared/entrance-palette.json').variants;
 const source = fs.readFileSync(
   path.join(__dirname, '../src/components/GachaSpotlight.vue'),
@@ -51,6 +52,13 @@ function chant(item, playback) {
         return { motionAllowed: () => true, watchMotionCancellation: () => () => {} };
       if (name.endsWith('audio-settings.js'))
         return { default: { playEffect: (cue) => playback?.events.push(cue) } };
+      if (name === '../contracts/scene-cosmetics')
+        return {
+          cosmetic(id) {
+            const item = cosmetics.find((entry) => entry.id === id);
+            if (item) return { ...cosmetics.find((base) => base.id === item.variantOf), ...item };
+          },
+        };
       if (
         name.endsWith('.vue') ||
         name.endsWith('motion-lifetime.js') ||
@@ -69,6 +77,11 @@ function chant(item, playback) {
     { activeElement: {} },
   );
 }
+const mountRewards = new Set(
+  cosmetics
+    .filter((item) => item.slot === 'mount' || item.variantOf?.startsWith('mount-'))
+    .map((item) => 'cosmetics:' + item.id),
+);
 test('every legendary actually starts one chant cue after releasing flip audio, including both giga drill versions', () => {
   for (const item of catalog.filter((item) => item.rarity === 'legendary')) {
     const playback = { events: [] };
@@ -117,4 +130,27 @@ test('independent Madara uses the two lines confirmed by the user', () => {
     '蒼藍之焰，鑄成完全體武神。',
     '野獸在此刀下倒下，我才是木葉最強！',
   ]);
+});
+
+test('legendary mount pairs share a unique chant per model and other mounts have no chant', () => {
+  const mounts = catalog.filter(
+    (item) => item.rarity === 'legendary' && mountRewards.has(item.key),
+  );
+  assert.equal(mounts.length, 22);
+  for (const mount of mounts.filter((item) => item.id.endsWith('-alt'))) {
+    assert.deepEqual(
+      chant(mount),
+      chant(mounts.find((base) => base.id === mount.id.slice(0, -4))),
+      mount.key,
+    );
+  }
+  assert.equal(new Set(mounts.map((item) => chant(item).join('\n'))).size, 11);
+  assert.deepEqual(chant(mounts.find((item) => item.id === 'mount-48')), [
+    '石鋼裂開，紅眼在塵中亮起。',
+    '這不是怪獸，是神!',
+  ]);
+  for (const item of catalog.filter(
+    (item) => mountRewards.has(item.key) && item.rarity !== 'legendary',
+  ))
+    assert.equal(chant(item), undefined, item.key);
 });

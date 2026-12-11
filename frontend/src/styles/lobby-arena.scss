@@ -332,22 +332,15 @@
 }
 .lobby-avatar[data-arena-team='red'] {
   --arena-team-ink: var(--stitch-success-ink);
-  --arena-team-bg: var(--stitch-success-bg);
 }
 .lobby-avatar[data-arena-team='blue'] {
   --arena-team-ink: var(--stitch-info-ink);
-  --arena-team-bg: var(--stitch-info-bg);
 }
 .lobby-avatar[data-arena-team] .scene-avatar-portrait {
   border-radius: var(--stitch-radius-pill);
   outline: 3px solid var(--arena-team-ink);
   outline-offset: 3px;
   filter: drop-shadow(0 0 5px var(--arena-team-ink));
-}
-.lobby-avatar[data-arena-team] > span:last-child {
-  color: var(--arena-team-ink);
-  background: var(--arena-team-bg);
-  border-color: var(--arena-team-ink);
 }
 .lobby-avatar[data-arena-concealed] .scene-avatar-portrait {
   opacity: 0.5;

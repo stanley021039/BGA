@@ -62,7 +62,7 @@ async function choose(id: string) {
         :key="theme.id"
         type="button"
         :aria-pressed="selected === theme.id"
-        :aria-disabled="pending || (theme.id !== 'default' && !unlocked.includes(theme.id))"
+        :disabled="pending || (theme.id !== 'default' && !unlocked.includes(theme.id))"
         @click="choose(theme.id)"
       >
         <img :src="theme.image" alt="" /><strong>{{ theme.label }}</strong>

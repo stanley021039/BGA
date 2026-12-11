@@ -92,6 +92,7 @@ declare global {
       ): void;
       stopEffect(clip: HTMLAudioElement | null | undefined): boolean;
       gachaEffectAssets: readonly string[];
+      prepareSceneAudio?(): void;
       playEffect?(
         cue: string,
         options?: { onError?: () => void; onStop?: (clip: HTMLAudioElement) => void },

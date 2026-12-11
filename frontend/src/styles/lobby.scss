@@ -234,11 +234,6 @@ body.lobby-self-hover {
     scale: 1.5;
     transform-origin: 0 0;
   }
-  // Names are cut to 10 characters in the template; no width-based ellipsis.
-  .lobby-avatar > span {
-    max-width: none;
-    font-size: 11px;
-  }
   // ui-primitives.css forces a framed border/radius on every button.
   button.lobby-avatar {
     padding: 0;
@@ -254,9 +249,10 @@ body.lobby-self-hover {
   .lobby-avatar.is-emoting .lobby-speech {
     animation: vue-lobby-emote 0.35s ease-out both;
   }
-  &.is-self-hover .lobby-avatar.is-self img,
-  .lobby-avatar.is-self:focus-visible img {
-    filter: drop-shadow(0 0 6px #f6a54b) drop-shadow(0 2px 3px #07160eaa);
+  &.is-self-hover .lobby-avatar.is-self .scene-avatar-image,
+  .lobby-avatar.is-self:focus-visible .scene-avatar-image {
+    filter: drop-shadow(0 0 6px var(--stitch-primary))
+      drop-shadow(0 2px 3px var(--stitch-artwork-preview-bg));
   }
   &:focus-visible:not([data-pointer-focus]) {
     outline: 3px solid #f6a54b;

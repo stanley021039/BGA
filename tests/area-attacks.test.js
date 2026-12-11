@@ -173,6 +173,7 @@ test('lobby victims independently roll critical and author shield mitigation wit
     aspectRatio: 1,
     requestId: 'area-shield-001',
   });
+  now += 2000; // Test author mitigation during the full guard after the barrier.
   rolls = [0.5, 0.1, 0.5, 0.5, 0.9];
   const input = {
     slot: 'r',

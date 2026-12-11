@@ -1,6 +1,19 @@
 {
   "schema": 1,
   "encoder": "ffmpeg libmp3lame, 96 kbps mono",
+  "sceneTransitions": [
+    {
+      "source": "碎裂.mp3",
+      "file": "boss-stage-shatter.mp3",
+      "sourceSha256": "aa76082e50b410f13d590a2e8f7383daa4216e89487f4dfc0a91beddfb67dd28",
+      "sha256": "f8282e78a0d1317ea18d3205b8d149c3787857aa3ba187eadc1a8dc374c2fbb6",
+      "sourceBytes": 209760,
+      "bytes": 4368,
+      "startSeconds": 0.132,
+      "durationSeconds": 0.64,
+      "encoder": "ffmpeg libmp3lame, 48 kbps mono at 24000 Hz"
+    }
+  ],
   "sounds": [
     {
       "source": "dice-roll.wav",

@@ -391,10 +391,13 @@ test('the lobby event stream pushes the view on connect and again after a move',
   assert.ok(own);
   assert.equal(typeof first.stateTag, 'string');
   const target = { x: own.x > 50 ? 20 : 80, y: 60 };
+  assert.equal((await f.get('/api/lobby?entrance=runes')).body.visitors[0].entrance, 'runes');
   assert.equal((await f.post('/api/lobby/move', target)).status, 200);
   let pushed;
   do pushed = await nextState();
   while (pushed.visitors.find((visitor) => visitor.id === first.selfId).targetX !== target.x);
   assert.equal(pushed.selfId, first.selfId);
+  assert.equal(pushed.visitors.find((visitor) => visitor.id === first.selfId).entrance, 'runes');
+  assert.equal((await f.get('/api/lobby')).body.visitors[0].entrance, 'runes');
   await reader.cancel();
 });

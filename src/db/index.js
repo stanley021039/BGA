@@ -8,9 +8,9 @@ const {
   MATCH_EVENT_SQL,
   MATCH_EVENT_SQL_V22,
 } = require('../achievements/reward-schema');
-const { GACHA_TABLES, GACHA_SQL } = require('../gacha/schema');
+const { GACHA_TABLES, GACHA_OWNERSHIP_SQL, gachaSchema } = require('../gacha/schema');
 const { COC_TABLES, COC_SQL } = require('../coc/schema');
-const SCHEMA_VERSION = 23;
+const SCHEMA_VERSION = 24;
 const MARKET_CURVE_TABLES = ['market_forecasts', 'market_curve_ledger'];
 const MARKET_CURVE_SQL = [
   `CREATE TABLE IF NOT EXISTS market_forecasts(round_id TEXT NOT NULL REFERENCES market_rounds(id),user_id TEXT NOT NULL REFERENCES users(id),forecast_tick INTEGER NOT NULL CHECK(typeof(forecast_tick)='integer' AND forecast_tick BETWEEN -100 AND 100),revision INTEGER NOT NULL CHECK(revision>0),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(round_id,user_id))`,
@@ -259,7 +259,7 @@ function validateFeatureSchema(db, version) {
         ';' +
         REWARD_SQL.join(';') +
         ';' +
-        GACHA_SQL.join(';') +
+        gachaSchema(version).join(';') +
         ';' +
         COC_SQL.join(';'),
     );
@@ -670,7 +670,7 @@ function openDatabase(file) {
   }
   if (version < 22) {
     try {
-      db.exec(GACHA_SQL.join(';') + '; PRAGMA user_version=22');
+      db.exec(gachaSchema(22).join(';') + '; PRAGMA user_version=22');
       require('../gacha/legacy').snapshotLegacyRewards(db);
       validateFeatureSchema(db, 22);
     } catch (error) {
@@ -687,6 +687,20 @@ function openDatabase(file) {
         DROP TABLE achievement_match_events_v22;
         PRAGMA user_version=23;`);
       validateFeatureSchema(db, 23);
+    } catch (error) {
+      db.exec('ROLLBACK; PRAGMA foreign_keys=ON');
+      db.close();
+      throw error;
+    }
+  }
+  if (version < 24) {
+    try {
+      db.exec(`ALTER TABLE gacha_ownership RENAME TO gacha_ownership_v23;
+        ${GACHA_OWNERSHIP_SQL};
+        INSERT INTO gacha_ownership SELECT * FROM gacha_ownership_v23;
+        DROP TABLE gacha_ownership_v23;
+        PRAGMA user_version=24;`);
+      validateFeatureSchema(db, 24);
     } catch (error) {
       db.exec('ROLLBACK; PRAGMA foreign_keys=ON');
       db.close();

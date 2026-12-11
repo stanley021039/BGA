@@ -28,9 +28,9 @@ test('all original short sounds deliver compressed MP3 under old and new URLs wi
       assert.equal((await again.arrayBuffer()).byteLength, 0);
     }
 });
-test('gacha cues cache only the version matching their compressed bytes', async (t) => {
+test('versioned cues cache only the version matching their compressed bytes', async (t) => {
   const { base } = await appFixture(t);
-  for (const { file } of gachaManifest.files) {
+  for (const { file } of [...gachaManifest.files, ...manifest.sceneTransitions]) {
     const bytes = fs.readFileSync(path.join(root, 'public/assets/game-sounds', file));
     const url = base + '/assets/game-sounds/' + file;
     const current = await fetch(url + '?v=' + versionFor(bytes));

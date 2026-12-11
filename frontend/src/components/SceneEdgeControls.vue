@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted } from 'vue';
 import type { LobbyVisitor } from '../contracts/lobby';
 import { sceneEdgeTarget, type SceneEdge } from '../engines/scene-path.js';
 import { sceneInputBlocked } from '../services/scene-controls';
@@ -40,6 +40,45 @@ const nearby = computed(() => {
 function cross(edge: SceneEdge) {
   if (!props.busy && !sceneInputBlocked()) emit('cross', edge);
 }
+
+function distance(edge: SceneEdge, visitor: LobbyVisitor) {
+  switch (edge) {
+    case 'up':
+      return visitor.y;
+    case 'down':
+      return 100 - visitor.y;
+    case 'left':
+      return visitor.x;
+    case 'right':
+      return 100 - visitor.x;
+  }
+}
+function shortcut(event: KeyboardEvent) {
+  const visitor = props.visitor;
+  if (
+    event.key !== 'Alt' ||
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    props.busy ||
+    !visitor ||
+    sceneInputBlocked() ||
+    (event.target instanceof Element &&
+      event.target.closest('canvas,[data-drawing-surface],[role="textbox"]'))
+  )
+    return;
+  const arrow = [...nearby.value].sort(
+    (a, b) => distance(a.edge, visitor) - distance(b.edge, visitor),
+  )[0];
+  if (!arrow) return;
+  event.preventDefault();
+  cross(arrow.edge);
+}
+onMounted(() => document.addEventListener('keydown', shortcut));
+onBeforeUnmount(() => document.removeEventListener('keydown', shortcut));
 </script>
 
 <template>
@@ -56,6 +95,7 @@ function cross(edge: SceneEdge) {
         v-for="arrow in nearby"
         :key="arrow.edge"
         :label="arrow.label"
+        aria-keyshortcuts="Alt"
         :caption="arrow.caption"
         :disabled="busy"
         @click="cross(arrow.edge)"

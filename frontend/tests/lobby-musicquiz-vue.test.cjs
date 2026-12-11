@@ -844,7 +844,7 @@ test('authoritative area hits survive the Vue contract and reject malformed vict
   const read = loader()(path.join(__dirname, '../src/contracts/lobby.ts')).readLobbySnapshot;
   assert.equal(read(payload).attacks[0].hits.length, 6);
   assert.equal(read(payload).attacks[0].slot, 'r');
-  assert.equal(read(payload).visitors.find((v) => v.id === users[0].id).energy, 0);
+  assert.equal(read(payload).visitors.find((v) => v.id === users[0].id).energy, 20);
   assert.deepEqual(
     JSON.parse(JSON.stringify(read(payload).attacks[0].hits)),
     payload.attacks[0].hits,

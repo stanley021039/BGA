@@ -8,11 +8,7 @@ function placeMines(actor, source, event, walls) {
   const aspect = event.aspectRatio;
   const d = Math.max(1, aspect);
   const expiresAt = event.at + mineRules.durationMs;
-  const locations = [
-    [0, -2.8],
-    [-2.5, 1.5],
-    [2.5, 1.5],
-  ].map(([dx, dy]) => {
+  const locations = mineRules.offsets.map(([dx, dy]) => {
     const target = {
       x: Math.max(2, Math.min(98, event.toX + (dx * d) / aspect)),
       y: Math.max(2, Math.min(98, event.toY + dy * d)),

@@ -29,7 +29,14 @@ test('new starter gives one usable item per category and 100 deferred draws, wit
   const other = catalog.find((r) => r.kind === 'frames' && r.id !== frame);
   assert.throws(() => store.assertFrame(user, other.id), { code: 'FRAME_LOCKED' });
   const attack = pack.rewards.find((r) => r.key === 'attacks').items[0].id;
-  assert.equal(Settings.setAttackSettings(db, user, { q: attack, e: 'beam', r: '' }).q, attack);
+  assert.equal(
+    Settings.setAttackSettings(db, user, {
+      q: attack,
+      e: attack === 'beam' ? 'barrage' : 'beam',
+      r: '',
+    }).q,
+    attack,
+  );
   const profile = Settings.getProfileSettings(db, user);
   Settings.setProfileSettings(db, user, profile);
   assert.deepEqual(Packs.receipts(db, user).starter, pack);

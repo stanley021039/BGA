@@ -4,7 +4,7 @@ const energy = require('./scene-energy');
 const { covers } = require('./lobby-arena');
 const kinds = Object.freeze(['health', 'speed', 'shield', 'sword']);
 const rules = Object.freeze({
-  radius: 3,
+  radius: 4,
   maximum: 3,
   lifetimeMs: 30000,
   effectMs: 6000,

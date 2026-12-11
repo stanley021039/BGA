@@ -3,8 +3,30 @@ import { defineStore } from 'pinia';
 import { useSessionStore } from './session';
 import type { AttackSlot } from './attack-loadout';
 
-export type RandomLock = AttackSlot | 'entrance';
-const fields: RandomLock[] = ['q', 'w', 'e', 'r', 'entrance'];
+export type RandomLock =
+  | AttackSlot
+  | 'entrance'
+  | 'character'
+  | 'mount'
+  | 'tombstone'
+  | 'trail'
+  | 'title'
+  | 'name'
+  | 'outfit';
+const fields: RandomLock[] = [
+  'q',
+  'w',
+  'e',
+  'r',
+  'entrance',
+  'character',
+  'mount',
+  'tombstone',
+  'trail',
+  'title',
+  'name',
+  'outfit',
+];
 
 function read(key: string): RandomLock[] {
   try {

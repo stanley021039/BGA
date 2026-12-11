@@ -25,6 +25,7 @@ const {
 } = require('./arena-expanded-map');
 const { createLobbyArena, covers: legacyCovers } = require('./lobby-arena');
 const { createSceneCombat, authorSpeed } = require('./scene-combat');
+const { mountSpeed } = require('../profiles/scene-cosmetics');
 const { createAttackTimeline } = require('./attack-timeline');
 const { mineProjection } = require('./fur-mines');
 const { createFrenzyDriver } = require('./frenzy-driver');
@@ -361,6 +362,7 @@ function createLobby(
     (id, actor) => !actor?.controlledBoss && authorBonus(id, actor),
     {
       ...arena,
+      cloneAppearance: sceneAppearance,
       cloneClip: (actor) => (arena.active(actor.id) ? walls.clip : undefined),
       sealPosition: (point) => (walls ? walls.safePoint(point) : point),
       sealTravel: (from, to) => (walls ? walls.clip(from, to) : to),
@@ -550,6 +552,7 @@ function createLobby(
     while (barrages.length && time - barrages[0].at >= 8000) barrages.shift();
     for (const [key, value] of receipts) if (time - value.at > 60000) receipts.delete(key);
   }
+  const mountFactor = (visitor) => (visitor.bossId ? 1 : mountSpeed(visitor.cosmetics?.mount));
   function arenaSpeed(visitor, time) {
     const status =
       time < (visitor.strongSlowUntil || 0)
@@ -569,6 +572,7 @@ function createLobby(
       hazards.speed(visitor) *
       profile(visitor).speed *
       authorSpeed(visitor, time) *
+      mountFactor(visitor) *
       Math.min(
         status,
         time < (visitor.mineSlowUntil || 0)
@@ -724,7 +728,7 @@ function createLobby(
         mineSlowMs: Math.max(0, (visitor.mineSlowUntil || 0) - walkFrom),
         bossSlowMultiplier: 1 - (visitor.bossSlowPercent || 0) / 100,
         hasteMs: Math.max(0, (visitor.hasteUntil || 0) - walkFrom),
-        speed: authorSpeed(visitor, walkFrom),
+        speed: authorSpeed(visitor, walkFrom) * mountFactor(visitor),
       },
     );
     energy.walk(visitor, Math.min(walkedMs, Math.max(0, time - walkFrom)));
@@ -776,6 +780,7 @@ function createLobby(
         facing: 'right',
         energy: expanded ? 0 : combatRules.energy.lobbyInitial,
         energyMaximum: combatRules.energy.lobbyMaximum,
+        ultimateCost: combatRules.energy.lobbyUltimateCost,
         ordinaryHitEnergy: combatRules.energy.lobbyOrdinaryHit,
       };
       visitors.set(user.id, visitor);
@@ -804,7 +809,11 @@ function createLobby(
   function view(user, { entrance } = {}) {
     enter(user, entrance);
     const time = now();
-    for (const visitor of visitors.values()) advance(visitor, time);
+    for (const visitor of visitors.values()) {
+      advance(visitor, time);
+      if (!visitor.bossId && !sceneBots.has(visitor.id) && arenaOptions.cosmetics)
+        visitor.cosmetics = arenaOptions.cosmetics(visitor.id);
+    }
     driveFrenzy(
       [...visitors.values()],
       time,
@@ -939,77 +948,101 @@ function createLobby(
       visitors: [...visitors.values()]
         .filter((visitor) => canView(visitor.id))
         .flatMap((visitor) => [visitor, ...(visitor.shadowClones || [])])
-        .map((visitor) => ({
-          ...combat.view(
-            visitor,
-            visitor.id === user.id,
-            (visitor.owner || visitor).id === user.id,
-          ),
-          ...pickups.effects(visitor, time),
-          ...bossPassives.view(visitor, time),
-          id: visitor.id,
-          name: (visitor.owner || visitor).mimicAppearance?.name ?? (visitor.owner || visitor).name,
-          archetype: visitor.archetype || null,
-          ...(visitor.bossId
-            ? {
-                bossId: visitor.bossId,
-                ...(visitor.mimicAppearance ? { bossDisguised: true } : {}),
-                bossPhase: bossPhase(visitor),
-                ...(bossSeals.isSealed(visitor) ? { bossParts: bossSeals.viewParts(visitor) } : {}),
-                bossPhaseLockMs: Math.max(0, (visitor.bossPhaseLockUntil || 0) - time),
-                bossArrivalAt: visitor.bossArrivalAt || 0,
-                energy: visitor.bossCharge || 0,
-                energyMaximum: 100,
-                bossIntent: visitor.bossIntent?.until > time ? visitor.bossIntent : null,
-                ...(visitor.controlledBoss
-                  ? {
-                      controlledBoss: true,
-                      bossCastUntil: visitor.health > 0 ? visitor.bossCastUntil || 0 : 0,
-                      bossReadyAt: visitor.health > 0 ? visitor.bossReadyAt || 0 : 0,
-                      bossRReadyAt:
-                        visitor.health > 0
-                          ? (visitor.bossReadyAt || 0) + (visitor.bossRDelayMs || 0)
-                          : 0,
-                      bossLoadout: Object.fromEntries(
-                        bossFor(visitor.bossId).abilities.map((a) => [
-                          a.slot,
-                          bossSeals.isSealed(visitor) && a.slot !== 'r'
-                            ? sealedAbilities(visitor).find((entry) => entry.slot === a.slot)?.id ||
-                              ''
-                            : a.id,
-                        ]),
-                      ),
-                    }
-                  : {}),
-              }
-            : {}),
-          concealed: !!(
-            arena.active(visitor.id) &&
-            bushAt(bushes, visitor) &&
-            time >= (visitor.bushRevealUntil || 0) &&
-            (!expanded || time - visitor.bushEnteredAt < 1000)
-          ),
-          hazardKind: arena.active(visitor.id) ? visitor.hazardKind || null : null,
-          x: visitor.x,
-          y: visitor.y,
-          targetX: visitor.targetX,
-          targetY: visitor.targetY,
-          moveId: visitor.moveId,
-          teleportId: visitor.teleportId,
-          wrapId: visitor.wrapId || 0,
-          remainingMs: remainingMs(visitor, time),
-          facing: visitor.facing,
-          moving: Math.hypot(visitor.targetX - visitor.x, visitor.targetY - visitor.y) > 0.05,
-          image:
-            (visitor.owner || visitor).mimicAppearance?.image ||
-            scenePortrait(visitor.owner || visitor),
-          emote:
-            !visitor.mimicAppearance && visitor.emote && visitor.emote.until > time
-              ? visitor.emote
-              : null,
-          entrance: visitor.lockedEntrance || visitor.entrance || 'classic',
-        })),
+        .map((visitor) => {
+          const appearance = visitor.cloneAppearance || sceneAppearance(visitor);
+          return {
+            ...combat.view(
+              visitor,
+              visitor.id === user.id,
+              (visitor.owner || visitor).id === user.id,
+            ),
+            ...pickups.effects(visitor, time),
+            ...bossPassives.view(visitor, time),
+            id: visitor.id,
+            name: appearance.name,
+            ...(appearance.cosmetics
+              ? {
+                  cosmetics: appearance.cosmetics,
+                  cosmeticWalk:
+                    visitor.kind === 'clone' || visitor.cosmeticWalkId === visitor.moveId,
+                }
+              : {}),
+            ...(visitor.kind === 'clone' || visitor.mimicAppearance
+              ? { mountSpeedMultiplier: mountFactor(visitor) }
+              : {}),
+            archetype: visitor.archetype || null,
+            ...(visitor.bossId
+              ? {
+                  bossId: visitor.bossId,
+                  ...(visitor.mimicAppearance ? { bossDisguised: true } : {}),
+                  bossPhase: bossPhase(visitor),
+                  ...(bossSeals.isSealed(visitor)
+                    ? { bossParts: bossSeals.viewParts(visitor) }
+                    : {}),
+                  bossPhaseLockMs: Math.max(0, (visitor.bossPhaseLockUntil || 0) - time),
+                  bossArrivalAt: visitor.bossArrivalAt || 0,
+                  energy: visitor.bossCharge || 0,
+                  energyMaximum: 100,
+                  ultimateCost: 100,
+                  bossIntent: visitor.bossIntent?.until > time ? visitor.bossIntent : null,
+                  ...(visitor.controlledBoss
+                    ? {
+                        controlledBoss: true,
+                        bossCastUntil: visitor.health > 0 ? visitor.bossCastUntil || 0 : 0,
+                        bossReadyAt: visitor.health > 0 ? visitor.bossReadyAt || 0 : 0,
+                        bossRReadyAt:
+                          visitor.health > 0
+                            ? (visitor.bossReadyAt || 0) + (visitor.bossRDelayMs || 0)
+                            : 0,
+                        bossLoadout: Object.fromEntries(
+                          bossFor(visitor.bossId).abilities.map((a) => [
+                            a.slot,
+                            bossSeals.isSealed(visitor) && a.slot !== 'r'
+                              ? sealedAbilities(visitor).find((entry) => entry.slot === a.slot)
+                                  ?.id || ''
+                              : a.id,
+                          ]),
+                        ),
+                      }
+                    : {}),
+                }
+              : {}),
+            concealed: !!(
+              arena.active(visitor.id) &&
+              bushAt(bushes, visitor) &&
+              time >= (visitor.bushRevealUntil || 0) &&
+              (!expanded || time - visitor.bushEnteredAt < 1000)
+            ),
+            hazardKind: arena.active(visitor.id) ? visitor.hazardKind || null : null,
+            x: visitor.x,
+            y: visitor.y,
+            targetX: visitor.targetX,
+            targetY: visitor.targetY,
+            moveId: visitor.moveId,
+            teleportId: visitor.teleportId,
+            wrapId: visitor.wrapId || 0,
+            remainingMs: remainingMs(visitor, time),
+            facing: visitor.facing,
+            moving: Math.hypot(visitor.targetX - visitor.x, visitor.targetY - visitor.y) > 0.05,
+            image: appearance.image,
+            emote:
+              !visitor.mimicAppearance && visitor.emote && visitor.emote.until > time
+                ? visitor.emote
+                : null,
+            entrance: visitor.lockedEntrance || visitor.entrance || 'classic',
+          };
+        }),
     };
+  }
+  function sceneAppearance(visitor) {
+    return (
+      visitor.mimicAppearance || {
+        name: visitor.name,
+        image: scenePortrait(visitor),
+        cosmetics:
+          visitor.bossId || sceneBots.has(visitor.id) ? undefined : { ...visitor.cosmetics },
+      }
+    );
   }
   function scenePortrait(visitor) {
     if (visitor.bossId) return bossFor(visitor.bossId).image;
@@ -1020,7 +1053,9 @@ function createLobby(
   }
   function remainingMs(visitor, time) {
     const factor =
-      arena.active(visitor.id) && walls ? arenaSpeed(visitor, time) : authorSpeed(visitor, time);
+      arena.active(visitor.id) && walls
+        ? arenaSpeed(visitor, time)
+        : authorSpeed(visitor, time) * mountFactor(visitor);
     const duration = Math.hypot(
       (visitor.targetX - visitor.x) / WALK_X_PER_SECOND / factor,
       (visitor.targetY - visitor.y) / WALK_Y_PER_SECOND / factor,
@@ -1101,6 +1136,7 @@ function createLobby(
       visitor.targetY = step ? visitor.y + input.dy * 5 : Math.max(MIN_Y, Math.min(MAX_Y, input.y));
     }
     visitor.moveId += 1;
+    visitor.cosmeticWalkId = visitor.moveId;
     if (visitor.targetX < visitor.x - 0.1) visitor.facing = 'left';
     if (visitor.targetX > visitor.x + 0.1) visitor.facing = 'right';
     return view(user);
@@ -1244,12 +1280,7 @@ function createLobby(
           input.aspectRatio,
         )
       : null;
-    combat.cast(
-      self,
-      effect,
-      time,
-      copy ? copy.mimicAppearance || { name: copy.name, image: scenePortrait(copy) } : undefined,
-    );
+    combat.cast(self, effect, time, copy ? sceneAppearance(copy) : undefined);
     if (reflection) timeline.armReflection(event, self);
     else if (!defensive || clone)
       timeline.prepare(

@@ -47,7 +47,8 @@ export function playArrival(scene, id, duration, authoredDuration = duration) {
   const actorPod = { style: {} },
     actorBody = { style: {} },
     actorShadow = { style: {} };
-  const name = anchor.querySelector(':scope > span');
+  const name =
+    anchor.querySelector(':scope > .scene-nameplate') || anchor.querySelector(':scope > span');
   const originals = new Map(),
     last = new Map();
   function write(node, prop, value) {

@@ -212,7 +212,8 @@ class GachaStore {
     const drawCounts = this.drawCounts(userId);
     const pools = Object.entries(poolLabels).map(([id, label]) => {
       const entries = poolItems(id),
-        { totalWeight } = Odds.distribution(entries, odds.weights);
+        weights = id === 'all' ? economy.allPoolWeights : odds.weights,
+        { totalWeight } = Odds.distribution(entries, weights);
       const bonusWeights = Object.fromEntries(
         Odds.distribution(entries, odds.weights, true).tiers.map((tier) => [
           tier.items[0].rarity,
@@ -224,6 +225,7 @@ class GachaStore {
         label,
         count: entries.length,
         totalWeight,
+        weights,
         bonusWeights,
         drawCount: drawCounts.get(id) ?? 0,
       };
@@ -238,11 +240,10 @@ class GachaStore {
       voucherAvailable:
         this.hasEvent(voucherEvent('claim', userId)) && !this.hasEvent(voucherEvent('use', userId)),
       pools,
-      items: catalog.map((i) => ({
-        ...publicItem(i),
-        weight: odds.weights[i.rarity],
-        owned: owned[i.kind].has(i.id),
-      })),
+      items: catalog.map((i) => {
+        const isOwned = owned[i.kind].has(i.id);
+        return { ...publicItem(i, isOwned), weight: odds.weights[i.rarity], owned: isOwned };
+      }),
       odds: { weights: odds.weights, revision: odds.revision },
       rules: {
         singleCost: 100,
@@ -251,6 +252,7 @@ class GachaStore {
         dailyLoginBonuses: economy.dailyLoginBonuses,
         matchCoins: economy.matchCoins,
         winnerCoins: economy.winnerCoins,
+        streakCoins: economy.streakCoins,
         bonusInterval: economy.bonusInterval,
         noPullPity: false,
       },
@@ -385,7 +387,11 @@ class GachaStore {
             throw new HttpError(409, 'GACHA_ULTIMATE_VOUCHER_REQUIRED', '沒有可用的大招券');
           this.ledger(event, userId, 'login', 0, 0, hash({ requestId }), at);
         }
-        const distribution = Odds.distribution(eligible, odds.weights);
+        const normalWeights =
+          pool === 'all' && !voucher && !thirdLogin && !ultimateVoucher
+            ? economy.allPoolWeights
+            : odds.weights;
+        const distribution = Odds.distribution(eligible, normalWeights);
         const wallet = this.wallet(userId),
           cost = voucher || thirdLogin || useTickets || ultimateVoucher ? 0 : count * 100;
         const rewardTickets = require('../achievements/code-packs').availableTickets(
@@ -429,7 +435,7 @@ class GachaStore {
           }
           results.push({
             ...publicItem(item),
-            weight: odds.weights[item.rarity],
+            weight: normalWeights[item.rarity],
             duplicate,
             fragments: gained,
           });
@@ -474,7 +480,8 @@ class GachaStore {
       throw new HttpError(400, 'INVALID_GACHA_REWARD', '兌換操作內容不正確');
     const { requestId, key } = input;
     const item = byKey.get(key);
-    if (!item) throw new HttpError(400, 'INVALID_GACHA_REWARD', '找不到這個獎勵');
+    if (!item || item.redeemOnly)
+      throw new HttpError(400, 'INVALID_GACHA_REWARD', '找不到可用碎片兌換的獎勵');
     return this.request(userId, requestId, 'exchange', { key }, (at, fingerprint) => {
       if (this.owned(userId)[item.kind].has(item.id))
         throw new HttpError(409, 'GACHA_ALREADY_OWNED', '你已擁有這個獎勵');
@@ -546,7 +553,19 @@ class GachaStore {
           !this.db.prepare('SELECT 1 FROM users WHERE id=? AND disabled=0').get(p.userId)
         )
           continue;
-        const coins = economy.matchCoins + (p.winner ? economy.winnerCoins : 0);
+        const winnerBase = economy.matchCoins + economy.winnerCoins;
+        const previous =
+          p.winner &&
+          this.db
+            .prepare(
+              "SELECT coins_delta AS coins FROM gacha_ledger WHERE user_id=? AND reason='match' AND event_id<>? AND created_at<=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+            )
+            .get(p.userId, matchEvent(facts, p.userId), at);
+        const streak =
+          previous && previous.coins >= winnerBase
+            ? previous.coins - winnerBase + economy.streakCoins
+            : 0;
+        const coins = p.winner ? winnerBase + streak : economy.matchCoins;
         if (this.ledger(matchEvent(facts, p.userId), p.userId, 'match', coins, 0, fingerprint, at))
           awards.push({ userId: p.userId, coins });
       }

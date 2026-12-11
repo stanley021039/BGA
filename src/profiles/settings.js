@@ -143,6 +143,9 @@ function setProfileSettings(db, userId, data) {
       avatar,
       pings,
       attackLoadout: getAttackSettings(db, userId),
+      ...(savedProfile(db, userId).sceneCosmetics
+        ? { sceneCosmetics: savedProfile(db, userId).sceneCosmetics }
+        : {}),
       ...(savedProfile(db, userId).bossControlGrantedAt
         ? {
             bossControlGrantedAt: savedProfile(db, userId).bossControlGrantedAt,
@@ -188,12 +191,14 @@ function preserveAvatar(db, userId, appearance) {
     rewardCodePacks,
     bossControlGrantedAt,
     controlledBossId,
+    sceneCosmetics,
   } = savedProfile(db, userId);
   return {
     ...appearance,
     ...(avatar ? { avatar } : {}),
     ...(pings ? { pings } : {}),
     ...(attackLoadout ? { attackLoadout } : {}),
+    ...(sceneCosmetics ? { sceneCosmetics } : {}),
     ...(starterRewardPack ? { starterRewardPack } : {}),
     ...(rewardCodePacks ? { rewardCodePacks } : {}),
     ...(entryIntroTheme ? { entryIntroTheme } : {}),

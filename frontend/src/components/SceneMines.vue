@@ -1,12 +1,29 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import rules from '../../../public/shared/scene-rules.json';
 import type { SceneMine } from '../contracts/lobby';
 import { usePreferencesStore } from '../stores/preferences';
+import { watchMotionCancellation } from '../services/motion-lifetime.js';
 import effects from '../../../public/shared/attack-effects.json';
 const preferences = usePreferencesStore();
 const palette = new Map(effects.map((effect) => [effect.id, effect.color]));
-defineProps<{ mines: SceneMine[] }>();
+const props = defineProps<{ mines: SceneMine[] }>();
 const spec = rules.utilitySkills.green_fur_mines;
+const burstMotionStopped = ref(false);
+watch(
+  () => props.mines.some((mine) => mine.phase === 'burst'),
+  (hasBurst, _, onCleanup) => {
+    burstMotionStopped.value = false;
+    if (hasBurst) {
+      onCleanup(
+        watchMotionCancellation(() => {
+          burstMotionStopped.value = true;
+        }),
+      );
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -32,6 +49,11 @@ const spec = rules.utilitySkills.green_fur_mines;
         '--mine-burst': spec.burstMs + 'ms',
       }"
     >
+      <span
+        v-if="mine.phase === 'burst'"
+        class="mine-shockwave"
+        :class="{ 'mine-shockwave-still': burstMotionStopped }"
+      />
       <span class="mine-fur" />
       <img
         v-if="mine.phase === 'burst'"
@@ -84,8 +106,22 @@ const spec = rules.utilitySkills.green_fur_mines;
   filter: grayscale(1);
 }
 .scene-mine[data-phase='burst'] {
-  border: 1px solid var(--mine-flash);
-  background: radial-gradient(ellipse, var(--mine-flash), transparent 71%);
+  isolation: isolate;
+}
+.mine-shockwave {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--mine-tint);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 22% 61%, var(--mine-flash), transparent 8%),
+    radial-gradient(circle at 35% 30%, var(--mine-tint), transparent 9%),
+    radial-gradient(circle at 64% 25%, var(--mine-flash), transparent 8%),
+    radial-gradient(circle at 77% 63%, var(--mine-tint), transparent 9%),
+    radial-gradient(circle at 50% 77%, var(--mine-flash), transparent 8%);
+  box-shadow:
+    inset 0 0 12px var(--mine-tint),
+    0 0 14px var(--mine-tint);
   animation: mine-flare var(--mine-burst) var(--mine-delay) ease-out both;
 }
 .scene-mine[data-phase='burst'] .mine-fur {
@@ -109,13 +145,16 @@ const spec = rules.utilitySkills.green_fur_mines;
 }
 @keyframes mine-flare {
   0% {
-    opacity: 0.92;
+    opacity: 1;
+    transform: scale(0.2);
   }
   28% {
-    opacity: 0.8;
+    opacity: 0.9;
+    transform: scale(0.92);
   }
   100% {
     opacity: 0;
+    transform: scale(1);
   }
 }
 @keyframes mine-reveal {
@@ -130,13 +169,14 @@ const spec = rules.utilitySkills.green_fur_mines;
     transform: translateY(-38%) scale(0.9);
   }
 }
-.is-still .scene-mine,
+.is-still .mine-shockwave,
+.mine-shockwave-still,
 .is-still .mine-fur,
 .is-still .mine-portrait {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .scene-mine,
+  .mine-shockwave,
   .scene-mine .mine-fur,
   .mine-portrait {
     animation: none;

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
+import { gachaRarities } from '../contracts/gacha';
+import { gachaItemDetails } from '../services/effect-variants';
+import { useGachaStore } from '../stores/gacha';
 import { usePreferencesStore } from '../stores/preferences';
 import FramePreview from './FramePreview.vue';
 import UiChoiceCard from './UiChoiceCard.vue';
@@ -9,15 +12,33 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ select: [id: string] }>();
 const prefs = usePreferencesStore();
+const gacha = useGachaStore();
+onMounted(() => {
+  if (!gacha.state && !gacha.loading) void gacha.load();
+});
+const rewards = computed(
+  () =>
+    new Map(
+      (gacha.state?.items ?? [])
+        .filter((item) => item.kind === (props.kind === 'media' ? 'media' : 'frames'))
+        .map((item) => [item.id, item]),
+    ),
+);
+function rank(id: string) {
+  const reward = rewards.value.get(id);
+  return reward ? gachaRarities.indexOf(reward.rarity) : -1;
+}
 const selected = computed(() =>
   props.kind === 'barrage' ? prefs.barrage?.selected || 'default' : prefs.media,
 );
 const options = computed(() =>
-  prefs.frames.filter(
-    (item) =>
-      (!props.group || props.group === 'all' || (item.group || '經典內建') === props.group) &&
-      item.label.includes(props.query.trim()),
-  ),
+  prefs.frames
+    .filter(
+      (item) =>
+        (!props.group || props.group === 'all' || (item.group || '經典內建') === props.group) &&
+        item.label.includes(props.query.trim()),
+    )
+    .sort((a, b) => rank(b.id) - rank(a.id)),
 );
 function select(id: string) {
   prefs.setFrame(props.kind, id);
@@ -46,16 +67,14 @@ function select(id: string) {
           :name="option.label"
           message="這一桌好好玩！" /></span
       ><template #label
-        ><span class="barrage-frame-label ui-choice-label"
-          >{{ prefs.frames.findIndex((frame) => frame.id === option.id) + 1 + '. '
-          }}{{ option.label }}</span
-        > </template
+        ><span class="barrage-frame-label ui-choice-label">{{ option.label }}</span
+        ><span v-if="rewards.has(option.id)">{{
+          gachaItemDetails(rewards.get(option.id)!, false)
+        }}</span> </template
       ><template #selection
         ><span class="barrage-frame-selection ui-choice-state">{{
           !prefs.canUse(option.id, kind)
-            ? option.achievementId
-              ? '成就尚未解鎖'
-              : '抽卡或碎片兌換解鎖'
+            ? '抽卡或碎片兌換解鎖'
             : selected === option.id
               ? '✓ 使用中'
               : '套用外觀'

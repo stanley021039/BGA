@@ -1,0 +1,836 @@
+[
+  { "id": "basic-memorial", "slot": "tombstone", "label": "基本墓碑", "starter": true },
+  {
+    "id": "round-memorial",
+    "slot": "tombstone",
+    "label": "圓頂石碑・舊城晨霧",
+    "rarity": "common"
+  },
+  { "id": "vine-memorial", "slot": "tombstone", "label": "藤蔓碑・幽庭新生", "rarity": "common" },
+  { "id": "pixel-memorial", "slot": "tombstone", "label": "像素碑・凍結訊號", "rarity": "common" },
+  { "id": "crystal-memorial", "slot": "tombstone", "label": "晶簇碑・礦脈微光", "rarity": "rare" },
+  {
+    "id": "rune-memorial",
+    "slot": "tombstone",
+    "label": "英雄塔・英魂印記",
+    "rarity": "epic",
+    "art": "hero-tower"
+  },
+  { "id": "lantern-memorial", "slot": "tombstone", "label": "星燈碑・守夜星火", "rarity": "rare" },
+  { "id": "eclipse-memorial", "slot": "tombstone", "label": "月蝕碑・弦月遺夢", "rarity": "epic" },
+  {
+    "id": "glitch-memorial",
+    "slot": "tombstone",
+    "label": "古金字塔・遺砂古印",
+    "rarity": "epic",
+    "art": "golden-pyramid"
+  },
+  {
+    "id": "firmament-memorial",
+    "slot": "tombstone",
+    "label": "天穹碑・穹光之誓",
+    "rarity": "legendary"
+  },
+  {
+    "id": "throne-memorial",
+    "slot": "tombstone",
+    "label": "王座墓碑・赤冠登極",
+    "rarity": "legendary"
+  },
+  { "id": "starlit-steps", "slot": "trail", "label": "星屑足跡", "rarity": "common" },
+  { "id": "trail-cherry-blossom", "slot": "trail", "label": "櫻花・粉白落櫻", "rarity": "rare" },
+  {
+    "id": "trail-cherry-blossom-alt",
+    "label": "櫻花・晚櫻淡紫",
+    "variantOf": "trail-cherry-blossom"
+  },
+  {
+    "id": "trail-destruction-lightning",
+    "slot": "trail",
+    "label": "破壞閃電・朱紅黑芯",
+    "rarity": "epic"
+  },
+  {
+    "id": "trail-destruction-lightning-alt",
+    "label": "破壞閃電・曜黑金橙",
+    "variantOf": "trail-destruction-lightning"
+  },
+  { "id": "trail-frost", "slot": "trail", "label": "冰霜・凜冬初息", "rarity": "rare" },
+  { "id": "trail-frost-alt", "label": "冰霜・春雪未融", "variantOf": "trail-frost" },
+  { "id": "trail-rainbow", "slot": "trail", "label": "彩虹・雨後天橋", "rarity": "epic" },
+  { "id": "trail-rainbow-alt", "label": "彩虹・珠光柔彩", "variantOf": "trail-rainbow" },
+  { "id": "trail-glowing-runes", "slot": "trail", "label": "發光符文・日冕聖契", "rarity": "rare" },
+  {
+    "id": "trail-glowing-runes-alt",
+    "label": "發光符文・潮汐秘文",
+    "variantOf": "trail-glowing-runes"
+  },
+  { "id": "trail-galaxy", "slot": "trail", "label": "銀河・深空航跡", "rarity": "epic" },
+  { "id": "trail-galaxy-alt", "label": "銀河・晨星灑落", "variantOf": "trail-galaxy" },
+  { "id": "trail-sword-formation", "slot": "trail", "label": "劍陣・冷鋼青白", "rarity": "epic" },
+  {
+    "id": "trail-sword-formation-alt",
+    "label": "劍陣・朱紅鎏金",
+    "variantOf": "trail-sword-formation"
+  },
+  { "id": "trail-black-hole", "slot": "trail", "label": "黑洞・暗紅吸積環", "rarity": "legendary" },
+  { "id": "trail-black-hole-alt", "label": "黑洞・紫白吸積環", "variantOf": "trail-black-hole" },
+  {
+    "id": "trail-dragon-spine",
+    "slot": "trail",
+    "label": "龍脊流痕・燼脊裂光",
+    "rarity": "legendary"
+  },
+  {
+    "id": "trail-dragon-spine-alt",
+    "label": "龍脊流痕・深淵龍息",
+    "variantOf": "trail-dragon-spine"
+  },
+  {
+    "id": "night-wings",
+    "slot": "outfit",
+    "label": "暗夜之翼・墨羽",
+    "rarity": "epic",
+    "art": "back-wings",
+    "redeemOnly": true
+  },
+  {
+    "id": "night-wings-alt",
+    "label": "暗夜之翼・銀霧",
+    "variantOf": "night-wings",
+    "redeemOnly": true
+  },
+  {
+    "id": "light-matrix-wings",
+    "slot": "outfit",
+    "label": "光矩之翼・青脈",
+    "rarity": "epic",
+    "art": "back-wings",
+    "redeemOnly": true
+  },
+  {
+    "id": "light-matrix-wings-alt",
+    "label": "光矩之翼・琥珀迴路",
+    "variantOf": "light-matrix-wings",
+    "redeemOnly": true
+  },
+  { "id": "feather-wings", "slot": "outfit", "label": "晨光羽翼", "rarity": "epic" },
+  { "id": "golden-halo", "slot": "outfit", "label": "金環微光", "rarity": "rare" },
+  {
+    "id": "name-citizen",
+    "slot": "name",
+    "label": "其學御印",
+    "rarity": "legendary",
+    "redeemOnly": true,
+    "concealUntilOwned": true
+  },
+  {
+    "id": "scarab-wings",
+    "slot": "outfit",
+    "label": "聖甲蟲・翠脈翼",
+    "rarity": "legendary",
+    "characterId": "builtin:community-scarab"
+  },
+  {
+    "id": "title-citizen",
+    "slot": "title",
+    "label": "其學的子民",
+    "rarity": "legendary",
+    "art": "royal-gold",
+    "redeemOnly": true,
+    "concealUntilOwned": true
+  },
+  {
+    "id": "title-demon-general",
+    "slot": "title",
+    "label": "魔關羽",
+    "rarity": "legendary",
+    "art": "infernal",
+    "redeemOnly": true
+  },
+  {
+    "id": "title-raider",
+    "slot": "title",
+    "label": "口交惡徒",
+    "rarity": "rare",
+    "art": "infernal"
+  },
+  { "id": "title-kao", "slot": "title", "label": "高金生", "rarity": "common", "art": "ink" },
+  { "id": "title-night", "slot": "title", "label": "黑鬼", "rarity": "rare", "art": "ink" },
+  { "id": "title-ceramic", "slot": "title", "label": "白皮豬", "rarity": "common", "art": "pearl" },
+  {
+    "id": "title-conspirator",
+    "slot": "title",
+    "label": "中共同路人",
+    "rarity": "rare",
+    "art": "banner"
+  },
+  { "id": "title-bluebird", "slot": "title", "label": "青鳥", "rarity": "rare", "art": "sky" },
+  { "id": "title-grass", "slot": "title", "label": "小草", "rarity": "common", "art": "grove" },
+  { "id": "title-azure", "slot": "title", "label": "藍蛆", "rarity": "common", "art": "sky" },
+  { "id": "title-sealer", "slot": "title", "label": "封弊者", "rarity": "epic", "art": "moon" },
+  { "id": "title-bull", "slot": "title", "label": "少年股神", "rarity": "epic", "art": "imperial" },
+  { "id": "title-onii", "slot": "title", "label": "歐膩醬", "rarity": "rare", "art": "pearl" },
+  {
+    "id": "title-avocado",
+    "slot": "title",
+    "label": "酪梨守護者",
+    "rarity": "rare",
+    "art": "grove"
+  },
+  { "id": "title-sun", "slot": "title", "label": "日輪教主", "rarity": "epic", "art": "solar" },
+  { "id": "title-moon", "slot": "title", "label": "月光旅客", "rarity": "epic", "art": "moon" },
+  { "id": "title-adult", "slot": "title", "label": "初級大人", "rarity": "common", "art": "ink" },
+  { "id": "title-ugly", "slot": "title", "label": "醜男", "rarity": "common", "art": "ink" },
+  { "id": "title-otaku", "slot": "title", "label": "肥宅宅", "rarity": "common", "art": "pearl" },
+  { "id": "title-baton", "slot": "title", "label": "巨棒哥", "rarity": "rare", "art": "banner" },
+  { "id": "title-cat", "slot": "title", "label": "性感小野貓", "rarity": "rare", "art": "pearl" },
+  { "id": "night-walker", "slot": "title", "label": "夜行旅人", "rarity": "common" },
+  { "id": "moonlit-name", "slot": "name", "label": "月光描邊", "rarity": "rare" },
+  { "id": "sand-memorial", "label": "圓頂石碑・暖砂", "variantOf": "round-memorial" },
+  { "id": "autumn-memorial", "label": "藤蔓碑・秋紅", "variantOf": "vine-memorial" },
+  { "id": "honey-pixel-memorial", "label": "像素碑・蜜橙", "variantOf": "pixel-memorial" },
+  { "id": "amethyst-memorial", "label": "晶簇碑・紫晶", "variantOf": "crystal-memorial" },
+  { "id": "copper-rune-memorial", "label": "英雄塔・E", "variantOf": "rune-memorial" },
+  { "id": "moon-lantern-memorial", "label": "星燈碑・夜海孤星", "variantOf": "lantern-memorial" },
+  { "id": "copper-eclipse-memorial", "label": "月蝕碑・蝕月餘燼", "variantOf": "eclipse-memorial" },
+  { "id": "ember-glitch-memorial", "label": "古金字塔・沙海回聲", "variantOf": "glitch-memorial" },
+  {
+    "id": "dusk-firmament-memorial",
+    "label": "天穹碑・暮霄迴響",
+    "variantOf": "firmament-memorial"
+  },
+  { "id": "frost-throne-memorial", "label": "王座墓碑・霜冕無聲", "variantOf": "throne-memorial" },
+  { "id": "embers-steps", "label": "餘燼足跡", "variantOf": "starlit-steps" },
+  { "id": "twilight-wings", "label": "暮紫羽翼", "variantOf": "feather-wings" },
+  { "id": "lunar-halo", "label": "銀月光環", "variantOf": "golden-halo" },
+  { "id": "amber-scarab-wings", "label": "聖甲蟲・琥珀翼", "variantOf": "scarab-wings" },
+  { "id": "dawn-walker", "label": "曙光旅人", "variantOf": "night-walker" },
+  { "id": "sunlit-name", "label": "曙光描邊", "variantOf": "moonlit-name" },
+  {
+    "id": "mount-01",
+    "slot": "mount",
+    "label": "蓋歐卡・深海藍珊瑚",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "air"
+  },
+  {
+    "id": "mount-01-alt",
+    "label": "蓋歐卡・冰白翡翠",
+    "variantOf": "mount-01"
+  },
+  {
+    "id": "mount-04",
+    "slot": "mount",
+    "label": "天空龍・赭紅炭黑",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "air"
+  },
+  {
+    "id": "mount-04-alt",
+    "label": "天空龍・深紫銀",
+    "variantOf": "mount-04"
+  },
+  {
+    "id": "mount-16",
+    "slot": "mount",
+    "label": "萊希拉姆・月白暖金",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "air"
+  },
+  {
+    "id": "mount-16-alt",
+    "label": "萊希拉姆・冰灰青銀",
+    "variantOf": "mount-16"
+  },
+  {
+    "id": "mount-25",
+    "slot": "mount",
+    "label": "哲爾尼亞斯・黑炭鈷藍象牙角",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "air"
+  },
+  {
+    "id": "mount-25-alt",
+    "label": "哲爾尼亞斯・墨綠青玉琥珀角",
+    "variantOf": "mount-25"
+  },
+  {
+    "id": "mount-02",
+    "redeemOnly": true,
+    "slot": "mount",
+    "label": "何龜・苔綠岩殼",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-02-alt",
+    "redeemOnly": true,
+    "label": "何龜・赤褐陶殼",
+    "variantOf": "mount-02"
+  },
+  {
+    "id": "mount-15",
+    "slot": "mount",
+    "label": "史萊姆・果凍青綠",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-15-alt",
+    "label": "史萊姆・葡萄紫",
+    "variantOf": "mount-15"
+  },
+  {
+    "id": "mount-34",
+    "slot": "mount",
+    "label": "湊企鵝・黑背奶黃腹",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-34-alt",
+    "label": "湊企鵝・霧藍奶白",
+    "variantOf": "mount-34"
+  },
+  {
+    "id": "mount-35",
+    "slot": "mount",
+    "label": "白博美・雪白奶油",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-35-alt",
+    "label": "白博美・淺杏粉",
+    "variantOf": "mount-35"
+  },
+  {
+    "id": "mount-03",
+    "slot": "mount",
+    "label": "自由鋼彈・霜白鈷藍",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-03-alt",
+    "label": "自由鋼彈・石墨金紅",
+    "variantOf": "mount-03"
+  },
+  {
+    "id": "mount-23",
+    "slot": "mount",
+    "label": "紅蓮螺巖・漆亮紅甲金飾",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-23-alt",
+    "label": "紅蓮螺巖・深藍黃銅青焰",
+    "variantOf": "mount-23"
+  },
+  {
+    "id": "mount-45",
+    "slot": "mount",
+    "label": "科加斯・暗紅紫黑",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-45-alt",
+    "label": "科加斯・骨白暗紅",
+    "variantOf": "mount-45"
+  },
+  {
+    "id": "mount-47",
+    "slot": "mount",
+    "label": "赫克林・藍綠黑",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-47-alt",
+    "label": "赫克林・霜黑紫焰",
+    "variantOf": "mount-47"
+  },
+  {
+    "id": "mount-05",
+    "slot": "mount",
+    "label": "赤兔馬・赤栗銅甲",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-05-alt",
+    "label": "赤兔馬・墨黑青銅",
+    "variantOf": "mount-05"
+  },
+  {
+    "id": "mount-08",
+    "slot": "mount",
+    "label": "棉花糖・奶白淺粉",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-08-alt",
+    "label": "棉花糖・薄荷粉紫",
+    "variantOf": "mount-08"
+  },
+  {
+    "id": "mount-09",
+    "slot": "mount",
+    "label": "龍貓・灰毛淡腹",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-09-alt",
+    "label": "龍貓・藍灰雪毛",
+    "variantOf": "mount-09"
+  },
+  {
+    "id": "mount-32",
+    "slot": "mount",
+    "label": "走路菇・焦糖橘傘",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-32-alt",
+    "label": "走路菇・藍紫斑點",
+    "variantOf": "mount-32"
+  },
+  {
+    "id": "mount-06",
+    "slot": "mount",
+    "label": "沒牙・墨黑藍翼膜",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-06-alt",
+    "label": "沒牙・石灰青翼膜",
+    "variantOf": "mount-06"
+  },
+  {
+    "id": "mount-07",
+    "slot": "mount",
+    "label": "F16・霧灰藍紋",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-07-alt",
+    "label": "F16・砂白橙紋",
+    "variantOf": "mount-07"
+  },
+  {
+    "id": "mount-18",
+    "slot": "mount",
+    "label": "金色疋殺地藏・古金紅銅",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-18-alt",
+    "label": "金色疋殺地藏・白金黛紫",
+    "variantOf": "mount-18"
+  },
+  {
+    "id": "mount-22",
+    "slot": "mount",
+    "label": "天女獸・米白金翼",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-22-alt",
+    "label": "天女獸・霧紫銀翼",
+    "variantOf": "mount-22"
+  },
+  {
+    "id": "mount-10",
+    "slot": "mount",
+    "label": "天竺鼠車車・茶白分色",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "wheel"
+  },
+  {
+    "id": "mount-10-alt",
+    "label": "天竺鼠車車・黑糖奶茶",
+    "variantOf": "mount-10"
+  },
+  {
+    "id": "mount-11",
+    "slot": "mount",
+    "label": "勁戰・珍珠白藍",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "wheel"
+  },
+  {
+    "id": "mount-11-alt",
+    "label": "勁戰・消光黑橘",
+    "variantOf": "mount-11"
+  },
+  {
+    "id": "mount-12",
+    "slot": "mount",
+    "label": "AE86・白車黑下裙",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "wheel"
+  },
+  {
+    "id": "mount-12-alt",
+    "label": "AE86・深綠奶油",
+    "variantOf": "mount-12"
+  },
+  {
+    "id": "mount-13",
+    "slot": "mount",
+    "label": "坦克車・苔綠鉚釘",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "wheel"
+  },
+  {
+    "id": "mount-13-alt",
+    "label": "坦克車・沙色鋼板",
+    "variantOf": "mount-13"
+  },
+  {
+    "id": "mount-14",
+    "slot": "mount",
+    "label": "噗哈哈哈・胡桃赤繩",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "air"
+  },
+  {
+    "id": "mount-14-alt",
+    "label": "噗哈哈哈・白樺紫繩",
+    "variantOf": "mount-14"
+  },
+  {
+    "id": "mount-42",
+    "slot": "mount",
+    "label": "觔斗雲・奶白金邊",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-42-alt",
+    "label": "觔斗雲・暮紫霜藍",
+    "variantOf": "mount-42"
+  },
+  {
+    "id": "mount-44",
+    "slot": "mount",
+    "label": "野火幫飛行滑板・銅綠青焰",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-44-alt",
+    "label": "野火幫飛行滑板・鐵紫琥珀板",
+    "variantOf": "mount-44"
+  },
+  {
+    "id": "mount-46",
+    "slot": "mount",
+    "label": "吉茵珂絲改造的火箭坐騎・粉藍鉚板",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "air"
+  },
+  {
+    "id": "mount-46-alt",
+    "label": "吉茵珂絲改造的火箭坐騎・墨紫黃綠",
+    "variantOf": "mount-46"
+  },
+  {
+    "id": "mount-17",
+    "slot": "mount",
+    "label": "八尾・深栗藍環",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-17-alt",
+    "label": "八尾・玄黑金環",
+    "variantOf": "mount-17"
+  },
+  {
+    "id": "mount-20",
+    "slot": "mount",
+    "label": "大虛・骨白黑斗篷",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-20-alt",
+    "label": "大虛・深鐵灰蒼藍",
+    "variantOf": "mount-20"
+  },
+  {
+    "id": "mount-21",
+    "slot": "mount",
+    "label": "車力巨人・岩灰鐵褐",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-21-alt",
+    "label": "車力巨人・沙黃墨綠",
+    "variantOf": "mount-21"
+  },
+  {
+    "id": "mount-24",
+    "slot": "mount",
+    "label": "Berserker・火山灰古銅",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-24-alt",
+    "label": "Berserker・暗紅赤鐵",
+    "variantOf": "mount-24"
+  },
+  {
+    "id": "mount-19",
+    "slot": "mount",
+    "label": "鋼鐵浩克・紅金重甲",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-19-alt",
+    "label": "鋼鐵浩克・曜黑電藍",
+    "variantOf": "mount-19"
+  },
+  {
+    "id": "mount-26",
+    "slot": "mount",
+    "label": "金古橋・淡香檳銀金",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-26-alt",
+    "label": "金古橋・鋼藍冷銀",
+    "variantOf": "mount-26"
+  },
+  {
+    "id": "mount-28",
+    "slot": "mount",
+    "label": "雙輪甲騎兵・深藍銀殼",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-28-alt",
+    "label": "雙輪甲騎兵・白銀金邊",
+    "variantOf": "mount-28"
+  },
+  {
+    "id": "mount-36",
+    "slot": "mount",
+    "label": "獸人的奇異載具・工業黃甲",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-36-alt",
+    "label": "獸人的奇異載具・黑鐵砂黃",
+    "variantOf": "mount-36"
+  },
+  {
+    "id": "mount-27",
+    "slot": "mount",
+    "label": "牙吠伊卡洛斯・赤紅核心白金翼",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-27-alt",
+    "label": "牙吠伊卡洛斯・深紅玄鐵",
+    "variantOf": "mount-27"
+  },
+  {
+    "id": "mount-37",
+    "slot": "mount",
+    "label": "UFO・銀綠圓盤",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-37-alt",
+    "label": "UFO・黑紫圓盤",
+    "variantOf": "mount-37"
+  },
+  {
+    "id": "mount-38",
+    "slot": "mount",
+    "label": "土星執政官・烏金橘光",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-38-alt",
+    "label": "土星執政官・墨綠霜鋼",
+    "variantOf": "mount-38"
+  },
+  {
+    "id": "mount-43",
+    "slot": "mount",
+    "label": "威朗普・雪白藍絨",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-43-alt",
+    "label": "威朗普・暖灰琥珀",
+    "variantOf": "mount-43"
+  },
+  {
+    "id": "mount-29",
+    "slot": "mount",
+    "label": "皮古蒙・紅刺象牙爪",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-29-alt",
+    "label": "皮古蒙・青苔石皮",
+    "variantOf": "mount-29"
+  },
+  {
+    "id": "mount-30",
+    "slot": "mount",
+    "label": "瑪阿阿・桃粉奶油腹",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-30-alt",
+    "label": "瑪阿阿・灰紫淺奶油",
+    "variantOf": "mount-30"
+  },
+  {
+    "id": "mount-31",
+    "slot": "mount",
+    "label": "米蒂・淡粉奶白",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-31-alt",
+    "label": "米蒂・霧灰藍紫",
+    "variantOf": "mount-31"
+  },
+  {
+    "id": "mount-33",
+    "slot": "mount",
+    "label": "寶箱怪・深木古銅",
+    "rarity": "rare",
+    "speedPercent": 10,
+    "form": "ground"
+  },
+  {
+    "id": "mount-33-alt",
+    "label": "寶箱怪・黑漆青銀",
+    "variantOf": "mount-33"
+  },
+  {
+    "id": "mount-39",
+    "slot": "mount",
+    "label": "蝙蝠車・曜黑冷藍",
+    "rarity": "epic",
+    "speedPercent": 15,
+    "form": "ground"
+  },
+  {
+    "id": "mount-39-alt",
+    "label": "蝙蝠車・炭灰赤紅",
+    "variantOf": "mount-39"
+  },
+  {
+    "id": "mount-40",
+    "slot": "mount",
+    "label": "宇宙滑板・午夜藍星屑",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-40-alt",
+    "label": "宇宙滑板・橘紅彗星",
+    "variantOf": "mount-40"
+  },
+  {
+    "id": "mount-41",
+    "slot": "mount",
+    "label": "霍金的輪椅・石墨銀藍",
+    "rarity": "common",
+    "speedPercent": 5,
+    "form": "ground"
+  },
+  {
+    "id": "mount-41-alt",
+    "label": "霍金的輪椅・象牙白綠",
+    "variantOf": "mount-41"
+  },
+  {
+    "id": "mount-48",
+    "slot": "mount",
+    "label": "巨神兵・深鋼藍・紅眼",
+    "rarity": "legendary",
+    "speedPercent": 20,
+    "form": "heavy"
+  },
+  {
+    "id": "mount-48-alt",
+    "label": "巨神兵・曜黑・紫光・金眼",
+    "variantOf": "mount-48"
+  }
+]

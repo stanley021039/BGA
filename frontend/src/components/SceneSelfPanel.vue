@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import RandomLoadoutField from './RandomLoadoutField.vue';
+import LoadoutEffectOptions from './LoadoutEffectOptions.vue';
 import { useRandomLockStore } from '../stores/random-locks';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
@@ -16,16 +17,21 @@ import {
   isFreeEntrance,
   setEntranceEffect,
 } from '../services/entrance-effects';
-import { entranceEffectGroups, orderedAttackEffects } from '../services/effect-variants';
+import { attackEffectGroups, entranceEffectGroups } from '../services/effect-variants';
 import { randomAttacks, randomEntrance } from '../services/random-effects';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
+import SceneSelfAppearance from './SceneSelfAppearance.vue';
+import UiField from './UiField.vue';
 import UiPanel from './UiPanel.vue';
 import UiButton from './UiButton.vue';
 import StatusSlot from './StatusSlot.vue';
 const props = defineProps<{ locked?: boolean }>();
 type Settings = { q: string; w: string; e: string; r: string; entrance: string };
 const emit = defineEmits<{ trainingSettings: [settings: Settings] }>();
+const appearance = ref<InstanceType<typeof SceneSelfAppearance> | null>(null);
+const attackSearch = ref(''),
+  entranceSearch = ref('');
 const training =
   location.pathname === '/arena' && new URLSearchParams(location.search).has('training');
 const prefs = useRandomLockStore();
@@ -106,6 +112,7 @@ function randomize() {
       locks.value.includes('entrance'),
     ),
   };
+  void save();
 }
 async function save() {
   if (disabled.value) return;
@@ -122,9 +129,12 @@ async function save() {
       emit('trainingSettings', { ...form.value });
       await lobby.sync();
     } else {
-      await store.chooseAll({ q: form.value.q, w: form.value.w, e: form.value.e, r: form.value.r });
+      const { q, w, e, r } = form.value;
+      if (attackSlots.some((slot) => store.loadout[slot] !== form.value[slot]))
+        await store.chooseAll({ q, w, e, r });
       if (controller.signal.aborted) return;
-      if (store.message) throw Error(store.message);
+      if (store.message && attackSlots.some((slot) => store.loadout[slot] !== form.value[slot]))
+        throw Error(store.message);
       setEntranceEffect(form.value.entrance);
     }
     if (!controller.signal.aborted) saved.value = true;
@@ -146,104 +156,169 @@ function retry() {
 <template>
   <div class="scene-self-settings">
     <p v-if="locked">對戰中不能更換自己的招式與進場，請在對戰結束後調整。</p>
-    <UiPanel title="自己的招式" density="compact">
-      <div class="scene-self-fields">
-        <RandomLoadoutField
-          v-for="slot in attackSlots"
-          :key="slot"
-          :class="{ 'scene-self-wide': slot === 'r' }"
-          :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-          :selected-label="attackLabel(form[slot])"
-          v-model="form[slot]"
-          :locked="locks.includes(slot)"
-          @toggle-lock="prefs.toggle(slot, training)"
+    <div class="scene-self-main">
+      <UiPanel title="招式" density="compact" class="scene-self-attacks">
+        <UiField v-model="attackSearch" label="搜尋招式" :disabled="disabled" />
+        <div class="scene-self-fields">
+          <RandomLoadoutField
+            v-for="slot in attackSlots"
+            :key="slot"
+            :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
+            :selected-label="attackLabel(form[slot])"
+            v-model="form[slot]"
+            :locked="locks.includes(slot)"
+            @toggle-lock="prefs.toggle(slot, training)"
+            :disabled="disabled"
+            @update:model-value="save()"
+          >
+            <option v-if="slot === 'w' || (!training && slot === 'r')" value="">未裝備</option>
+            <LoadoutEffectOptions
+              :groups="attackEffectGroups"
+              :query="attackSearch"
+              :selected="form[slot]"
+              :allowed="(id) => fitsAttackSlot(slot, id) && attackAllowed(id)"
+              :unavailable="(id) => attackAlreadyEquipped(form, slot, id)"
+            />
+          </RandomLoadoutField>
+        </div>
+        <div class="scene-self-footer">
+          <div class="scene-self-save">
+            <div class="scene-self-actions">
+              <UiButton
+                label="隨機配招與進場"
+                :disabled="
+                  disabled ||
+                  (attackSlots.every((slot) => locks.includes(slot)) && locks.includes('entrance'))
+                "
+                @click="randomize"
+              />
+              <UiButton
+                label="隨機外觀"
+                :disabled="disabled || !appearance?.canRandomize"
+                @click="appearance?.randomize()"
+              />
+            </div>
+            <StatusSlot
+              :message="
+                error || (loading ? '正在讀取自己的設定…' : saved ? '已套用配招與進場' : '')
+              "
+              :error="!!error"
+              :persistent="loading || !!error"
+            />
+            <UiButton
+              v-if="error"
+              label="重試"
+              :disabled="loading || pending || locked"
+              @click="retry"
+            />
+          </div>
+        </div>
+      </UiPanel>
+
+      <div class="scene-self-middle"
+        ><UiPanel title="進場" density="compact" class="scene-self-entry">
+          <div class="scene-self-entrance">
+            <UiField v-model="entranceSearch" label="搜尋進場" :disabled="disabled" />
+            <RandomLoadoutField
+              label="進場特效"
+              :selected-label="entranceEffects.find((e) => e.id === form.entrance)?.label"
+              v-model="form.entrance"
+              :locked="locks.includes('entrance')"
+              @toggle-lock="prefs.toggle('entrance', training)"
+              :disabled="disabled"
+              @update:model-value="save()"
+            >
+              <LoadoutEffectOptions
+                :groups="entranceEffectGroups"
+                :query="entranceSearch"
+                :selected="form.entrance"
+                :allowed="entranceAllowed"
+              />
+            </RandomLoadoutField>
+          </div>
+        </UiPanel>
+        <slot name="boss-control"
+      /></div>
+      <UiPanel title="角色外觀" density="compact" class="scene-self-appearance">
+        <SceneSelfAppearance
+          ref="appearance"
           :disabled="disabled"
-          @update:model-value="saved = false"
-        >
-          <option v-if="slot === 'w' || (!training && slot === 'r')" value="">未裝備</option>
-          <option
-            v-for="effect in orderedAttackEffects.filter(
-              (e) => fitsAttackSlot(slot, e.id) && attackAllowed(e.id),
-            )"
-            :key="effect.id"
-            :value="effect.id"
-            :disabled="attackAlreadyEquipped(form, slot, effect.id)"
-            >{{ effect.label }}</option
-          >
-        </RandomLoadoutField>
-      </div>
-    </UiPanel>
-    <UiPanel title="自己的進場" density="compact">
-      <RandomLoadoutField
-        label="進場特效"
-        :selected-label="entranceEffects.find((e) => e.id === form.entrance)?.label"
-        v-model="form.entrance"
-        :locked="locks.includes('entrance')"
-        @toggle-lock="prefs.toggle('entrance', training)"
-        :disabled="disabled"
-        @update:model-value="saved = false"
-      >
-        <optgroup
-          v-for="group in entranceEffectGroups.filter((g) =>
-            g.versions.some((e) => entranceAllowed(e.id)),
-          )"
-          :key="group.original.id"
-          :label="group.original.label"
-        >
-          <option
-            v-for="effect in group.versions.filter((e) => entranceAllowed(e.id))"
-            :key="effect.id"
-            :value="effect.id"
-            >{{ effect.label }}</option
-          >
-        </optgroup>
-      </RandomLoadoutField>
-    </UiPanel>
-    <div class="scene-self-actions">
-      <UiButton
-        label="隨機配招與進場"
-        :disabled="
-          disabled ||
-          (attackSlots.every((slot) => locks.includes(slot)) && locks.includes('entrance'))
-        "
-        @click="randomize"
-      />
-      <UiButton
-        label="儲存自己的設定"
-        variant="primary"
-        :disabled="!loaded || loading || locked || !!error || store.pending"
-        :pending="pending"
-        @click="save"
-      />
+          :locks="locks"
+          @toggle-lock="prefs.toggle($event, training)"
+        />
+      </UiPanel>
     </div>
-    <StatusSlot
-      :message="error || (loading ? '正在讀取自己的設定…' : saved ? '自己的設定已儲存' : '')"
-      :error="!!error"
-      :persistent="loading || !!error"
-    />
-    <UiButton v-if="error" label="重試" :disabled="loading || pending || locked" @click="retry" />
   </div>
 </template>
 <style scoped>
 .scene-self-settings,
-.scene-self-fields {
+.scene-self-main,
+.scene-self-fields,
+.scene-self-middle,
+.scene-self-entrance {
   display: grid;
   gap: var(--stitch-space-20);
 }
 .scene-self-settings {
   container-type: inline-size;
 }
+.scene-self-appearance {
+  container: scene-self-appearance / inline-size;
+}
+.scene-self-attacks {
+  container: scene-self-attacks / inline-size;
+}
+.scene-self-entry {
+  container: scene-self-entry / inline-size;
+}
+.scene-self-fields,
+.scene-self-footer {
+  align-items: start;
+}
+.scene-self-middle {
+  align-content: start;
+}
+.scene-self-footer,
+.scene-self-save {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--stitch-space-12);
+}
+.scene-self-save {
+  justify-items: start;
+}
 .scene-self-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-start;
   gap: var(--stitch-space-16);
 }
-.scene-self-wide {
-  grid-column: 1 / -1;
+@container (min-width: 630px) {
+  .scene-self-main {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  .scene-self-appearance {
+    grid-column: 1 / -1;
+  }
 }
-@container (min-width:360px) {
+@container (min-width: 960px) {
+  .scene-self-main {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 2.75fr) minmax(0, 4.5fr);
+  }
+  .scene-self-appearance {
+    grid-column: auto;
+  }
+}
+@container scene-self-attacks (min-width: 21rem) {
   .scene-self-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container scene-self-entry (min-width: 26rem) {
+  .scene-self-entrance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
 </style>

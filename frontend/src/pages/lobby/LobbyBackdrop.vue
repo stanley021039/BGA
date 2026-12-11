@@ -39,6 +39,7 @@ import LobbyAttackLayer from './LobbyAttackLayer.vue';
 import BossArrivalNotice from '../../components/BossArrivalNotice.vue';
 import BossHealthHud from '../../components/BossHealthHud.vue';
 import LobbyBackgroundArt from '../../components/LobbyBackgroundArt.vue';
+import SceneOnlinePlayers from '../../components/SceneOnlinePlayers.vue';
 import SceneEdgeControls from '../../components/SceneEdgeControls.vue';
 import type { SceneEdge } from '../../engines/scene-path.js';
 import LobbyBarrage from './LobbyBarrage.vue';
@@ -418,6 +419,19 @@ async function openChat() {
 defineExpose({ openChat });
 </script>
 <template>
+  <SceneOnlinePlayers
+    :enabled="sceneEnabled && !!ownVisitor"
+    :stage="stage"
+    :self-id="sceneSnapshot?.selfId"
+    :players="
+      (sceneSnapshot?.visitors || []).filter(
+        (visitor) =>
+          !visitor.id.includes(':clone:') &&
+          !visitor.id.startsWith('scene-bot:') &&
+          (!visitor.bossId || visitor.controlledBoss),
+      )
+    "
+  />
   <SceneEdgeControls
     :visitor="ownVisitor"
     :enabled="sceneEnabled && !arenaWarmup && !expanded"
@@ -468,8 +482,8 @@ defineExpose({ openChat });
       "
       :aria-keyshortcuts="
         lobby.snapshot?.visitors.some((v) => v.id === lobby.snapshot?.selfId && v.controlledBoss)
-          ? 'Q W E R'
-          : 'Q W E R C'
+          ? 'Q W E R Alt Tab'
+          : 'Q W E R C Alt Tab'
       "
       data-ping-anchor="lobby-stage"
       :aria-busy="!lobby.connected"

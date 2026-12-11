@@ -101,7 +101,7 @@ test('shatter cue follows each real sphere reveal, stops charge and cleans the o
     h.advance(remaining - 1);
     assert.equal(h.played.length, 1);
     h.advance(1);
-    assert.equal(h.played.at(-1).cue, 'combat-shatter');
+    assert.equal(h.played.at(-1).cue, 'boss-shatter');
     assert.equal(h.stopped[0], h.played[0]);
     h.advance(900);
     assert.equal(h.timers.size, 0);
@@ -114,7 +114,7 @@ test('recovered transforms wait only remaining time; cancelled, hidden and late 
   h.scope.transform('mutalith', 2, 400);
   assert.equal(h.played.length, 0);
   h.advance(400);
-  assert.equal(h.played[0].cue, 'combat-shatter');
+  assert.equal(h.played[0].cue, 'boss-shatter');
   for (const reason of ['stop', 'hidden', 'pagehide', 'late']) {
     const f = fixture(),
       stop = f.scope.transform('mutalith', 2, 1188);
@@ -125,7 +125,7 @@ test('recovered transforms wait only remaining time; cancelled, hidden and late 
     }
     if (reason === 'pagehide') f.fire('w:pagehide');
     f.advance(reason === 'late' ? 1400 : 1188, reason === 'late');
-    assert.equal(f.played.filter((c) => c.cue === 'combat-shatter').length, 0);
+    assert.equal(f.played.filter((c) => c.cue === 'boss-shatter').length, 0);
     assert.equal(f.timers.size, 0);
   }
 });
@@ -168,5 +168,5 @@ test('sealed fusion stays quiet while the cards assemble and shatters on the del
   h.advance(1187);
   assert.equal(h.played.length, 1);
   h.advance(1);
-  assert.equal(h.played[1].cue, 'combat-shatter');
+  assert.equal(h.played[1].cue, 'boss-shatter');
 });

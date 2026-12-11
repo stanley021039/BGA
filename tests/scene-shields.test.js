@@ -97,6 +97,7 @@ for (const effect of ['shield', 'sphere'])
       lobby.view(b);
       const defensive = { slot: 'q', effect, aspectRatio: 1.6, requestId: 'shield-cast-001' };
       lobby.attack(b, defensive);
+      if (effect === 'shield') now += 2000;
       const offense = { slot: 'q', effect: 'beam', aspectRatio: 1.6, requestId: 'shield-hit-001' };
       const event = lobby.attack(a, offense).attacks.at(-1);
       assert.equal(event.damage, 0, 'no damage before beam arrival');
@@ -143,6 +144,7 @@ for (const effect of ['shield', 'sphere'])
         { action: 'attack', slot: 'q', aspectRatio: 1.6, requestId: 'room-shield-001' },
         effect,
       );
+      if (effect === 'shield') now += 2000;
       space.move(
         room,
         'a',
@@ -165,23 +167,29 @@ for (const effect of ['shield', 'sphere'])
 
 test('both shields, hero landing and Excalibur publish their visual lifetime to other players', () => {
   const combat = createSceneCombat(() => 0.5);
-  for (const [effect, full, total] of [
-    ['shield', 2000, 4000],
-    ['sphere', 2000, 5000],
-    ['gate_of_heroes', 2000, 5000],
-    ['excalibur', 4000, 4000],
+  for (const [effect, startup, full, total] of [
+    ['shield', 2000, 2000, 6000],
+    ['sphere', 0, 2000, 5000],
+    ['gate_of_heroes', 0, 2000, 5000],
+    ['excalibur', 0, 4000, 4000],
   ]) {
     const actor = { health: undefined, x: 0, y: 0 };
     combat.advance(actor, 100);
     if (effect === 'shield' || effect === 'sphere') combat.protect(actor, 100, effect);
     else combat.cast(actor, effect, 100);
+    if (startup) {
+      const shield = combat.view(actor, true);
+      assert.equal(shield.guardFullMs, 0);
+      assert.equal(shield.shieldHealth, actor.maxHealth / 10);
+      combat.advance(actor, 100 + startup);
+    }
     const view = combat.view(actor);
     assert.equal(view.guardFullMs, full, effect);
-    assert.equal(view.guardMs, total, effect);
+    assert.equal(view.guardMs, total - startup, effect);
     assert.equal(view.combatStatus, undefined, effect);
-    combat.advance(actor, 100 + full);
+    combat.advance(actor, 100 + startup + full);
     assert.equal(combat.view(actor).guardFullMs, 0, effect);
-    assert.equal(combat.view(actor).guardMs, total - full, effect);
+    assert.equal(combat.view(actor).guardMs, total - startup - full, effect);
     combat.advance(actor, 100 + total);
     assert.equal(combat.view(actor).guardMs, 0, effect);
   }

@@ -129,6 +129,7 @@ async function mount({ training = false, locked = false, loadFails = false } = {
       if (id.endsWith('effect-variants'))
         return {
           orderedAttackEffects: effects,
+          matchesEffectName: () => true,
           entranceEffectGroups: entranceEffects.map((e) => ({ original: e, versions: [e] })),
         };
       if (id.endsWith('random-effects'))
@@ -215,7 +216,7 @@ async function mount({ training = false, locked = false, loadFails = false } = {
     },
   };
 }
-test('personal choices only include owned items, and saving persists attacks then entrance', async () => {
+test('personal choices only include owned items, and randomize applies attacks and entrance immediately', async () => {
   const c = await mount();
   try {
     assert.equal(
@@ -223,16 +224,12 @@ test('personal choices only include owned items, and saving persists attacks the
       false,
     );
     await c.click('隨機配招與進場');
-    assert.equal(
-      c.calls.some((e) => e.save),
-      false,
-      'randomize edits the form before explicit save',
-    );
-    await c.click('儲存自己的設定');
+    assert.ok(c.calls.some((e) => e.save));
+    assert.ok(!c.host.textContent.includes('儲存自己的設定'));
     assert.equal(c.store.loadout.q, 'beam');
     assert.equal(c.store.loadout.r, 'ultimate');
     assert.equal(c.entrance.value, 'portal');
-    assert.match(c.host.textContent, /已儲存/);
+    assert.match(c.host.textContent, /已套用配招與進場/);
   } finally {
     c.close();
   }
@@ -240,9 +237,8 @@ test('personal choices only include owned items, and saving persists attacks the
 test('failed attack saves never apply entrance; retry preserves the chosen form', async () => {
   const c = await mount();
   try {
-    await c.click('隨機配招與進場');
     c.failSave(true);
-    await c.click('儲存自己的設定');
+    await c.click('隨機配招與進場');
     assert.equal(c.entrance.value, 'classic');
     assert.match(c.host.textContent, /儲存失敗/);
     c.failSave(false);
@@ -255,7 +251,7 @@ test('failed attack saves never apply entrance; retry preserves the chosen form'
 test('failed initial reads can be retried without saving unverified ownership', async () => {
   const c = await mount({ loadFails: true });
   try {
-    await c.click('儲存自己的設定');
+    await c.click('隨機配招與進場');
     assert.equal(
       c.calls.some((e) => e.save),
       false,
@@ -280,7 +276,7 @@ test('explicit lock and an active arena match disable all personal mutations', a
         await c.flush();
       }
       assert.ok([...c.host.querySelectorAll('select,button')].every((e) => e.disabled));
-      await c.click('儲存自己的設定');
+      await c.click('隨機配招與進場');
       assert.equal(
         c.calls.some((e) => e.save),
         false,
@@ -293,7 +289,7 @@ test('explicit lock and an active arena match disable all personal mutations', a
 test('training saves use the isolated endpoint, notify the parent and never alter the global loadout', async () => {
   const c = await mount({ training: true });
   try {
-    await c.click('儲存自己的設定');
+    await c.click('隨機配招與進場');
     const post = c.calls.find((e) => e.options?.method === 'POST');
     assert.equal(post.url, '/api/lobby/training?training=1');
     assert.equal(post.options.body.action, 'settings');

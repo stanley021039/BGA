@@ -8,7 +8,8 @@ let MotionPolicy;
     animations = new Set();
   const defaults = { enabled: true, barrages: true };
   let prefs = { ...defaults },
-    visibilityEpoch = 0;
+    visibilityEpoch = 0,
+    pageSuspended = false;
   function read() {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -25,7 +26,7 @@ let MotionPolicy;
   }
   prefs = read();
   const get = () => ({ ...prefs, reduced: !!media?.matches });
-  const allowsMotion = () => prefs.enabled && !media?.matches && !document.hidden;
+  const allowsMotion = () => prefs.enabled && !media?.matches && !document.hidden && !pageSuspended;
   function cancelAll() {
     for (const animation of animations) {
       try {
@@ -231,7 +232,15 @@ let MotionPolicy;
     visibilityEpoch++;
     notify();
   });
-  window.addEventListener('pagehide', cancelAll);
+  window.addEventListener('pagehide', () => {
+    pageSuspended = true;
+    visibilityEpoch++;
+    notify();
+  });
+  window.addEventListener('pageshow', () => {
+    pageSuspended = false;
+    notify();
+  });
   MotionPolicy = {
     get,
     set,

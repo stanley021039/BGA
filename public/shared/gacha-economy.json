@@ -1,8 +1,10 @@
 {
-  "dailyCoins": 1000,
-  "dailyLoginBonuses": [0, 0, 500, 0, 1000],
-  "matchCoins": 300,
-  "winnerCoins": 200,
+  "dailyCoins": 2000,
+  "dailyLoginBonuses": [0, 0, 1000, 0, 2000],
+  "matchCoins": 1000,
+  "winnerCoins": 500,
+  "streakCoins": 200,
+  "allPoolWeights": { "common": 60, "rare": 25, "epic": 10, "legendary": 5 },
   "bonusInterval": 50,
   "bonusPercent": { "common": 1, "rare": 4, "epic": 55, "legendary": 40 },
   "exchangeCosts": { "common": 40, "rare": 160, "epic": 320, "legendary": 560 }

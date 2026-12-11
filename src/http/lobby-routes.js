@@ -15,7 +15,7 @@ function createLobbyHandlers({
   characterMedia,
 }) {
   function view(user, entrance) {
-    if (!entranceAllowed(user, entrance)) entrance = 'classic';
+    if (entrance != null && !entranceAllowed(user, entrance)) entrance = 'classic';
     return withLobbyMedia(user, lobby.view(user, { entrance }));
   }
   function arena(user, data) {

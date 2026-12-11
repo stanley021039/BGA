@@ -5,6 +5,14 @@ import BearCompanion from '../../components/BearCompanion.vue';
 import BarrageFrames from '../../engines/barrage-frames.js';
 
 import SceneHealth from '../../components/SceneHealth.vue';
+import SceneWalkRibbon from '../../components/SceneWalkRibbon.vue';
+import SceneCosmeticArt from '../../components/SceneCosmeticArt.vue';
+import { cosmetic } from '../../contracts/scene-cosmetics';
+import SceneTitleArt from '../../components/SceneTitleArt.vue';
+import SceneWingArt from '../../components/SceneWingArt.vue';
+import SceneMountArt from '../../components/SceneMountArt.vue';
+import SceneNameplate from '../../components/SceneNameplate.vue';
+import { motionAllowed, watchMotionCancellation } from '../../services/motion-lifetime.js';
 import SummonArtwork from '../../components/SummonArtwork.vue';
 import { sceneWalkWithSpeed } from '../../engines/scene-path.js';
 import { interpolateSceneVisitor } from '../../services/scene-interpolation';
@@ -71,6 +79,110 @@ const shortName = computed(() => {
 const prefs = usePreferencesStore(),
   hasSpeech = computed(() => !!props.message || !!props.visitor.emote),
   still = computed(() => prefs.motion?.enabled === false || prefs.motion?.reduced === true);
+const outfit = computed(() => cosmetic(props.visitor.cosmetics?.outfit));
+const wing = computed(() =>
+  outfit.value?.art === 'back-wings' && (!props.visitor.bossId || props.visitor.bossDisguised)
+    ? outfit.value
+    : undefined,
+);
+const mount = computed(() =>
+  props.visitor.bossId && !props.visitor.bossDisguised
+    ? undefined
+    : cosmetic(props.visitor.cosmetics?.mount),
+);
+const avatarImage = computed(() =>
+  sizedImage(props.visitor.emote?.image || props.visitor.image, 128),
+);
+const title = computed(() => cosmetic(props.visitor.cosmetics?.title));
+const nameStyle = computed(() => cosmetic(props.visitor.cosmetics?.name));
+const trailParent = computed(() => node.value?.parentElement);
+const trail = ref<
+  { id: number; x: number; y: number; endX: number; endY: number; angle: number }[]
+>([]);
+const mountedTrailScale = computed(() =>
+  props.visitor.cosmetics?.mount && !props.visitor.controlledBoss ? 1.4 : 1,
+);
+const trailSize = ref({ width: 0, height: 0 });
+const walkingArt = computed(() => cosmetic(props.visitor.cosmetics?.trail));
+const trailDesign = computed(() => walkingArt.value?.variantOf || walkingArt.value?.id);
+const ribbonTrail = computed(() => trailDesign.value === 'trail-rainbow');
+const orientedTrail = computed(() =>
+  ['trail-galaxy', 'trail-dragon-spine'].includes(trailDesign.value || ''),
+);
+let trailFrom: { x: number; y: number; time: number } | null = null;
+let trailSerial = 0;
+let stopTrailMotion: (() => void) | undefined;
+function clearTrail() {
+  trail.value = [];
+  trailFrom = null;
+  stopTrailMotion?.();
+  stopTrailMotion = undefined;
+}
+watch(
+  [
+    () => props.visitor.teleportId,
+    () => props.visitor.wrapId,
+    () => props.visitor.cosmetics?.trail,
+    () => props.visitor.cosmetics?.mount,
+    () => props.visitor.cosmetics?.title,
+    () => props.visitor.health === 0,
+    () => props.reset,
+    () => props.connected,
+    still,
+  ],
+  clearTrail,
+  { flush: 'sync' },
+);
+watch([left, top], ([x, y]) => {
+  const visitor = props.visitor;
+  if (
+    !visitor.cosmetics?.trail ||
+    !visitor.cosmeticWalk ||
+    !visitor.moving ||
+    visitor.health === 0 ||
+    visitor.knockback ||
+    visitor.passage ||
+    visitor.bossId ||
+    !props.connected ||
+    still.value ||
+    placing.value ||
+    !motionAllowed()
+  ) {
+    trailFrom = null;
+    return;
+  }
+  const time = performance.now();
+  if (!trailFrom || Math.hypot(trailFrom.x - x, trailFrom.y - y) > 10) {
+    trailFrom = { x, y, time };
+    return;
+  }
+  if (time - trailFrom.time < 100 || Math.hypot(trailFrom.x - x, trailFrom.y - y) < 0.55) return;
+  const parent = trailParent.value;
+  if (!parent?.clientWidth || !parent.clientHeight) return;
+  const width = parent.clientWidth;
+  const height = parent.clientHeight;
+  if (trailSize.value.width !== width || trailSize.value.height !== height)
+    trailSize.value = { width, height };
+  const angle = Math.atan2((y - trailFrom.y) * height, (x - trailFrom.x) * width);
+  const actorBottom = node.value?.getBoundingClientRect().bottom;
+  const parentTop = parent.getBoundingClientRect().top;
+  const offsetY =
+    actorBottom === undefined ? 0 : Math.max(0, ((actorBottom - parentTop + 9) / height) * 100 - y);
+  const trailY = (value: number) => Math.min(value + offsetY, 100 - (12 / height) * 100);
+  trail.value = [
+    ...trail.value.slice(-3),
+    { id: ++trailSerial, x: trailFrom.x, y: trailY(trailFrom.y), endX: x, endY: trailY(y), angle },
+  ];
+  trailFrom = { x, y, time };
+  stopTrailMotion ??= watchMotionCancellation(clearTrail);
+});
+function removeTrail(id: number) {
+  trail.value = trail.value.filter((point) => point.id !== id);
+  if (trail.value.length) return;
+  stopTrailMotion?.();
+  stopTrailMotion = undefined;
+}
+onBeforeUnmount(clearTrail);
 let disposed = false,
   revision = 0,
   frame = 0,
@@ -149,9 +261,10 @@ watch(
   },
 );
 watch(
-  [() => props.arrive, () => props.visitor.teleportId],
-  async ([value, id], previous) => {
-    if (props.visitor.bossId) {
+  [() => props.arrive, () => props.visitor.teleportId, () => props.visitor.health === 0],
+  async ([value, id, dead], previous) => {
+    if (props.visitor.bossId || dead) {
+      stopArrival?.();
       emit('arrived');
       return;
     }
@@ -162,6 +275,7 @@ watch(
       disposed ||
       !node.value ||
       !layer ||
+      props.visitor.health === 0 ||
       still.value ||
       document.hidden ||
       !MotionPolicy?.allowsMotion()
@@ -261,7 +375,10 @@ watch(
             { x: visitor.targetX, y: visitor.targetY },
             elapsed + age,
             visitor.passage,
-            visitor,
+            {
+              ...visitor,
+              speed: visitor.mountSpeedMultiplier ?? 1 + (mount.value?.speedPercent || 0) / 100,
+            },
           );
     };
     const correction = sceneCorrection(
@@ -424,6 +541,36 @@ window.addEventListener('resize', positionBubble);
       }}</div
     >
     <div v-show="visitor.health !== 0" class="scene-avatar-portrait">
+      <SceneMountArt
+        v-if="mount && visitor.health !== 0"
+        :id="mount.id"
+        :facing="visitor.facing"
+        scene
+        :moving="connected && !still && visitor.moving && visitor.cosmeticWalk"
+      >
+        <SceneWingArt
+          v-if="wing"
+          :id="wing.id"
+          class="scene-avatar-wings"
+          :facing="visitor.facing"
+          :moving="visitor.moving"
+          :animate="connected && !still"
+          scene
+        />
+        <img
+          class="scene-avatar-image scene-mount-avatar"
+          :src="avatarImage"
+          :style="{ clipPath: visitor.severed ? 'inset(0 0 50% 0)' : undefined }"
+          alt=""
+          draggable="false"
+        />
+      </SceneMountArt>
+      <SceneCosmeticArt
+        v-if="outfit && outfit.art !== 'back-wings'"
+        :id="outfit.id"
+        class="scene-outfit"
+        :class="{ 'scene-outfit-halo': (outfit.variantOf || outfit.id) === 'golden-halo' }"
+      />
       <BearCompanion
         v-if="connected && visitor.bearCompanion"
         :index="visitor.bearCompanion.index"
@@ -445,15 +592,25 @@ window.addEventListener('resize', positionBubble);
         :connected="connected"
         :server-now="serverNow || Date.now()"
       />
-      <img
-        v-else
-        v-scene-portrait="visitor.facing === 'left'"
-        class="scene-avatar-image"
-        :src="sizedImage(visitor.emote?.image || visitor.image, visitor.bossId ? 256 : 128)"
-        :style="{ clipPath: visitor.severed ? 'inset(0 0 50% 0)' : undefined }"
-        alt=""
-        draggable="false"
-      />
+      <template v-else-if="!mount">
+        <SceneWingArt
+          v-if="wing && visitor.health !== 0"
+          :id="wing.id"
+          class="scene-avatar-wings"
+          :facing="visitor.facing"
+          :moving="visitor.moving"
+          :animate="connected && !still"
+          scene
+        />
+        <img
+          v-scene-portrait="visitor.facing === 'left'"
+          class="scene-avatar-image"
+          :src="avatarImage"
+          :style="{ clipPath: visitor.severed ? 'inset(0 0 50% 0)' : undefined }"
+          alt=""
+          draggable="false"
+        />
+      </template>
       <svg
         v-if="connected && visitor.equationLocked"
         class="scene-equation-bind"
@@ -502,15 +659,14 @@ window.addEventListener('resize', positionBubble);
         </g>
       </svg>
     </div>
-    <SceneHealth
-      v-if="
-        visitor.maxHealth &&
-        (!visitor.bossId || visitor.health === 0 || (self && visitor.controlledBoss))
-      "
-      :visitor="visitor"
-      :self="self"
-      :connected="connected"
-    /><span v-if="visitor.health !== 0"
+    <SceneTitleArt v-if="title && visitor.health !== 0" :id="title.id" scene />
+    <SceneNameplate
+      v-if="visitor.health !== 0"
+      :tone="team === 'red' ? 'success' : team === 'blue' ? 'info' : self ? 'primary' : 'neutral'"
+      :title="visitor.name"
+      :appearance="nameStyle?.id"
+      :class="{ 'scene-cosmetic-name': nameStyle }"
+      :data-alt-name="nameStyle?.variantOf ? true : undefined"
       >{{ team ? (team === 'red' ? '綠隊 · ' : '藍隊 · ') : '' }}{{ shortName
       }}{{ visitor.concealed ? ' · 隱身' : '' }}{{ visitor.frenzyMs ? ' · 狂亂' : ''
       }}<small
@@ -518,8 +674,41 @@ window.addEventListener('resize', positionBubble);
         class="scene-identity-hint"
         :data-scene-identity="visitor.identityHint"
         >{{ identityLabels[visitor.identityHint] }}</small
-      ></span
+      ></SceneNameplate
     >
+    <SceneHealth v-if="visitor.maxHealth" :visitor="visitor" :self="self" :connected="connected" />
+    <Teleport v-if="trailParent && visitor.cosmetics?.trail && trail.length" :to="trailParent">
+      <SceneWalkRibbon
+        v-if="ribbonTrail"
+        :segments="trail"
+        :width="trailSize.width"
+        :height="trailSize.height"
+        :size-scale="mountedTrailScale"
+        :alternate="!!walkingArt?.variantOf"
+      />
+      <template v-for="point in trail" :key="point.id">
+        <span
+          v-if="ribbonTrail"
+          class="walk-ribbon-segment"
+          aria-hidden="true"
+          @animationend.self="removeTrail(point.id)"
+        />
+        <SceneCosmeticArt
+          v-else
+          :id="visitor.cosmetics.trail"
+          scene
+          class="scene-walk-trail"
+          :class="{ 'scene-walk-trail-new': trailDesign?.startsWith('trail-') }"
+          :style="{
+            left: point.x + '%',
+            top: point.y + '%',
+            '--trail-scale': mountedTrailScale,
+            '--trail-heading': orientedTrail ? point.angle + 0.41 + 'rad' : '0rad',
+          }"
+          @animationend.self="removeTrail(point.id)"
+        />
+      </template>
+    </Teleport>
   </component>
 </template>
 <style scoped>
@@ -532,21 +721,34 @@ window.addEventListener('resize', positionBubble);
 .scene-identity-hint[data-scene-identity='clone'] {
   opacity: 0.78;
 }
+.lobby-avatar[data-scene-boss] {
+  --scene-boss-width: min(315px, 66vh, 48vw);
+  --scene-boss-height: min(327px, 69vh, 49.8vw);
+}
 .lobby-avatar[data-scene-boss] .scene-avatar-image {
-  width: min(315px, 66vh, 48vw);
-  height: min(327px, 69vh, 49.8vw);
+  width: var(--scene-boss-width);
+  height: var(--scene-boss-height);
   object-fit: contain;
 }
 @media (max-height: 500px) {
-  .lobby-avatar[data-scene-boss] .scene-avatar-image {
-    width: min(315px, 44vh, 48vw);
-    height: min(327px, 46vh, 49.8vw);
+  .lobby-avatar[data-scene-boss] {
+    --scene-boss-width: min(315px, 44vh, 48vw);
+    --scene-boss-height: min(327px, 46vh, 49.8vw);
   }
 }
-.lobby-avatar[data-scene-boss] > span:last-child {
-  max-width: min(190px, 30vw);
-  white-space: normal;
-  text-align: center;
+.lobby-avatar {
+  --scene-title-height: 28px;
+  --scene-title-separation: 2px;
+}
+.lobby-avatar:has(> .scene-title-art.is-royal) {
+  --scene-title-height: clamp(34px, 4.6vw, 36px);
+}
+.lobby-avatar:has(> .scene-title-art) {
+  /* Keep the portrait anchored when the title adds a row above the name. */
+  transform: translate(
+    -50%,
+    calc(-78% + (var(--scene-title-height) + var(--scene-title-separation) + 1px) * 0.78)
+  );
 }
 .scene-avatar-portrait {
   position: relative;
@@ -554,6 +756,65 @@ window.addEventListener('resize', positionBubble);
 }
 .scene-avatar-image {
   position: relative;
+}
+.lobby-avatar:not(.is-apparating) img.scene-mount-avatar {
+  animation: none;
+  transform: none;
+}
+.scene-avatar-wings {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 56%;
+  inline-size: 200%;
+  block-size: auto;
+  translate: -50% -62%;
+}
+.scene-outfit {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  inline-size: 220%;
+  block-size: 100%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.scene-outfit-halo {
+  inset-block-start: -34%;
+  inline-size: 100%;
+  block-size: 48%;
+}
+.scene-walk-trail {
+  position: absolute;
+  inline-size: calc(46px * var(--trail-scale, 1));
+  block-size: calc(29px * var(--trail-scale, 1));
+  transform: translate(-50%, -26%);
+  pointer-events: none;
+  animation: scene-walk-fade 440ms ease-out both;
+}
+.scene-walk-trail-new {
+  inline-size: calc(clamp(45px, 8vmin, 64px) * var(--trail-scale, 1));
+  block-size: calc(clamp(29px, 5vmin, 40px) * var(--trail-scale, 1));
+  transform: translate(-50%, -26%) rotate(var(--trail-heading));
+}
+.walk-ribbon-segment {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  pointer-events: none;
+  animation: scene-walk-fade 440ms ease-out both;
+}
+@keyframes scene-walk-fade {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.scene-cosmetic-name {
+  text-shadow: 0 0 4px var(--stitch-artwork-swatch-7dd3fc);
+}
+.scene-cosmetic-name[data-alt-name='true'] {
+  text-shadow: 0 0 4px var(--stitch-artwork-swatch-f59e0b);
 }
 .scene-equation-bind {
   position: absolute;

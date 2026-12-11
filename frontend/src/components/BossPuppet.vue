@@ -12,6 +12,7 @@ import { ghidorahMouthOpenings, ghidorahStrikeHeads } from '../services/boss-mou
 import { createBossPuppet } from '../services/boss-puppet.js';
 import { bossPhaseArt, bossPhaseImage } from '../services/boss-body-art';
 import { warm } from '../services/preload';
+import AudioSettings from '../engines/audio-settings.js';
 import { sizedImage } from '../services/image-size';
 import { playBossTransformation, bossTransformPlan } from '../services/boss-transformation.js';
 import { playBossTransformationSounds } from '../services/boss-transformation-sounds.js';
@@ -77,6 +78,9 @@ watch(
       return;
     }
     beamIntent.value = null;
+    const effects = AudioSettings?.get().effects;
+    if (effects?.enabled && effects.volume && !document.hidden)
+      warm(['/assets/game-sounds/boss-stage-shatter.mp3'], { idle: false });
     stopTransformSounds = playBossTransformationSounds(
       String(id),
       Number(next),

@@ -36,7 +36,9 @@ export function playBossTransformationSounds(id, phase, remainingMs) {
       if (!live || document.hidden || performance.now() - due > 180) return stop();
       if (charge) AudioSettings?.stopEffect?.(charge);
       charge = undefined;
-      burst = AudioSettings?.playEffect?.('combat-shatter');
+      burst =
+        AudioSettings?.playEffect?.('boss-shatter') ||
+        AudioSettings?.playEffect?.('combat-shatter');
     },
     Math.max(0, due - performance.now()),
   );

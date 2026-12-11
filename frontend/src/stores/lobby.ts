@@ -717,6 +717,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     },
     { immediate: true, flush: 'sync' },
   );
+  watch(entranceEffect, () => void sync());
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('online', visibility);
   window.addEventListener('profile-updated', refreshProfile);

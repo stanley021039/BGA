@@ -288,26 +288,26 @@
   > span {
     animation: entrance-name 0.9s linear both;
   }
-  &[data-entrance='classic'] img {
+  &[data-entrance='classic'] img:not(.mount-image) {
     animation: entrance-twist 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  &[data-entrance='smoke'] img {
+  &[data-entrance='smoke'] img:not(.mount-image) {
     animation: entrance-twist 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  &[data-entrance='sparks'] img {
+  &[data-entrance='sparks'] img:not(.mount-image) {
     animation: entrance-glow 1.2s ease-out both;
   }
-  &[data-entrance='ink'] img {
+  &[data-entrance='ink'] img:not(.mount-image) {
     transform-origin: 50% 100%;
     animation: entrance-ink-rise 1.1s ease-out both;
   }
-  &[data-entrance='runes'] img {
+  &[data-entrance='runes'] img:not(.mount-image) {
     animation: entrance-materialise 1.3s ease-out both;
   }
-  &[data-entrance='rift'] img {
+  &[data-entrance='rift'] img:not(.mount-image) {
     animation: entrance-step-out 1.2s ease-out both;
   }
-  &[data-entrance='particles'] img {
+  &[data-entrance='particles'] img:not(.mount-image) {
     animation: entrance-assembled 1.5s linear both;
   }
   &[data-entrance='particles'] > span,

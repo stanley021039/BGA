@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { lobbyBackgrounds, useLobbyBackgroundStore } from '../stores/lobby-background';
-import { onBeforeUnmount, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import { requestJson } from '../services/http';
 import { array, record, text } from '../services/validation';
+import { gachaRarities } from '../contracts/gacha';
+import { gachaItemDetails } from '../services/effect-variants';
+import { useGachaStore } from '../stores/gacha';
 import LobbyBackgroundArt from './LobbyBackgroundArt.vue';
 import UiDialog from './UiDialog.vue';
 import UiCheckbox from './UiCheckbox.vue';
@@ -12,6 +15,20 @@ import UiNotice from './UiNotice.vue';
 import UiLink from './UiLink.vue';
 defineProps<{ compact?: boolean }>();
 const background = useLobbyBackgroundStore();
+const gacha = useGachaStore();
+const rewards = computed(
+  () =>
+    new Map(
+      (gacha.state?.items ?? [])
+        .filter((item) => item.kind === 'backgrounds')
+        .map((item) => [item.id, item]),
+    ),
+);
+function rank(id: string) {
+  const reward = rewards.value.get(id);
+  return reward ? gachaRarities.indexOf(reward.rarity) : -1;
+}
+const options = computed(() => [...lobbyBackgrounds].sort((a, b) => rank(b.id) - rank(a.id)));
 const visibilityNoteId = useId();
 const owned = ref(['default', 'castle']);
 const loading = ref(false),
@@ -43,6 +60,7 @@ async function loadOwned() {
 function open() {
   void background.refresh();
   void loadOwned();
+  if (!gacha.state && !gacha.loading) void gacha.load();
   void dialog.value?.open();
 }
 function cancelLoad() {
@@ -103,12 +121,11 @@ onBeforeUnmount(cancelLoad);
       :aria-busy="loading"
     >
       <UiChoiceCard
-        v-for="item in lobbyBackgrounds"
+        v-for="item in options"
         :key="item.id"
         :label="item.label"
         :selected="background.selected === item.id"
-        :disabled="background.pending || loading"
-        :unavailable="!owned.includes(item.id)"
+        :disabled="background.pending || loading || !owned.includes(item.id)"
         readable-disabled
         @click="
           owned.includes(item.id) && !background.pending && !loading && background.select(item.id)
@@ -117,7 +134,15 @@ onBeforeUnmount(cancelLoad);
         <span class="lobby-background-swatch" :data-background="item.id" aria-hidden="true"
           ><LobbyBackgroundArt v-if="item.id !== 'default'" :id="item.id" fit="contain"
         /></span>
-        <small v-if="!owned.includes(item.id)">尚未持有 · 抽卡或碎片兌換解鎖</small>
+        <template #label>
+          <strong class="ui-choice-label">{{ item.label }}</strong>
+          <small v-if="rewards.has(item.id)">{{
+            gachaItemDetails(rewards.get(item.id)!, false)
+          }}</small>
+        </template>
+        <template #selection>
+          <small v-if="!owned.includes(item.id)" class="ui-choice-state">抽卡或碎片兌換解鎖</small>
+        </template>
       </UiChoiceCard>
     </div>
     <UiLink href="/gacha" label="前往抽卡機取得背景" />

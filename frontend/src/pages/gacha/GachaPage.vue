@@ -6,7 +6,6 @@ import { usePreferencesStore } from '../../stores/preferences';
 import { attackEffects } from '../../stores/attack-loadout';
 import {
   gachaPoolKinds,
-  gachaRarities,
   gachaShowcaseItems,
   type GachaItem,
   type GachaReceipt,
@@ -17,7 +16,7 @@ import { requestJson } from '../../services/http';
 import { sizedImage } from '../../services/image-size';
 import { warm } from '../../services/preload';
 import { gachaEnding, type GachaSound } from '../../services/gacha-cinematic';
-import { groupGachaEffects } from '../../services/effect-variants';
+import { gachaItemDetails, groupGachaEffects } from '../../services/effect-variants';
 import { warmGachaAudio } from '../../services/game-assets';
 import economy from '../../../../public/shared/gacha-economy.json';
 import RewardCurrencyIcon from '../../components/RewardCurrencyIcon.vue';
@@ -61,17 +60,10 @@ const poolIcons: Record<string, string> = {
   combat: 'attack-up',
   arrival: 'emoji',
   styles: 'frame',
+  appearance: 'emoji',
 };
 const rarityRank = { legendary: 0, epic: 1, rare: 2, common: 3 };
 const rarityTone = { legendary: 'primary', epic: 'epic', rare: 'info', common: 'neutral' } as const;
-const kindNames: Record<string, string> = {
-  attacks: '攻擊招式',
-  entrances: '進場特效',
-  backgrounds: '大廳背景',
-  frames: '彈幕框',
-  media: '播放器風格',
-  sounds: '標記語音',
-};
 const number = (n: number) => n.toLocaleString('zh-TW');
 const loginBonuses = economy.dailyLoginBonuses.flatMap((coins, index) =>
   coins ? [`第 ${index + 1} 次額外 +${number(coins)}`] : [],
@@ -85,7 +77,7 @@ function formatOdds(weight: number, total: number) {
 const poolItems = computed(() => {
   const kinds = gachaPoolKinds(pool.value);
   return (store.state?.items || [])
-    .filter((item) => kinds.includes(item.kind))
+    .filter((item) => !item.redeemOnly && kinds.includes(item.kind))
     .sort((a, b) => rarityRank[a.rarity] - rarityRank[b.rarity]);
 });
 const poolInfo = computed(() => store.state?.pools.find((p) => p.id === pool.value));
@@ -556,7 +548,9 @@ const rarityOdds = computed(() =>
   rarities.map((r) => ({
     ...r,
     chance: formatOdds(
-      rarityCounts.value[r.id] ? (store.state?.odds.weights[r.id] ?? 0) : 0,
+      rarityCounts.value[r.id]
+        ? (poolInfo.value?.weights?.[r.id] ?? store.state?.odds.weights[r.id] ?? 0)
+        : 0,
       poolInfo.value?.totalWeight || 1,
     ),
   })),
@@ -564,13 +558,6 @@ const rarityOdds = computed(() =>
 const bonusTotal = computed(() =>
   Object.values(poolInfo.value?.bonusWeights ?? {}).reduce((sum, weight) => sum + weight, 0),
 );
-const exchangeDescription =
-  gachaRarities
-    .map(
-      (tier) =>
-        `${rarities.find((rarity) => rarity.id === tier)?.label} ${economy.exchangeCosts[tier]}`,
-    )
-    .join('／') + ' 碎片。只可兌換未擁有的外觀。';
 const proposedOdds = computed(() => {
   const total = rarities.reduce(
     (n, r) => n + (rarityCounts.value[r.id] ? Number(weights.value[r.id]) || 0 : 0),
@@ -723,17 +710,21 @@ const newCount = computed(() =>
           <UiList>
             <UiListRow
               ><span class="gacha-income"
-                ><span>每日登入</span><strong>{{ number(economy.dailyCoins) }} 聖潔石</strong></span
+                ><span>每日登入</span><strong>{{ number(economy.dailyCoins) }} 石</strong></span
               ></UiListRow
             >
             <UiListRow
               ><span class="gacha-income"
-                ><span>有效對局</span><strong>{{ economy.matchCoins }} 聖潔石</strong></span
+                ><span>有效對局</span><strong>{{ number(economy.matchCoins) }} 石</strong></span
               ></UiListRow
             >
             <UiListRow
               ><span class="gacha-income"
-                ><span>勝者額外</span><strong>{{ economy.winnerCoins }} 聖潔石</strong></span
+                ><span>勝者額外</span>
+                <strong>{{ number(economy.winnerCoins) }} 石</strong>
+                <span class="gacha-income-streak"
+                  >連勝每次 +{{ number(economy.streakCoins) }} 石</span
+                ></span
               ></UiListRow
             >
           </UiList>
@@ -864,7 +855,7 @@ const newCount = computed(() =>
           ></UiPanel>
         </template>
         <template v-else-if="tab === 'exchange'">
-          <UiPanel title="碎片指定兌換" :description="exchangeDescription">
+          <UiPanel title="碎片指定兌換" description="可兌換尚未持有的獎品。">
             <div class="gacha-filters"
               ><UiField v-model="search" label="搜尋外觀" placeholder="輸入名稱" /><UiCheckbox
                 v-model="unowned"
@@ -886,15 +877,14 @@ const newCount = computed(() =>
                         @click="previewReward(item, $event)"
                       />
                       <div class="gacha-item-meta">
-                        <UiBadge :tone="rarityTone[item.rarity]">{{ item.rarityLabel }}</UiBadge>
-                        <span>{{ kindNames[item.kind] }}</span>
+                        <span>{{ gachaItemDetails(item) }}</span>
                       </div></div
                     >
                     <div class="gacha-item-actions">
                       <UiBadge v-if="item.owned" tone="success">已擁有</UiBadge
                       ><UiButton
                         v-else
-                        :label="number(item.exchangeCost) + ' 碎片兌換'"
+                        label="兌換"
                         :disabled="locked || store.state.wallet.fragments < item.exchangeCost"
                         @click="chooseExchange(item)"
                       />
@@ -922,7 +912,7 @@ const newCount = computed(() =>
               </UiBadge>
             </div>
           </template>
-          <UiPanel v-if="session.user?.role === 'admin'" title="管理員權重設定">
+          <UiPanel v-if="session.user?.role === 'admin' && pool !== 'all'" title="管理員權重設定">
             <UiNotice :message="store.oddsMessage" :notice-key="store.oddsNotice" persistent />
             <template v-if="store.adminOdds">
               <form
@@ -981,10 +971,9 @@ const newCount = computed(() =>
                       variant="ghost"
                       @click="previewReward(item, $event)"
                     /><div class="gacha-item-meta">
-                      <UiBadge :tone="rarityTone[item.rarity]">{{ item.rarityLabel }}</UiBadge>
-                      <span
-                        >{{ kindNames[item.kind] }}・重複 +{{ item.duplicateFragments }} 片</span
-                      >
+                      <span>{{
+                        gachaItemDetails(item, true, '重複 +' + item.duplicateFragments + ' 片')
+                      }}</span>
                     </div></div
                   >
                   <div class="gacha-item-actions">
@@ -996,7 +985,7 @@ const newCount = computed(() =>
                       @click="playRewardVoice(item)"
                     /><span>{{
                       formatOdds(
-                        item.weight,
+                        poolInfo?.weights?.[item.rarity] ?? item.weight,
                         (poolInfo?.totalWeight || 1) * rarityCounts[item.rarity],
                       )
                     }}</span>
@@ -1030,10 +1019,9 @@ const newCount = computed(() =>
     <UiDialog ref="confirmation" title="確認碎片兌換">
       <template v-if="exchangeItem && store.state"
         ><UiHeading :level="2">{{ exchangeItem.label }}</UiHeading>
-        <p>{{ kindNames[exchangeItem.kind] }}・{{ exchangeItem.rarityLabel }}</p>
+        <p>{{ gachaItemDetails(exchangeItem) }}</p>
         <p
-          >共用碎片 {{ number(store.state.wallet.fragments) }} −
-          {{ number(exchangeItem.exchangeCost) }} →
+          >兌換後碎片餘額
           {{ number(Math.max(0, store.state.wallet.fragments - exchangeItem.exchangeCost)) }}</p
         >
         <div class="gacha-buttons"
@@ -1334,15 +1322,20 @@ const newCount = computed(() =>
   gap: var(--stitch-space-4);
 }
 .gacha-income {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
   column-gap: var(--stitch-space-8);
+  row-gap: var(--stitch-space-4);
   inline-size: 100%;
 }
-.gacha-income > * {
+.gacha-income strong {
   white-space: nowrap;
+  text-align: end;
+}
+.gacha-income-streak {
+  grid-column: 1 / -1;
+  font-size: var(--stitch-text-hint);
 }
 .gacha-income-notes {
   display: grid;

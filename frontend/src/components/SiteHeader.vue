@@ -13,6 +13,7 @@ import GamePreferences from './GamePreferences.vue';
 import HeaderProfile from './HeaderProfile.vue';
 import InvitationInbox from './InvitationInbox.vue';
 import LoginRewards from './LoginRewards.vue';
+import AchievementRedeem from './AchievementRedeem.vue';
 import '../styles/site-header.scss';
 import { useFloatingPanel } from '../composables/floating-panel';
 defineProps<{ roomObserver?: boolean }>();
@@ -242,6 +243,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <LoginRewards v-if="sceneAvailable" :user-id="session.user.id" />
+        <AchievementRedeem v-if="sceneAvailable" />
       </template>
     </nav>
     <div

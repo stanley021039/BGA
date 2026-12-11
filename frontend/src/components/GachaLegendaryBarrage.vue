@@ -8,13 +8,14 @@ import UiBadge from './UiBadge.vue';
 const prefs = usePreferencesStore();
 const session = useSessionStore();
 type Prize = { label: string; count: number };
-type Announcement = { name: string; prizes: string };
+type Announcement = { name: string; prizes: string } | { message: string };
 const queue: Announcement[] = [];
 const active = ref<Announcement | null>(null);
 const sequence = ref(0);
 const moving = ref(false);
 let stream: EventSource | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let delayedGreeting: ReturnType<typeof setTimeout> | undefined;
 let stopMotion: (() => void) | undefined;
 
 function next() {
@@ -68,10 +69,25 @@ function disconnect() {
   stream?.close();
   stream = null;
   clearTimeout(timer);
+  clearTimeout(delayedGreeting);
   stopMotion?.();
   stopMotion = undefined;
   queue.length = 0;
   active.value = null;
+}
+function greet() {
+  if (!session.user?.id || prefs.motion?.barrages === false) return;
+  clearTimeout(delayedGreeting);
+  delayedGreeting = setTimeout(() => {
+    if (document.hidden || queue.length >= 12) return;
+    const greeting = { message: '少華也愛你哦♡' };
+    if (active.value) {
+      queue.unshift(active.value);
+      clearTimeout(timer);
+    }
+    queue.unshift(greeting);
+    next();
+  }, 2000);
 }
 watch(
   [() => session.user?.id, () => prefs.motion?.barrages !== false],
@@ -83,7 +99,11 @@ watch(
   },
   { immediate: true },
 );
-onBeforeUnmount(disconnect);
+window.addEventListener('achievement-shaohua-barrage', greet);
+onBeforeUnmount(() => {
+  window.removeEventListener('achievement-shaohua-barrage', greet);
+  disconnect();
+});
 </script>
 <template>
   <Teleport to="body">
@@ -94,8 +114,11 @@ onBeforeUnmount(disconnect);
         class="gacha-site-barrage-message"
         :data-static="!moving || undefined"
       >
-        <UiBadge tone="primary">傳說</UiBadge>
-        <span>{{ active.name }} 抽中了 {{ active.prizes }}！</span>
+        <span v-if="'message' in active">{{ active.message }}</span>
+        <template v-else>
+          <UiBadge tone="primary">傳說</UiBadge>
+          <span>{{ active.name }} 抽中了 {{ active.prizes }}！</span>
+        </template>
       </div>
     </div>
   </Teleport>

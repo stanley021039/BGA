@@ -36,6 +36,9 @@ function mimicRecovery(actor, time) {
 function maximum(actor) {
   return actor.energyMaximum ?? rules.maximum;
 }
+function ultimateCost(actor) {
+  return actor.ultimateCost ?? maximum(actor);
+}
 function gain(actor, amount, multiplier = profile(actor).energyGain ?? 1, combatGain = true) {
   const author = actor.authorBonus ? authorBonus.energyMultiplier : 1;
   const time = actor.combatAt || 0;
@@ -61,16 +64,16 @@ function walk(actor, durationMs) {
 function check(actor, slot, effect) {
   if (!fitsSlot(slot, effect))
     throw new HttpError(400, 'INVALID_ATTACK_SLOT', 'Q、W、E 請配裝普通招式，R 請配裝大招');
-  if (slot === 'r' && (actor.energy || 0) < maximum(actor))
+  if (slot === 'r' && (actor.energy || 0) < ultimateCost(actor))
     throw new HttpError(
       409,
       'INSUFFICIENT_SCENE_ENERGY',
-      `大招能量不足（${actor.energy || 0}／${maximum(actor)}）`,
+      `大招能量不足（${actor.energy || 0}／${ultimateCost(actor)}）`,
     );
 }
 function spend(actor, slot) {
   if (slot === 'r') {
-    actor.energy = 0;
+    actor.energy = Math.max(0, Math.round(((actor.energy || 0) - ultimateCost(actor)) * 10) / 10);
     actor.energyWalkMs = 0;
   }
 }
@@ -104,6 +107,7 @@ module.exports = {
   recordAttack,
   fitsSlot,
   maximum,
+  ultimateCost,
   gain,
   walk,
   check,

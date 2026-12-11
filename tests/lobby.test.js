@@ -205,3 +205,34 @@ test('removed pool and afternoon garden backgrounds cannot be selected', () => {
       (error) => error.status === 400,
     );
 });
+
+test('a mounted visitor moves faster on the server and sends the same equipped variant to peers', () => {
+  const player = { id: 'alice', display_name: 'Alice' };
+  const observer = { id: 'bob', display_name: 'Bob' };
+  function distance(mount) {
+    let time = 1000;
+    let equipped = mount;
+    const lobby = createLobby(() => time, undefined, undefined, undefined, {
+      cosmetics: (id) => (id === player.id && equipped ? { mount: equipped } : {}),
+    });
+    const initial = lobby.view(player).visitors[0];
+    const destination = { x: initial.x + 18, y: initial.y };
+    const move = lobby.move(player, destination).visitors[0];
+    time += 500;
+    const state = lobby.view(observer).visitors.find((visitor) => visitor.id === player.id);
+    assert.equal(state.cosmetics?.mount, equipped);
+    assert.equal(state.cosmeticWalk, true);
+    equipped = undefined;
+    assert.equal(
+      lobby.view(observer).visitors.find((visitor) => visitor.id === player.id).cosmetics.mount,
+      undefined,
+    );
+    return { walked: state.x - initial.x, remaining: move.remainingMs };
+  }
+  const walking = distance();
+  const original = distance('mount-48');
+  const alternate = distance('mount-48-alt');
+  assert.ok(Math.abs(original.walked - walking.walked * 1.2) < 1e-8);
+  assert.ok(original.remaining < walking.remaining);
+  assert.deepEqual(alternate, original);
+});
