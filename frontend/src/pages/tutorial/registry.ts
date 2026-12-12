@@ -9,6 +9,7 @@ import { readCocSnapshot } from '../../contracts/coc';
 import { readTrpgSnapshot } from '../../contracts/trpg';
 import { readQuacksSnapshot } from '../../contracts/quacks';
 import { readDecryptoSnapshot } from '../../contracts/decrypto';
+import { readCodenamesSnapshot } from '../../contracts/codenames';
 import { readBluffSnapshot } from '../../contracts/bluff';
 import { readTelephoneSnapshot } from '../../contracts/telephone';
 import { readMusicQuizSnapshot } from '../../contracts/musicquiz';
@@ -35,6 +36,17 @@ export const lessons: Record<TutorialType, Lesson> = {
     ],
     reader: readCocSnapshot,
     scene: defineAsyncComponent(() => import('../coc/CocTable.vue')),
+  },
+  codenames: {
+    title: '機密代號',
+    goal: '體驗紅藍兩隊 5×5 詞彙盤面：隊長用一詞一數出題，隊員指認己方特務並避開殺手。',
+    points: [
+      '只有雙方隊長能看到 5×5 密鑰卡（先攻 9 張、後攻 8 張、路人 7 張、殺手 1 張）。',
+      '線索須為單一詞彙，不可包含未翻開的版面詞；隊員每回合至少指認 1 張，最多猜數字＋1 次。',
+      '支援「0」與「∞（無限）」進階規則；誤翻路人或對手特務會立即結束回合，翻到殺手直接落敗。',
+    ],
+    reader: readCodenamesSnapshot,
+    scene: defineAsyncComponent(() => import('../codenames/CodenamesScene.vue')),
   },
   decrypto: {
     title: '截碼戰',

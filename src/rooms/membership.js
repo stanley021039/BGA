@@ -23,6 +23,7 @@ function rejoinPlayer(room, playerId, name) {
       'minimal',
       'bluff',
       'decrypto',
+      'codenames',
       'quacks',
       'ceo',
       'second-wind',
@@ -46,6 +47,7 @@ function rejoinPlayer(room, playerId, name) {
     minimal: 8,
     bluff: 9,
     decrypto: 8,
+    codenames: 10,
     quacks: 8,
     ceo: 6,
     'second-wind': 6,
@@ -63,7 +65,7 @@ function rejoinPlayer(room, playerId, name) {
   player.bot = false;
   player.name = name.slice(0, 16);
   player.lastSeen = Date.now();
-  if (room.type === 'decrypto') room.assignTeam(player);
+  if (room.type === 'decrypto' || room.type === 'codenames') room.assignTeam(player);
   if (['draw', 'majority'].includes(room.type))
     player.waitingForNextRound = room.phase !== 'waiting';
   if (room.event) room.event('join', player.name + ' 重新加入房間');

@@ -73,6 +73,7 @@ export const gameTitles: Record<GameType | 'arena', string> = {
   minimal: '極簡猜圖',
   bluff: '瞎掰王',
   decrypto: '截碼戰',
+  codenames: '機密代號',
   quacks: '郎中闖江湖',
   ceo: '王牌執行長',
   'second-wind': '運動員 Second Wind',

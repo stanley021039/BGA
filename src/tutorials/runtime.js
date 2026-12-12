@@ -18,6 +18,7 @@ const classes = {
   quacks: require('../games/quacks').QuacksRoom,
   bluff: require('../games/bluff').BluffRoom,
   decrypto: require('../games/decrypto').DecryptoRoom,
+  codenames: require('../games/codenames').CodenamesRoom,
   telephone: require('../games/telephone').TelephoneRoom,
   musicquiz: require('../games/musicquiz').MusicQuizRoom,
   minimal: require('../games/minimal').MinimalRoom,
@@ -116,6 +117,7 @@ function createTutorials({
     if (s.type === 'oracle') return r.phase === 'oracle-reveal' || r.phase === 'finished';
     if (s.type === 'brainwave' || s.type === 'drama-bar')
       return r.phase === 'reveal' || r.phase === 'finished';
+    if (r.type === 'codenames') return r.phase === 'finished' || r.turn >= 3;
     if (r.type === 'decrypto')
       return r.phase === 'finished' || (r.phase === 'reveal' && r.round >= 2 && r.turn === 1);
     return (
@@ -244,7 +246,7 @@ function createTutorials({
     const room = new classes[type]('FEED00', '獨立教學桌', rng, () => clock.value);
     for (const name of ['學員小明', '教學小晴', '教學阿哲', '教學小安'].slice(
       0,
-      ['decrypto', 'oracle'].includes(type)
+      ['decrypto', 'codenames', 'oracle'].includes(type)
         ? 4
         : ['poker', 'thunder', 'quacks'].includes(type)
           ? 2

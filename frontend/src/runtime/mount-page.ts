@@ -33,6 +33,7 @@ export function mountPage(
     'quacks',
     'bluff',
     'decrypto',
+    'codenames',
     'telephone',
     'musicquiz',
     'minimal',

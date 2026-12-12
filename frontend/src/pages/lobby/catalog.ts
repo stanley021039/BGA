@@ -38,6 +38,15 @@ export const gameCards: GameCard[] = [
     guide: '/drama-bar?learn=1',
   },
   {
+    id: 'codenames',
+    title: '機密代號',
+    english: 'CODENAMES',
+    description: '5×5 桌詞彙聯想對決！一詞一數串聯己方特務，千萬別碰殺手卡。',
+    seats: '4–10 人',
+    category: '派對・推理',
+    guide: '/codenames?learn=1',
+  },
+  {
     id: 'decrypto',
     title: '截碼戰',
     english: 'SECRET SIGNALS',

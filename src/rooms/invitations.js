@@ -124,6 +124,7 @@ function createRoomInvitations({
         'minimal',
         'bluff',
         'decrypto',
+        'codenames',
         'quacks',
         'ceo',
         'second-wind',

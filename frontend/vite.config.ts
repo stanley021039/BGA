@@ -22,6 +22,7 @@ const documents: Plugin = {
             'lounge',
             'bluff',
             'decrypto',
+            'codenames',
             'telephone',
             'majority',
             'trpg',

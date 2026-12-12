@@ -43,6 +43,7 @@ function botSupport(room) {
         'minimal',
         'bluff',
         'decrypto',
+        'codenames',
         'quacks',
         'ceo',
         'second-wind',
@@ -68,6 +69,7 @@ function addTestBot(room, { fillTeams = false } = {}) {
         'minimal',
         'bluff',
         'decrypto',
+        'codenames',
         'quacks',
         'ceo',
         'second-wind',
@@ -231,6 +233,7 @@ registerTestAI('quacks', {
   },
 });
 registerTestAI('decrypto', require('./decrypto'));
+registerTestAI('codenames', require('./codenames'));
 registerTestAI('bluff', {
   maxPlayers: 9,
   plan(room, p) {

@@ -47,6 +47,7 @@ const TournamentScene = defineAsyncComponent(() => import('../pages/majority/Tou
 const MajorityScene = defineAsyncComponent(() => import('../pages/majority/MajorityScene.vue'));
 const GiftScene = defineAsyncComponent(() => import('../pages/gift/GiftScene.vue'));
 const DecryptoScene = defineAsyncComponent(() => import('../pages/decrypto/DecryptoScene.vue'));
+const CodenamesScene = defineAsyncComponent(() => import('../pages/codenames/CodenamesScene.vue'));
 const TelephoneScene = defineAsyncComponent(() => import('../pages/telephone/TelephoneScene.vue'));
 const TrpgScene = defineAsyncComponent(() => import('../pages/trpg/TrpgScene.vue'));
 const RaceCrewDice = defineAsyncComponent(() => import('../pages/race/RaceCrewDice.vue'));
@@ -102,6 +103,7 @@ const sharedScene = computed(() => {
       s.minimalScene ||
       s.telephoneScene ||
       s.decryptoScene ||
+      s.codenamesScene ||
       s.giftScene ||
       s.majorityScene ||
       s.bluffScene ||
@@ -349,6 +351,11 @@ onBeforeUnmount(() => {
       <DecryptoScene
         v-if="state.decryptoScene"
         :observer="state.decryptoScene"
+        :focus="following"
+      />
+      <CodenamesScene
+        v-if="state.codenamesScene"
+        :observer="state.codenamesScene"
         :focus="following"
       />
       <GiftScene v-if="state.giftScene" :observer="state.giftScene" :following="following" />

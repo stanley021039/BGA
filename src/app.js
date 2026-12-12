@@ -68,6 +68,7 @@ const { QuacksRoom } = require('./games/quacks');
 const { SecondWindRoom } = require('./games/second-wind/room');
 const { CeoRoom } = require('./games/ceo-room');
 const { DecryptoRoom } = require('./games/decrypto');
+const { CodenamesRoom } = require('./games/codenames');
 const { BluffRoom } = require('./games/bluff');
 const { TelephoneRoom } = require('./games/telephone');
 const { MusicQuizRoom } = require('./games/musicquiz'),
@@ -499,6 +500,8 @@ function initializeApp(config, dataLock, acquired) {
       roomGames: roomGames.filter((game) => {
         if (game.type === 'decrypto')
           return config.decryptoEnabled ?? config.frontendEnabled === true;
+        if (game.type === 'codenames')
+          return config.codenamesEnabled ?? config.frontendEnabled === true;
         return game.type !== 'brainwave' || !!frontend;
       }),
       ...savedDrawResults,
@@ -1073,6 +1076,7 @@ function initializeApp(config, dataLock, acquired) {
     quacks: QuacksRoom,
     bluff: BluffRoom,
     decrypto: DecryptoRoom,
+    codenames: CodenamesRoom,
     telephone: TelephoneRoom,
     musicquiz: MusicQuizRoom,
     minimal: MinimalRoom,
@@ -2169,7 +2173,7 @@ function initializeApp(config, dataLock, acquired) {
           const type = url.searchParams.get('type'),
             page = type === 'thunder' ? 'race' : type;
           if (
-            !/^(?:race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|lounge|brainwave|drama-bar|gacha|settings|achievements|collection)$/.test(
+            !/^(?:race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|codenames|lounge|brainwave|drama-bar|gacha|settings|achievements|collection)$/.test(
               page || '',
             )
           )
@@ -2469,6 +2473,11 @@ function initializeApp(config, dataLock, acquired) {
             !(config.decryptoEnabled ?? config.frontendEnabled === true)
           )
             throw new HttpError(400, 'GAME_NOT_ENABLED', '截碼戰需要啟用新版前端');
+          if (
+            data.type === 'codenames' &&
+            !(config.codenamesEnabled ?? config.frontendEnabled === true)
+          )
+            throw new HttpError(400, 'GAME_NOT_ENABLED', '機密代號需要啟用新版前端');
           if (data.type === 'ceo' && !(config.ceoEnabled ?? config.frontendEnabled === true))
             throw new HttpError(400, 'GAME_NOT_ENABLED', 'CEO 仍在開發，尚未開放建立房間');
           if (pendingAchievementUnits.size >= 4096)
@@ -2494,6 +2503,7 @@ function initializeApp(config, dataLock, acquired) {
               'minimal',
               'bluff',
               'decrypto',
+              'codenames',
               'quacks',
               'ceo',
               'second-wind',
@@ -2529,7 +2539,8 @@ function initializeApp(config, dataLock, acquired) {
           if (voiceParty && !frontend)
             throw new HttpError(400, 'GAME_NOT_ENABLED', '此遊戲需要新版遊戲介面');
           const room = new (
-            ((voiceParty || data.type === 'decrypto') && roomClasses[data.type]) ||
+            ((voiceParty || data.type === 'decrypto' || data.type === 'codenames') &&
+              roomClasses[data.type]) ||
             (coc
               ? CocRoom
               : lounge
@@ -2564,6 +2575,7 @@ function initializeApp(config, dataLock, acquired) {
             String(
               data.roomName ||
                 (data.type === 'decrypto' ? '截碼戰好友局' : '') ||
+                (data.type === 'codenames' ? '機密代號好友局' : '') ||
                 (voiceParty
                   ? data.type === 'brainwave'
                     ? '電波畫家好友局'
@@ -2824,6 +2836,11 @@ function initializeApp(config, dataLock, acquired) {
             !(config.decryptoEnabled ?? config.frontendEnabled === true)
           )
             throw new HttpError(400, 'GAME_NOT_ENABLED', '截碼戰需要啟用新版前端');
+          if (
+            data.targetType === 'codenames' &&
+            !(config.codenamesEnabled ?? config.frontendEnabled === true)
+          )
+            throw new HttpError(400, 'GAME_NOT_ENABLED', '機密代號需要啟用新版前端');
           limitRate(roomRate, 'mutation:' + user.id, 120);
           if (data.targetType === 'brainwave' && !frontend)
             throw new HttpError(400, 'GAME_NOT_ENABLED', '此遊戲需要新版遊戲介面');
@@ -3414,6 +3431,7 @@ function initializeApp(config, dataLock, acquired) {
                   'minimal',
                   'bluff',
                   'decrypto',
+                  'codenames',
                   'quacks',
                   'ceo',
                   'second-wind',
@@ -3659,6 +3677,7 @@ function initializeApp(config, dataLock, acquired) {
         '/assets/game-sounds/bluff-reaction.mp3': 'assets/game-sounds/bluff-reaction.mp3',
         '/bluff': 'bluff.html',
         '/decrypto': 'decrypto.html',
+        '/codenames': 'codenames.html',
         '/musicquiz': 'musicquiz.html',
         '/minimal': 'minimal.html',
         '/lounge': 'lounge.html',
@@ -3751,7 +3770,7 @@ function initializeApp(config, dataLock, acquired) {
         '/assets/game-sounds/quacks-drink-real.mp3': 'assets/game-sounds/quacks-drink-real.mp3',
       };
       const roomPath = url.pathname.match(
-        /^\/(race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|lounge|brainwave|drama-bar)\/[A-Fa-f0-9]{6}\/?$/,
+        /^\/(race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|codenames|lounge|brainwave|drama-bar)\/[A-Fa-f0-9]{6}\/?$/,
       );
       for (const name of [
         'ux02-10.svg',
@@ -3874,6 +3893,13 @@ function initializeApp(config, dataLock, acquired) {
         res.writeHead(404);
         return res.end();
       }
+      if (
+        (url.pathname === '/codenames' || roomPath?.[1] === 'codenames') &&
+        (!frontend || config.codenamesEnabled === false)
+      ) {
+        res.writeHead(404);
+        return res.end();
+      }
       const file = roomPath ? roomPath[1] + '.html' : files[url.pathname];
       if (!file) {
         res.writeHead(404);
@@ -3907,6 +3933,7 @@ function initializeApp(config, dataLock, acquired) {
               file === 'drama-bar.html' ||
               file === 'bluff.html' ||
               file === 'decrypto.html' ||
+              file === 'codenames.html' ||
               file === 'quacks.html' ||
               file === 'ceo.html' ||
               file === 'second-wind.html'

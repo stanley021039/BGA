@@ -773,8 +773,8 @@ onBeforeUnmount(() => {
           label-hidden
           control="select"
         >
-          <option value="">🕊️ 飛空傳送 (22館)…</option>
-          <optgroup label="🎮 全部 22 款遊戲與設施">
+          <option value="">🕊️ 飛空傳送 ({{ continentSpec.portals.length }}館)…</option>
+          <optgroup label="🎮 全部遊戲與設施">
             <option v-for="p in continentSpec.portals" :key="p.id" :value="p.id">
               {{ p.icon || '🏰' }} {{ p.label }}
             </option>

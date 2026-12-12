@@ -17,6 +17,7 @@ const games = Object.freeze({
   minimal: '極簡畫家',
   bluff: '瞎掰王',
   decrypto: '截碼戰',
+  codenames: '機密代號',
   quacks: '郎中闖江湖',
   ceo: '王牌執行長',
   'second-wind': '運動員',
@@ -218,6 +219,58 @@ function spectatorView(room, gameAudio) {
   const mark = (values) => rows(values).forEach((id) => ready.add(id));
 
   switch (type) {
+    case 'codenames': {
+      const finished = room.phase === 'finished' && !room.interrupted;
+      const publicTeams = (room.teams || []).map((t, i) => ({
+        members: rows(t.members)
+          .map((id) => ids.get(id))
+          .filter(Boolean),
+        name: i === 0 ? '紅隊' : '藍隊',
+        spymaster: ids.get(room.spymasters?.[i]) || null,
+      }));
+      out.codenamesScene = publicGame(
+        {
+          ...fields(room, [
+            'round',
+            'roundId',
+            'turn',
+            'turnTeam',
+            'startingTeam',
+            'guessesRemaining',
+            'guessesMade',
+            'interrupted',
+            'winner',
+            'maxPlayers',
+          ]),
+          teams: publicTeams,
+          spymasters: publicTeams.map((t) => t.spymaster),
+          remaining: typeof room.remainingCounts === 'function' ? room.remainingCounts() : [0, 0],
+          board: (typeof room.publicBoard === 'function' ? room.publicBoard(finished) : []).map(
+            (card) => ({
+              ...card,
+              marks: rows(card.marks).map((m) => ({ id: ids.get(m.id) || '', name: m.name })),
+            }),
+          ),
+          currentClue: room.currentClue
+            ? {
+                ...room.currentClue,
+                spymasterId: ids.get(room.currentClue.spymasterId) || '',
+                guesses: rows(room.currentClue.guesses).map((g) => ({
+                  ...g,
+                  byId: ids.get(g.byId) || '',
+                })),
+              }
+            : null,
+          clueHistory: rows(room.clueHistory).map((entry) => ({
+            ...entry,
+            spymasterId: ids.get(entry.spymasterId) || '',
+            guesses: rows(entry.guesses).map((g) => ({ ...g, byId: ids.get(g.byId) || '' })),
+          })),
+        },
+        ids,
+      );
+      break;
+    }
     case 'decrypto': {
       out.decryptoScene = publicGame(
         {

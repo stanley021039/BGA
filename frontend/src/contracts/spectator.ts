@@ -7,6 +7,7 @@ import { readAthleteSnapshot, type AthleteSnapshot } from './second-wind';
 import { readTrpgSnapshot, type TrpgSnapshot } from './trpg';
 import { readMinimalSnapshot, type MinimalSnapshot } from './minimal';
 import { readDecryptoSnapshot, type DecryptoSnapshot } from './decrypto';
+import { readCodenamesSnapshot, type CodenamesSnapshot } from './codenames';
 import { readGiftSnapshot, type GiftSnapshot } from './gift';
 import { readMajoritySnapshot, type MajoritySnapshot } from './majority';
 import { readBluffSnapshot, type BluffSnapshot } from './bluff';
@@ -98,6 +99,7 @@ export interface SpectatorSnapshot {
   minimalScene: MinimalSnapshot | null;
   telephoneScene: TelephoneSnapshot | null;
   decryptoScene: DecryptoSnapshot | null;
+  codenamesScene: CodenamesSnapshot | null;
   giftScene: GiftSnapshot | null;
   majorityScene: MajoritySnapshot | null;
   bluffScene: BluffSnapshot | null;
@@ -327,6 +329,7 @@ export function readSpectatorSnapshot(value: unknown): SpectatorSnapshot {
     minimalScene: null,
     telephoneScene: null,
     decryptoScene: null,
+    codenamesScene: null,
     giftScene: null,
     majorityScene: null,
     bluffScene: null,
@@ -520,6 +523,19 @@ export function readSpectatorSnapshot(value: unknown): SpectatorSnapshot {
       me: 'observer',
       spectator: true,
       task: null,
+      players: result.players.map((player) => ({ ...player, roomRole: null, kicked: false })),
+    });
+  }
+  if (result.type === 'codenames' && s.codenamesScene != null) {
+    result.codenamesScene = readCodenamesSnapshot({
+      ...record(s.codenamesScene),
+      code: result.code,
+      type: result.type,
+      phase: result.phase,
+      serverNow: result.serverNow,
+      host: false,
+      hostId: '',
+      me: '',
       players: result.players.map((player) => ({ ...player, roomRole: null, kicked: false })),
     });
   }

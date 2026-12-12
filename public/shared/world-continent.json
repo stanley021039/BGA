@@ -945,6 +945,23 @@
       "accent": "#14b8a6",
       "bld": "coc",
       "icon": "🐙"
+    },
+    {
+      "id": "codenames",
+      "kind": "game",
+      "gameType": "codenames",
+      "label": "機密代號",
+      "icon": "🕵️",
+      "sub": "5×5 特務聯想・情報總部",
+      "seats": "4–10 人",
+      "biome": "center",
+      "x": 3540,
+      "y": 2040,
+      "xPct": 36.88,
+      "yPct": 30.91,
+      "radius": 96,
+      "bld": "spyhq",
+      "accent": "#e05263"
     }
   ],
   "devices": [

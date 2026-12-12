@@ -10,6 +10,7 @@ const gameRoutes = [
   'minimal',
   'bluff',
   'decrypto',
+  'codenames',
   'quacks',
   'lounge',
   'brainwave',
@@ -34,6 +35,7 @@ const documents = new Set([
   '/rules',
   '/arena',
   '/decrypto',
+  '/codenames',
   '/credits',
 ]);
 

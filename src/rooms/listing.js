@@ -34,6 +34,7 @@ function listRooms(rooms, seats, kickedUsers, userId) {
         'minimal',
         'bluff',
         'decrypto',
+        'codenames',
         'quacks',
         'ceo',
         'second-wind',

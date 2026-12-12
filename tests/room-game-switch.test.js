@@ -19,6 +19,7 @@ const classes = Object.fromEntries(
     ['brainwave', 'voice-party', 'BrainwaveRoom'],
     ['bluff', 'bluff', 'BluffRoom'],
     ['decrypto', 'decrypto', 'DecryptoRoom'],
+    ['codenames', 'codenames', 'CodenamesRoom'],
     ['quacks', 'quacks', 'QuacksRoom'],
   ].map(([type, file, name]) => [type, require('../src/games/' + file)[name]]),
 );

@@ -3,6 +3,9 @@ import type { GameType } from '../../contracts/room';
 import decrypto360 from '../../assets/lobby/covers/decrypto-cover-360.webp?no-inline';
 import decrypto128 from '../../assets/lobby/covers/decrypto-cover-360-128.webp?no-inline';
 import decrypto680 from '../../assets/lobby/covers/decrypto-cover-680.webp?no-inline';
+import codenames360 from '../../assets/lobby/covers/codenames-cover-360.webp?no-inline';
+import codenames128 from '../../assets/lobby/covers/codenames-cover-360-128.webp?no-inline';
+import codenames680 from '../../assets/lobby/covers/codenames-cover-680.webp?no-inline';
 import dramaBar360 from '../../assets/lobby/covers/drama-bar-cover-v2-360.webp?no-inline';
 import dramaBar128 from '../../assets/lobby/covers/drama-bar-cover-v2-360-128.webp?no-inline';
 import dramaBar680 from '../../assets/lobby/covers/drama-bar-cover-v2-680.webp?no-inline';
@@ -53,6 +56,7 @@ function responsiveCover(thumb: string, large: string, small?: string) {
 
 export const lobbyCovers = {
   decrypto: responsiveCover(decrypto360, decrypto680, decrypto128),
+  codenames: responsiveCover(codenames360, codenames680, codenames128),
   'drama-bar': responsiveCover(dramaBar360, dramaBar680, dramaBar128),
   'second-wind': responsiveCover(secondWind360, secondWind680, secondWind128),
   ceo: responsiveCover(ceo360, ceo680, ceo128),

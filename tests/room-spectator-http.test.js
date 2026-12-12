@@ -11,7 +11,13 @@ const { games } = require('../src/rooms/spectator');
 async function fixture(t, config = {}) {
   const password = 'synthetic-spectator-' + randomUUID();
   const f = await appFixture(t, {
-    config: { ceoEnabled: true, secondWindEnabled: true, decryptoEnabled: true, ...config },
+    config: {
+      ceoEnabled: true,
+      secondWindEnabled: true,
+      decryptoEnabled: true,
+      codenamesEnabled: true,
+      ...config,
+    },
     seed: async (db) => {
       await createAuth(db).bootstrap('watch_host', password);
       const hash = db
@@ -106,9 +112,9 @@ test('every room type exposes GET-only game observation without seats, player co
       const { code } = await call('host', 'create', { type });
       if (type !== 'lounge') {
         await call('host', 'bot', { code });
-        if (type !== 'decrypto') await call('host', 'bot', { code });
+        if (type !== 'decrypto' && type !== 'codenames') await call('host', 'bot', { code });
       }
-      const count = type === 'lounge' ? 1 : type === 'decrypto' ? 4 : 3;
+      const count = type === 'lounge' ? 1 : type === 'decrypto' || type === 'codenames' ? 4 : 3;
       const before = await call('host', 'state?code=' + code);
       const v = await call('guest', 'watch?code=' + code.toLowerCase());
       assert.equal(v.type, type);

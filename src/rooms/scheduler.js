@@ -88,6 +88,7 @@ function startRoomScheduler({
             'minimal',
             'bluff',
             'decrypto',
+            'codenames',
             'quacks',
             'ceo',
             'second-wind',

@@ -1707,6 +1707,20 @@ function drawPortalLandmark(ctx, p, bounds) {
     ctx.roundRect(x - 15, y - 140, 30, 18, 3);
     ctx.fill();
     strokeInk(ctx, 3.2);
+  } else if (bld === 'spyhq') {
+    drawCourtyardPad(ctx, x, y + 20, 112, 62, 136, ['#696275', '#585263', '#7c748a']);
+    drawBuilding(ctx, x, y - 4, {
+      w: 124,
+      h: 80,
+      roof: '#453459',
+      roofHi: '#6e568c',
+      wall: '#e8dec6',
+      awning: '#b8323e',
+      stone: true,
+      seed: 137,
+    });
+    drawPennantFlag(ctx, x - 64, y - 16, '#c93847', 46, 1);
+    drawPennantFlag(ctx, x + 64, y - 16, '#2b6cb0', 46, -1);
   } else if (bld === 'coc') {
     // Ancient Mossy Eldritch Stone Monolith Shrine
     drawCourtyardPad(ctx, x, y + 8, 96, 62, 135, ['#5c7370', '#4a5e5c', '#6e8783']);
