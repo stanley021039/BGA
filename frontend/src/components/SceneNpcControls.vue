@@ -3,6 +3,9 @@ import { ref, useId } from 'vue';
 import UiButton from './UiButton.vue';
 import UiDialog from './UiDialog.vue';
 import UiTabs from './UiTabs.vue';
+import UiPanel from './UiPanel.vue';
+import UiField from './UiField.vue';
+import FrameChoices from './FrameChoices.vue';
 import SceneBotPanel from './SceneBotPanel.vue';
 import SceneBossPanel from './SceneBossPanel.vue';
 import SceneSelfPanel from './SceneSelfPanel.vue';
@@ -19,6 +22,7 @@ withDefaults(
 const dialog = ref<InstanceType<typeof UiDialog> | null>(null);
 const opened = ref(false),
   tab = ref('self');
+const mediaSearch = ref('');
 const prefix = 'scene-npc-' + useId();
 const training =
   location.pathname === '/arena' && new URLSearchParams(location.search).has('training');
@@ -27,6 +31,7 @@ const tabs = [
   { id: 'self', label: '個人化' },
   { id: 'bots', label: '機器人', count: arena ? '固定主動攻擊' : '最多5隻' },
   { id: 'bosses', label: 'Boss', count: arena || training ? '最多1隻' : '最多5隻' },
+  { id: 'media', label: '播放器' },
 ];
 function open() {
   opened.value = true;
@@ -85,6 +90,17 @@ function open() {
         :aria-labelledby="prefix + '-bosses'"
       >
         <SceneBossPanel />
+      </div>
+      <div
+        v-if="tab === 'media'"
+        :id="prefix + '-panel-media'"
+        role="tabpanel"
+        :aria-labelledby="prefix + '-media'"
+      >
+        <UiPanel title="播放器外觀" density="compact">
+          <UiField v-model="mediaSearch" label="搜尋播放器外觀" />
+          <FrameChoices kind="media" :query="mediaSearch" />
+        </UiPanel>
       </div>
     </div>
   </UiDialog>

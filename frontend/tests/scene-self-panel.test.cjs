@@ -130,6 +130,8 @@ async function mount({ training = false, locked = false, loadFails = false } = {
         return {
           orderedAttackEffects: effects,
           matchesEffectName: () => true,
+          loadoutSelectionLabel: (_groups, id, fallback) =>
+            effects.find((item) => item.id === id)?.label ?? fallback,
           entranceEffectGroups: entranceEffects.map((e) => ({ original: e, versions: [e] })),
         };
       if (id.endsWith('random-effects'))

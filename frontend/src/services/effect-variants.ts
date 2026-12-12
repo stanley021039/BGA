@@ -113,13 +113,37 @@ export function effectVersionLabel(effect: EffectVersion, original: EffectVersio
     : [version, effectVersionDetail(effect, original)].filter(Boolean).join(' · ');
 }
 
+const compactLoadoutNames: Readonly<Record<string, string>> = {
+  'mount-25-alt': '碧玉琥珀',
+  'mount-23-alt': '青焰黃銅',
+  'mount-48-alt': '曜紫金瞳',
+};
+
 export function loadoutVersionLabel(effect: EffectVersion, original: EffectVersion) {
   if (effect.id === original.id) return '原版';
   const detail = effectVersionDetail(effect, original)
     ?.replace(/異色(?:版)?$/, '')
     .trim();
   if (versionName(effect, true) === '原版') return detail || '原版';
-  return (detail ?? '') + '異色';
+  return (compactLoadoutNames[effect.id] ?? detail ?? '') + '異色';
+}
+
+export function loadoutGroupTitle(original: EffectVersion, cosmeticNames = false) {
+  return cosmeticNames ? original.label.split('・')[0] : original.label;
+}
+
+export function loadoutSelectionLabel(
+  groups: readonly { original: EffectVersion; versions: readonly EffectVersion[] }[],
+  id: string,
+  fallback: string,
+  cosmeticNames = false,
+) {
+  const group = groups.find(({ versions }) => versions.some((version) => version.id === id));
+  const version = group?.versions.find((entry) => entry.id === id);
+  if (!group || !version) return fallback;
+  const title = loadoutGroupTitle(group.original, cosmeticNames);
+  if (version.id === group.original.id) return title;
+  return title + '\n（' + loadoutVersionLabel(version, { ...group.original, label: title }) + '）';
 }
 
 export function gachaItemDetails(item: GachaItem, includeKind = true, extra?: string) {

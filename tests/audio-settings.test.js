@@ -118,7 +118,13 @@ function harness(saved = {}, blocked = false, storageBlocked = false, musicNetwo
   const deadlines = new Map();
   let elapsed = 0;
   let timerId = 0;
+  const handoff = musicNetwork.handoff || new Map();
   const context = {
+    sessionStorage: {
+      getItem: (key) => handoff.get(key) ?? null,
+      setItem: (key, value) => handoff.set(key, value),
+      removeItem: (key) => handoff.delete(key),
+    },
     window,
     document,
     Audio,
@@ -844,4 +850,41 @@ test('the ultimate cast remains audible when ordinary effects and the boss warni
   assert.equal(ui.api.playEffect('shot'), undefined, 'the ordinary cap still holds');
   ui.api.set('effects', { enabled: false });
   assert.ok(synth.sources[0].disconnected);
+});
+
+test('gacha and combat cues finish across background tabs while ordinary cues stop', () => {
+  const ui = harness();
+  const gacha = ui.api.playEffect('gacha-chant-unicorn');
+  const hit = ui.api.playEffect('combat-hit');
+  const ordinary = ui.api.playEffect('invitation');
+  assert.ok(gacha && hit && ordinary);
+  gacha.onplaying();
+  hit.onplaying();
+  ui.document.hidden = true;
+  ui.fire('document:visibilitychange');
+  assert.equal(gacha.paused, false);
+  assert.equal(hit.paused, false);
+  assert.equal(ordinary.paused, true);
+  assert.equal(ui.api.playEffect('combat-hit'), undefined);
+  ui.api.set('effects', { enabled: false });
+  assert.equal(gacha.paused, true);
+  assert.equal(hit.paused, true);
+});
+
+test('site navigation resumes the unfinished card reveal once at its saved position', () => {
+  const handoff = new Map();
+  const outgoing = harness({}, false, false, { handoff });
+  const clip = outgoing.api.playEffect('gacha-chant-unicorn');
+  clip.onplaying();
+  clip.duration = 6;
+  clip.currentTime = 2;
+  outgoing.fire('window:pagehide');
+  assert.equal(clip.paused, true);
+
+  const incoming = harness({}, false, false, { handoff });
+  incoming.fire('window:pageshow');
+  assert.equal(incoming.clips.length, 1);
+  assert.ok(incoming.clips[0].currentTime >= 2);
+  incoming.fire('window:pageshow');
+  assert.equal(incoming.clips.length, 1);
 });

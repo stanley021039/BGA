@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for Afterhours releases after boot and every ten minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

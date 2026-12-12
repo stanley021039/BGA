@@ -1,0 +1,13 @@
+[Unit]
+Description=Check for CI-verified Afterhours releases
+Wants=network-online.target
+After=network-online.target afterhours-local-preview.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/afterhours-update.conf
+ExecStart=/usr/bin/python3 /usr/local/libexec/afterhours-update.py
+TimeoutStartSec=infinity
+Nice=10
+CPUWeight=25
+IOWeight=25

@@ -181,3 +181,26 @@ test('attack and entrance groups sort by the reward catalog with stable, intact 
       );
   }
 });
+
+test('loadout selections put their variant on a separate line in compact form', () => {
+  const original = { id: 'wind', label: '暴風' };
+  const version = { id: 'wind-alt', label: '暴風（碎金流光異色）' };
+  const groups = [{ original, versions: [original, version] }];
+  assert.equal(
+    helpers.loadoutSelectionLabel(groups, version.id, '未裝備'),
+    '暴風\n（碎金流光異色）',
+  );
+  assert.equal(helpers.loadoutSelectionLabel(groups, original.id, '未裝備'), '暴風');
+  assert.equal(helpers.loadoutSelectionLabel(groups, 'absent', '未裝備'), '未裝備');
+  const mount = { id: 'mount-25', label: '森林獸・松葉苔綠' };
+  const alternate = { id: 'mount-25-alt', label: '森林獸・墨綠青玉琥珀角' };
+  assert.equal(
+    helpers.loadoutSelectionLabel(
+      [{ original: mount, versions: [mount, alternate] }],
+      alternate.id,
+      '未裝備',
+      true,
+    ),
+    '森林獸\n（碧玉琥珀異色）',
+  );
+});

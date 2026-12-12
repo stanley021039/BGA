@@ -79,6 +79,8 @@ for (const renderer of ['imported', 'arrival'])
                 }
               : name.includes('entrance-body')
                 ? {
+                    entranceOutfits: sandbox.entranceOutfits,
+                    alignedEntranceOrigin: sandbox.alignedEntranceOrigin,
                     playEntranceBody: sandbox.playEntranceBody,
                     playEntranceBackdrop: sandbox.playEntranceBackdrop,
                   }
@@ -160,3 +162,114 @@ for (const renderer of ['imported', 'arrival'])
     assert.equal(timers.size, 0);
     assert.equal(subscriptions.size, 0);
   });
+
+test('starter entrance sets and cleans up aligned --entrance-origin on equipped outfits', () => {
+  const timers = new Map();
+  let sequence = 0;
+  const sandbox = {
+    window: {
+      document: { hidden: false },
+      MotionPolicy: {
+        allowsMotion: () => true,
+        subscribe(fn) {
+          fn();
+          return () => {};
+        },
+      },
+    },
+    exports: {},
+    document: {
+      createElement: () => ({
+        setAttribute() {},
+        remove() {},
+        append() {},
+        style: { setProperty() {} },
+        classList: { add() {} },
+      }),
+    },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    setTimeout(fn) {
+      const id = ++sequence;
+      timers.set(id, fn);
+      return id;
+    },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  vm.createContext(withEngineImports(sandbox));
+  vm.runInContext(
+    require('../../tests/helpers/browser-modules.cjs').fixtureSource(lifetime),
+    sandbox,
+  );
+  sandbox.require = (name) =>
+    name.includes('entrance-timing')
+      ? timing
+      : name.includes('arrival-effects')
+        ? { isArrival: () => false, playArrival: () => () => {} }
+        : name.includes('motion-lifetime')
+          ? {
+              motionAllowed: sandbox.motionAllowed,
+              watchMotionCancellation: sandbox.watchMotionCancellation,
+              acquireEffectContext: sandbox.acquireEffectContext,
+            }
+          : name.includes('stitch-entrances')
+            ? { stitchEntrances: [], playStitchEntrance: () => () => {} }
+            : name.includes('entrance-body')
+              ? {
+                  entranceOutfits: sandbox.entranceOutfits,
+                  alignedEntranceOrigin: sandbox.alignedEntranceOrigin,
+                  playEntranceBody: sandbox.playEntranceBody,
+                  playEntranceBackdrop: sandbox.playEntranceBackdrop,
+                }
+              : name.endsWith('/entrance-effects')
+                ? { arrivalEffects: [], entranceVariant: () => undefined }
+                : {};
+  vm.runInContext(
+    fs
+      .readFileSync(path.join(__dirname, '../src/services/entrance-body.js'), 'utf8')
+      .replaceAll('export function ', 'function '),
+    sandbox,
+  );
+  vm.runInContext(code, sandbox);
+  const props = new Map();
+  const outfit = {
+    style: {
+      getPropertyValue: (k) => props.get(k) || '',
+      setProperty: (k, v) => props.set(k, v),
+      removeProperty: (k) => props.delete(k),
+    },
+    getBoundingClientRect: () => ({
+      left: 100,
+      right: 154,
+      top: 80,
+      bottom: 108,
+      width: 54,
+      height: 28,
+    }),
+  };
+  const portrait = {
+    getBoundingClientRect: () => ({
+      left: 100,
+      right: 154,
+      top: 100,
+      bottom: 158,
+      width: 54,
+      height: 58,
+    }),
+  };
+  const anchor = {
+    dataset: {},
+    querySelector: () => portrait,
+    querySelectorAll: () => [outfit],
+    classList: { add() {}, remove() {} },
+    getBoundingClientRect: () => ({ left: 100, top: 100, width: 54, height: 58, bottom: 158 }),
+  };
+  const stop = sandbox.exports.apparate(
+    anchor,
+    { append() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    'ink',
+  );
+  assert.equal(props.get('--entrance-origin'), '50% 278.57142857142856%');
+  stop();
+  assert.equal(props.has('--entrance-origin'), false);
+});

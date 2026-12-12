@@ -2126,7 +2126,7 @@ function initializeApp(config, dataLock, acquired) {
           const type = url.searchParams.get('type'),
             page = type === 'thunder' ? 'race' : type;
           if (
-            !/^(?:race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|lounge|brainwave|drama-bar)$/.test(
+            !/^(?:race|poker|majority|gift|draw|trpg|coc|telephone|musicquiz|minimal|bluff|quacks|ceo|second-wind|decrypto|lounge|brainwave|drama-bar|gacha|settings|achievements|collection)$/.test(
               page || '',
             )
           )

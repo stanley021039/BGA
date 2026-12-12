@@ -15,6 +15,9 @@ const tombstonePlay = ref(false);
 const tombstoneId = computed(() =>
   props.visitor.bossId ? bossTombstoneId : props.visitor.cosmetics?.tombstone,
 );
+const designedTombstone = computed(
+  () => !!tombstoneId.value && tombstoneId.value !== 'basic-memorial',
+);
 watch(
   () => props.visitor.health,
   (health, previous) => {
@@ -83,7 +86,10 @@ onBeforeUnmount(() => clearInterval(timer));
   <div
     v-if="visitor.health === 0 && (!visitor.bossId || bossTombstoneVisible)"
     class="scene-tombstone"
-    :class="{ 'scene-boss-tombstone': visitor.bossId }"
+    :class="{
+      'scene-designed-tombstone': designedTombstone,
+      'scene-boss-tombstone': visitor.bossId,
+    }"
     role="status"
   >
     <div class="scene-tombstone-caption">
@@ -94,7 +100,7 @@ onBeforeUnmount(() => clearInterval(timer));
       <small v-if="!visitor.bossId">{{ seconds }} 秒後重生</small>
     </div>
     <SceneTombstoneArt
-      v-if="tombstoneId && tombstoneId !== 'basic-memorial'"
+      v-if="designedTombstone && tombstoneId"
       class="scene-equipped-tombstone"
       :id="tombstoneId"
       :play="tombstonePlay"
@@ -170,6 +176,10 @@ onBeforeUnmount(() => clearInterval(timer));
   justify-items: center;
   width: 80px;
   height: 90px;
+}
+.scene-tombstone.scene-designed-tombstone {
+  width: 112px;
+  height: 126px;
 }
 .scene-tombstone.scene-boss-tombstone {
   width: var(--scene-boss-width);

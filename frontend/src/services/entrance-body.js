@@ -1,6 +1,22 @@
 const settled = 0.92;
 const easing = 'ease-out';
 
+export function entranceOutfits(anchor) {
+  return [...(anchor?.querySelectorAll?.('.scene-outfit, .scene-avatar-wings') || [])];
+}
+
+export function alignedEntranceOrigin(element, target, x = 0.5, y = 1) {
+  const fallback = `${x * 100}% ${y * 100}%`;
+  const box = element?.getBoundingClientRect?.();
+  const targetBox = target?.getBoundingClientRect?.();
+  if (!box?.width || !box?.height || !targetBox?.width || !targetBox?.height) return fallback;
+  const mirrored = Boolean(element.closest?.('.mount-art--scene[data-mirrored]'));
+  const targetX = targetBox.left + targetBox.width * x;
+  const ox = ((mirrored ? box.right - targetX : targetX - box.left) / box.width) * 100;
+  const oy = ((targetBox.top + targetBox.height * y - box.top) / box.height) * 100;
+  return `${ox}% ${oy}%`;
+}
+
 export function playEntranceBackdrop(node, duration) {
   const fade = node.animate?.(
     [
@@ -161,32 +177,41 @@ export function playEntranceBody(anchor, img, id, duration) {
     first.clipPath = 'inset(0)';
   if (id === 'stitch-minazuki') first.clipPath = 'inset(0 0 100% 0)';
   const hold = id === 'stitch-saiyan' || id === 'stitch-zanka' ? 0.24 : 0.34;
-  const animations = [
-    img.animate(
-      [
-        { ...first, offset: 0, transformOrigin: '50% 100%' },
-        { ...first, offset: hold, transformOrigin: '50% 100%' },
-        {
-          opacity: 1,
-          filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.75))',
-          clipPath: 'inset(0)',
-          transform: pose[1],
-          offset: 0.58,
-          transformOrigin: '50% 100%',
-        },
-        {
-          opacity: 1,
-          filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.5))',
-          clipPath: 'inset(0)',
-          transform: pose[2],
-          offset: 0.76,
-        },
-        { opacity: 1, filter: 'none', clipPath: 'inset(0)', transform: 'none', offset: settled },
-        { opacity: 1, filter: 'none', clipPath: 'inset(0)', transform: 'none', offset: 1 },
-      ],
-      { duration, easing, fill: 'both' },
-    ),
+  const frames = (origin, clipMid, clipEnd) => [
+    { ...first, offset: 0, transformOrigin: origin },
+    { ...first, offset: hold, transformOrigin: origin },
+    {
+      opacity: 1,
+      filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.75))',
+      clipPath: clipMid,
+      transform: pose[1],
+      offset: 0.58,
+      transformOrigin: origin,
+    },
+    {
+      opacity: 1,
+      filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.5))',
+      clipPath: clipMid,
+      transform: pose[2],
+      offset: 0.76,
+    },
+    { opacity: 1, filter: 'none', clipPath: clipEnd, transform: 'none', offset: settled },
+    { opacity: 1, filter: 'none', clipPath: clipEnd, transform: 'none', offset: 1 },
   ];
+  const outfits = entranceOutfits(anchor)
+    .filter((node) => node?.animate)
+    .map((node) => [node, alignedEntranceOrigin(node, img, 0.5, 1)]);
+  const animations = [
+    img.animate(frames('50% 100%', 'inset(0)', 'inset(0)'), { duration, easing, fill: 'both' }),
+  ];
+  for (const [outfit, origin] of outfits)
+    animations.push(
+      outfit.animate(frames(origin, 'inset(-25% -25% -25% -25%)', 'none'), {
+        duration,
+        easing,
+        fill: 'both',
+      }),
+    );
   // The effect canvas/markup lives at z=200. Lift the real actor for this entrance
   // only; cancellation restores Vue's current inline depth without overwriting it.
   if (anchor.animate)

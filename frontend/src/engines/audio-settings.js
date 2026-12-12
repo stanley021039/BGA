@@ -7,7 +7,9 @@ let AudioSettings;
     effects = new Map(),
     effectVolumes = new WeakMap(),
     gameEffects = new Set(),
-    priorityEffects = new Set();
+    priorityEffects = new Set(),
+    continuousEffects = new Map();
+  const handoffKey = 'ah-audio-handoff';
   let sceneCueContext, sceneCueVoice;
   const sceneCueBuffers = new Map();
   const sceneCues = {
@@ -122,11 +124,15 @@ let AudioSettings;
     effects.delete(clip);
     gameEffects.delete(clip);
     priorityEffects.delete(clip);
+    continuousEffects.delete(clip);
     cleanup();
     return true;
   }
   function stopEffects() {
     for (const clip of [...effects.keys()]) stopEffect(clip);
+    stopSceneAudio();
+  }
+  function stopSceneAudio() {
     const context = sceneCueContext;
     sceneCueContext = undefined;
     sceneCueBuffers.clear();
@@ -233,6 +239,8 @@ let AudioSettings;
       maxStartDelayMs = 10000,
       priority = false,
       volumeScale = 1,
+      continueCue,
+      startAt = 0,
     } = {},
   ) {
     const settings = preferences.effects;
@@ -250,6 +258,7 @@ let AudioSettings;
       const scale = validVolume(volumeScale) ? volumeScale : 1;
       effectVolumes.set(clip, scale);
       clip.volume = settings.volume * scale;
+      if (startAt > 0) clip.currentTime = startAt;
       let playing = false,
         deadline = setTimeout(() => {
           if (stopEffect(clip)) onError?.();
@@ -290,8 +299,12 @@ let AudioSettings;
         }
         if (playing) return;
         playing = true;
+        if (continueCue) continuousEffects.set(clip, continueCue);
         clearTimeout(deadline);
-        deadline = setTimeout(() => stopEffect(clip), Math.min(20000, durationMs));
+        deadline = setTimeout(
+          () => stopEffect(clip),
+          Math.max(100, Math.min(20000, durationMs - startAt * 1000)),
+        );
       };
       const failed = () => {
         if (stopEffect(clip)) onError?.();
@@ -652,6 +665,8 @@ let AudioSettings;
           ? suspendMusic()
           : null;
       const clip = playClip(cue[0], cue[1], {
+        continueCue: isContinuousCue(kind) ? kind : undefined,
+        startAt: options.startAt,
         volumeScale: kind === 'combat-pickup' ? 0.22 : 1,
         onError: options.onError,
         priority:
@@ -678,6 +693,58 @@ let AudioSettings;
       if (!clip) release?.();
       return clip;
     }
+  }
+  function isContinuousCue(kind) {
+    return (
+      Object.hasOwn(gachaCues, kind) ||
+      kind === 'card-draw' ||
+      /^combat-(?:hit|critical|heavy|block|shatter|pickup)$/.test(kind)
+    );
+  }
+  function rememberEffect() {
+    try {
+      const latest = [...continuousEffects.entries()]
+        .reverse()
+        .find(
+          ([clip]) =>
+            !clip.paused &&
+            Number.isFinite(clip.duration) &&
+            clip.duration - clip.currentTime > 0.12,
+        );
+      sessionStorage.removeItem(handoffKey);
+      if (!latest || !preferences.effects.enabled || !preferences.effects.volume) return;
+      const [clip, kind] = latest;
+      sessionStorage.setItem(
+        handoffKey,
+        JSON.stringify({
+          kind,
+          at: Date.now(),
+          offset: Math.max(0, clip.currentTime),
+          duration: clip.duration,
+        }),
+      );
+    } catch {}
+  }
+  function takeEffect() {
+    try {
+      if (document.hidden) return;
+      const stored = sessionStorage.getItem(handoffKey);
+      sessionStorage.removeItem(handoffKey);
+      if (!stored) return;
+      const { kind, at, offset, duration } = JSON.parse(stored);
+      const age = Date.now() - at;
+      if (
+        !isContinuousCue(kind) ||
+        !(age >= 0 && age <= 1500) ||
+        !Number.isFinite(offset) ||
+        !Number.isFinite(duration) ||
+        offset < 0 ||
+        duration > 20
+      )
+        return;
+      const startAt = offset + age / 1000;
+      if (duration - startAt > 0.12) playEffect(kind, { startAt });
+    } catch {}
   }
   // Only server-issued character sound resources may use the controlled effect player.
   function playExpression(sound, options = {}) {
@@ -723,9 +790,21 @@ let AudioSettings;
   document.addEventListener('pointerdown', unlock, { once: true });
   document.addEventListener('keydown', unlock, { once: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopEffects();
+    if (!document.hidden) {
+      takeEffect();
+      return;
+    }
+    for (const clip of effects.keys()) {
+      if (!continuousEffects.has(clip) || clip.paused) stopEffect(clip);
+    }
+    stopSceneAudio();
   });
-  window.addEventListener('pagehide', stopEffects);
+  window.addEventListener('pagehide', () => {
+    rememberEffect();
+    stopEffects();
+  });
+  window.addEventListener('pageshow', takeEffect);
+  if (document.readyState === 'complete') queueMicrotask(takeEffect);
   window.addEventListener('storage', (event) => {
     if (event.key === key || event.key === null) {
       preferences = read();

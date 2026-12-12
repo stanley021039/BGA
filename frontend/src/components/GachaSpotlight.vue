@@ -165,10 +165,16 @@ let transition: ReturnType<typeof setTimeout> | undefined;
 let end: ReturnType<typeof setTimeout> | undefined;
 let release: (() => void) | undefined;
 let chantMusic: HTMLAudioElement | undefined;
+let showcaseElapsed = false;
 
 function stopChantMusic() {
-  AudioSettings?.stopEffect(chantMusic);
+  const clip = chantMusic;
   chantMusic = undefined;
+  AudioSettings?.stopEffect(clip);
+}
+
+function closeAfterShowcase() {
+  if (showcaseElapsed && !chantMusic && !document.hidden) emit('close');
 }
 
 function showReward() {
@@ -185,7 +191,8 @@ function playVoice() {
 function stopMotion() {
   clearTimeout(transition);
   clearTimeout(end);
-  stopChantMusic();
+  showcaseElapsed = false;
+  if (!document.hidden) stopChantMusic();
   moving.value = false;
   showReward();
   emit('silence');
@@ -210,7 +217,14 @@ onMounted(() => {
       if (elapsed < 600) {
         emit('silence');
         const cue = chantCues[Math.floor(Math.random() * chantCues.length)];
-        if (cue) chantMusic = AudioSettings?.playEffect?.(cue);
+        if (cue)
+          chantMusic = AudioSettings?.playEffect?.(cue, {
+            onStop(clip) {
+              if (chantMusic !== clip) return;
+              chantMusic = undefined;
+              closeAfterShowcase();
+            },
+          });
       }
       transition = setTimeout(showReward, chantMs - elapsed);
     }
@@ -218,7 +232,13 @@ onMounted(() => {
     showReward();
   }
   if (!props.spectator)
-    end = setTimeout(() => emit('close'), showcaseMs.value + (chant.value ? chantMs : 0));
+    end = setTimeout(
+      () => {
+        showcaseElapsed = true;
+        closeAfterShowcase();
+      },
+      showcaseMs.value + (chant.value ? chantMs : 0),
+    );
   release = watchMotionCancellation(stopMotion);
 });
 onBeforeUnmount(() => {

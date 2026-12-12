@@ -51,7 +51,17 @@ function chant(item, playback) {
       if (name.endsWith('motion-lifetime.js'))
         return { motionAllowed: () => true, watchMotionCancellation: () => () => {} };
       if (name.endsWith('audio-settings.js'))
-        return { default: { playEffect: (cue) => playback?.events.push(cue) } };
+        return {
+          default: {
+            playEffect(cue, options) {
+              playback?.events.push(cue);
+              if (playback?.audio) {
+                playback.finishAudio = () => options.onStop(playback.audio);
+                return playback.audio;
+              }
+            },
+          },
+        };
       if (name === '../contracts/scene-cosmetics')
         return {
           cosmetic(id) {
@@ -73,7 +83,7 @@ function chant(item, playback) {
       ...playback?.props,
     }),
     () => (event) => playback?.events.push(event),
-    () => 1,
+    (fn, delay) => playback?.schedule?.(fn, delay) ?? 1,
     { activeElement: {} },
   );
 }
@@ -153,4 +163,22 @@ test('legendary mount pairs share a unique chant per model and other mounts have
     (item) => mountRewards.has(item.key) && item.rarity !== 'legendary',
   ))
     assert.equal(chant(item), undefined, item.key);
+});
+
+test('legendary showcase waits for a late chant to finish before closing', () => {
+  const item = catalog.find((entry) => entry.id === 'giga_drill');
+  const timers = new Map();
+  const playback = {
+    events: [],
+    audio: {},
+    schedule: (callback, delay) => timers.set(delay, callback),
+  };
+  chant(item, playback);
+  playback.mount();
+  const close = timers.get(Math.max(...timers.keys()));
+  assert.equal(typeof close, 'function');
+  close();
+  assert.ok(!playback.events.includes('close'));
+  playback.finishAudio();
+  assert.equal(playback.events.filter((event) => event === 'close').length, 1);
 });

@@ -6,7 +6,12 @@ import {
 } from '../../services/entrance-effects';
 import { isArrival, playArrival } from '../../services/arrival-effects';
 import { entrancePlaybackDuration } from '../../services/entrance-timing';
-import { playEntranceBackdrop, playEntranceBody } from '../../services/entrance-body';
+import {
+  alignedEntranceOrigin,
+  entranceOutfits,
+  playEntranceBackdrop,
+  playEntranceBody,
+} from '../../services/entrance-body';
 import {
   acquireEffectContext,
   motionAllowed,
@@ -502,6 +507,17 @@ export function apparate(
     followFrame = requestAnimationFrame(track);
   };
   followFrame = requestAnimationFrame(track);
+  const styledOutfits =
+    !isArrival(base) && !base.startsWith('stitch-')
+      ? entranceOutfits(anchor).map((outfit) => {
+          const previous = outfit.style.getPropertyValue('--entrance-origin');
+          outfit.style.setProperty(
+            '--entrance-origin',
+            alignedEntranceOrigin(outfit, img, 0.5, base === 'ink' ? 1 : 0.5),
+          );
+          return [outfit, previous] as const;
+        })
+      : [];
   anchor.dataset.entrance = base;
   anchor.classList.add('is-apparating');
   const cancel = isArrival(base)
@@ -537,6 +553,10 @@ export function apparate(
     cancelBackdrop?.();
     anchor.classList.remove('is-apparating');
     delete anchor.dataset.entrance;
+    for (const [outfit, previous] of styledOutfits) {
+      if (previous) outfit.style.setProperty('--entrance-origin', previous);
+      else outfit.style.removeProperty('--entrance-origin');
+    }
   }
   return finish;
 }
