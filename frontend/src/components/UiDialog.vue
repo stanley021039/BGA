@@ -7,6 +7,7 @@ const props = withDefaults(
     titleHidden?: boolean;
     compact?: boolean;
     wide?: boolean;
+    outlineColor?: string;
     fullViewport?: boolean;
     dismissible?: boolean;
   }>(),
@@ -58,6 +59,7 @@ defineExpose({ open, close });
       'vue-dialog-wide': wide,
       'vue-dialog-full-viewport': fullViewport,
     }"
+    :style="outlineColor ? { borderColor: outlineColor } : undefined"
     :aria-labelledby="headingId"
     @cancel="cancel"
     @close="closed"

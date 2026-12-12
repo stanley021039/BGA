@@ -991,7 +991,7 @@ function start(mode: string) {
           :aria-pressed="musicEnabled"
           @click="AudioSettings?.set('music', { enabled: !musicEnabled }, { gesture: true })"
         />
-        <SceneNpcControls :bots-locked="true" />
+        <SceneNpcControls :bots-locked="true" :background-frame="cleanView" />
         <UiButton
           icon="leave"
           icon-only

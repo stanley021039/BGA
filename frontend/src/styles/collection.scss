@@ -88,9 +88,9 @@
   .barrage-frame-selection {
     font-size: 0.875rem;
   }
-  #frames-grid {
-    padding: tokens.space(4);
-    gap: tokens.space(4);
+  :is(#frames-grid, #media-grid) {
+    padding: var(--stitch-space-16);
+    gap: var(--stitch-space-16);
   }
 }
 @media (max-width: 760px) {
@@ -123,7 +123,7 @@
       inline-size: auto;
       width: auto;
     }
-    #frames-grid {
+    :is(#frames-grid, #media-grid) {
       padding: 0;
     }
   }

@@ -14,6 +14,7 @@ import AudioPreview from '../../components/AudioPreview.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiLink from '../../components/UiLink.vue';
 import UiTabs from '../../components/UiTabs.vue';
+import UiField from '../../components/UiField.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import FrameChoices from '../../components/FrameChoices.vue';
 import AttackChoices from '../../components/AttackChoices.vue';
@@ -41,6 +42,7 @@ const names = [
   'characters',
   'music',
   'frames',
+  'media',
   'entrance',
   'attack',
   'cosmetics',
@@ -57,7 +59,9 @@ const filters = reactive({
   music: { query: '', source: 'all' },
 });
 const frameQuery = ref(''),
-  frameGroup = ref('all');
+  frameGroup = ref('all'),
+  mediaQuery = ref(''),
+  mediaGroup = ref('all');
 const confirmation = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 const frameGroups = computed(() => [...new Set(prefs.frames.map((f) => f.group || '經典內建'))]);
 const characters = computed(() =>
@@ -149,6 +153,14 @@ const tabs = computed(() => [
     label: '彈幕框',
     count:
       prefs.frames.filter((frame) => prefs.canUse(frame.id, 'barrage')).length +
+      '/' +
+      prefs.frames.length,
+  },
+  {
+    id: 'media',
+    label: '播放器',
+    count:
+      prefs.frames.filter((frame) => prefs.canUse(frame.id, 'media')).length +
       '/' +
       prefs.frames.length,
   },
@@ -277,9 +289,9 @@ async function remove(kind: 'avatar' | 'character' | 'music', id: string, name: 
     if (kind !== 'music') window.dispatchEvent(new Event('profile-updated'));
   });
 }
-function frameSelected(id: string) {
+function frameSelected(id: string, fallback = '彈幕框') {
   playActionFeedback();
-  message.value = (prefs.frames.find((f) => f.id === id)?.label || '彈幕框') + '已套用。';
+  message.value = (prefs.frames.find((f) => f.id === id)?.label || fallback) + '已套用。';
   failed.value = false;
 }
 onMounted(() => {
@@ -588,6 +600,31 @@ onBeforeUnmount(() => {
       :query="frameQuery"
       :group="frameGroup"
       @select="frameSelected"
+    />
+  </ResourcePanel>
+  <ResourcePanel
+    v-if="section === 'media'"
+    id="section-media"
+    class="collection-section"
+    role="tabpanel"
+    aria-labelledby="collection-tab-media"
+  >
+    <template #heading><h2>播放器外觀</h2></template>
+    <template #filters>
+      <div class="collection-tools">
+        <UiField v-model="mediaQuery" label="搜尋播放器外觀" type="search" />
+        <UiField v-model="mediaGroup" label="風格" control="select">
+          <option value="all">全部風格</option>
+          <option v-for="group in frameGroups" :key="group">{{ group }}</option>
+        </UiField>
+      </div>
+    </template>
+    <FrameChoices
+      id="media-grid"
+      kind="media"
+      :query="mediaQuery"
+      :group="mediaGroup"
+      @select="frameSelected($event, '播放器外觀')"
     />
   </ResourcePanel>
   <ResourcePanel
