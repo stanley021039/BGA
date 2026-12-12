@@ -6,18 +6,16 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   useAttackLoadoutStore,
   attackAlreadyEquipped,
-  attackEffects,
   attackSlots,
   fitsAttackSlot,
 } from '../stores/attack-loadout';
 import { useLobbyStore } from '../stores/lobby';
+import { entranceEffect, isFreeEntrance, setEntranceEffect } from '../services/entrance-effects';
 import {
-  entranceEffect,
-  entranceEffects,
-  isFreeEntrance,
-  setEntranceEffect,
-} from '../services/entrance-effects';
-import { attackEffectGroups, entranceEffectGroups } from '../services/effect-variants';
+  attackEffectGroups,
+  entranceEffectGroups,
+  loadoutSelectionLabel,
+} from '../services/effect-variants';
 import { randomAttacks, randomEntrance } from '../services/random-effects';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
@@ -62,7 +60,7 @@ const disabled = computed(
 const attackAllowed = (id: string) => training || ownedAttacks.value.includes(id);
 const entranceAllowed = (id: string) =>
   training || isFreeEntrance(id) || ownedEntrances.value.includes(id);
-const attackLabel = (id: string) => attackEffects.find((e) => e.id === id)?.label || '未裝備';
+
 async function load() {
   loading.value = true;
   error.value = '';
@@ -164,7 +162,7 @@ function retry() {
             v-for="slot in attackSlots"
             :key="slot"
             :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-            :selected-label="attackLabel(form[slot])"
+            :selected-label="loadoutSelectionLabel(attackEffectGroups, form[slot], '未裝備')"
             v-model="form[slot]"
             :locked="locks.includes(slot)"
             @toggle-lock="prefs.toggle(slot, training)"
@@ -221,7 +219,9 @@ function retry() {
             <UiField v-model="entranceSearch" label="搜尋進場" :disabled="disabled" />
             <RandomLoadoutField
               label="進場特效"
-              :selected-label="entranceEffects.find((e) => e.id === form.entrance)?.label"
+              :selected-label="
+                loadoutSelectionLabel(entranceEffectGroups, form.entrance, '選擇進場特效')
+              "
               v-model="form.entrance"
               :locked="locks.includes('entrance')"
               @toggle-lock="prefs.toggle('entrance', training)"

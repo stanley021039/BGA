@@ -6,6 +6,7 @@ import { usePreferencesStore } from '../stores/preferences';
 import { useRoomStore } from '../stores/room';
 import { gameTypes, sessionKey } from '../contracts/room';
 import UiButton from './UiButton.vue';
+import { warmGamePage } from '../services/page-preload';
 import SceneViewToggle from './SceneViewToggle.vue';
 import UiDialog from './UiDialog.vue';
 import StatusSlot from './StatusSlot.vue';
@@ -319,8 +320,24 @@ onBeforeUnmount(() => {
               label="個人遊戲設定"
               @click="openPreferences"
             />
-            <a href="/settings">帳號與個人化設定</a><a href="/collection">收藏庫</a
-            ><a href="/achievements">成就收藏冊</a><a href="/gacha">獎勵抽卡機</a>
+            <a
+              href="/settings"
+              @pointerenter="warmGamePage('settings')"
+              @focus="warmGamePage('settings')"
+              >帳號與個人化設定</a
+            ><a
+              href="/collection"
+              @pointerenter="warmGamePage('collection')"
+              @focus="warmGamePage('collection')"
+              >收藏庫</a
+            ><a
+              href="/achievements"
+              @pointerenter="warmGamePage('achievements')"
+              @focus="warmGamePage('achievements')"
+              >成就收藏冊</a
+            ><a href="/gacha" @pointerenter="warmGamePage('gacha')" @focus="warmGamePage('gacha')"
+              >獎勵抽卡機</a
+            >
             <a v-if="session.user.role === 'admin'" id="site-admin" href="/admin">管理</a>
             <UiButton
               id="site-logout"

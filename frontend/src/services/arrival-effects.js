@@ -1,4 +1,5 @@
 import { svgLayer, characterContour } from './arrival-svg.js';
+import { alignedEntranceOrigin, entranceOutfits } from './entrance-body.js';
 
 const renderNames = [
   'gift-box',
@@ -68,6 +69,10 @@ export function playArrival(scene, id, duration, authoredDuration = duration) {
     own[prop] = node.style[prop];
   }
   const depth = anchor.animate?.([{ zIndex: 201 }, { zIndex: 201 }], { duration, fill: 'both' });
+  const outfitTargets = entranceOutfits(anchor).map((node) => [
+    node,
+    alignedEntranceOrigin(node, img, 0.5, 1),
+  ]);
   let frame = 0,
     live = true,
     start = performance.now(),
@@ -84,20 +89,24 @@ export function playArrival(scene, id, duration, authoredDuration = duration) {
     render(t);
     vfxBack.endFrame();
     vfxFront.endFrame();
-    write(img, 'transformOrigin', '50% 100%');
-    write(
-      img,
-      'transform',
+    const transform =
       [scaled(actorPod.style.transform), scaled(actorBody.style.transform)]
         .filter(Boolean)
-        .join(' ') || 'none',
+        .join(' ') || 'none';
+    const opacity = String(
+      Number(actorPod.style.opacity ?? 1) * Number(actorBody.style.opacity ?? 1),
     );
-    write(
-      img,
-      'opacity',
-      String(Number(actorPod.style.opacity ?? 1) * Number(actorBody.style.opacity ?? 1)),
-    );
-    write(img, 'filter', actorBody.style.filter || '');
+    const filter = actorBody.style.filter || '';
+    write(img, 'transformOrigin', '50% 100%');
+    write(img, 'transform', transform);
+    write(img, 'opacity', opacity);
+    write(img, 'filter', filter);
+    for (const [outfit, origin] of outfitTargets) {
+      write(outfit, 'transformOrigin', origin);
+      write(outfit, 'transform', transform);
+      write(outfit, 'opacity', opacity);
+      write(outfit, 'filter', filter);
+    }
     write(name, 'opacity', actorPod.style.opacity ?? '1');
     front.style.transform = (scene.layer.style.transform || '') + ' scale(' + scale + ')';
   };

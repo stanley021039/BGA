@@ -18,6 +18,7 @@ const emit = defineEmits<{ toggleLock: [] }>();
     <UiField
       class="random-loadout-select"
       label-hidden
+      compact-select
       :label="label"
       :selected-label="selectedLabel"
       :title="selectedLabel"

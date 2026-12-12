@@ -15,6 +15,8 @@ import RoomPings from '../../components/RoomPings.vue';
 import UiButton from '../../components/UiButton.vue';
 import SceneNpcControls from '../../components/SceneNpcControls.vue';
 import UiLink from '../../components/UiLink.vue';
+import { warmGamePage } from '../../services/page-preload';
+import { preloadAllowed, whenIdle } from '../../services/preload';
 import UiDialog from '../../components/UiDialog.vue';
 import UiField from '../../components/UiField.vue';
 import UiPanel from '../../components/UiPanel.vue';
@@ -173,6 +175,10 @@ async function entranceOnce() {
 }
 watch(() => lobby.snapshot, entranceOnce);
 onMounted(() => {
+  if (preloadAllowed())
+    whenIdle(() => {
+      if (!document.hidden) warmGamePage('gacha');
+    });
   document.addEventListener('visibilitychange', syncPageVisibility);
   // Invite links, ?join=1 and a closed-room redirect all land on the join dialog.
   if (joinRequested || params.has('room') || params.has('closedRoom')) void openJoin(joinRequested);
@@ -208,6 +214,8 @@ onBeforeUnmount(() => {
           :disabled="!lobby.connected"
           @click="backdrop?.openChat()" /><UiLink
           href="/gacha"
+          @pointerenter="warmGamePage('gacha')"
+          @focus="warmGamePage('gacha')"
           label="獎勵抽卡機"
           icon="gift" /><SceneNpcControls /><UiLink
           href="/arena"

@@ -774,7 +774,7 @@ window.addEventListener('resize', positionBubble);
   inset: 0 auto auto 50%;
   inline-size: 220%;
   block-size: 100%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   pointer-events: none;
 }
 .scene-outfit-halo {

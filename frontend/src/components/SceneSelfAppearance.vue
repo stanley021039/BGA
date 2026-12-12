@@ -9,7 +9,11 @@ import {
 import { readGachaState } from '../contracts/gacha';
 import { readSettings, readCharacterOptions, type Character } from '../contracts/profile';
 import { requestJson } from '../services/http';
-import { groupEffectVariants, matchesEffectName } from '../services/effect-variants';
+import {
+  groupEffectVariants,
+  loadoutSelectionLabel,
+  matchesEffectName,
+} from '../services/effect-variants';
 import { useLobbyStore } from '../stores/lobby';
 import StatusSlot from './StatusSlot.vue';
 import UiButton from './UiButton.vue';
@@ -36,6 +40,11 @@ const groups = new Map(
     ]),
 );
 const cosmeticGroups = (slot: Slot) => groups.get(slot);
+function cosmeticLabel(slot: Slot) {
+  const id = selected.value[slot] || '';
+  const fallback = options.value.get(slot)?.find((entry) => entry.value === id)?.label || '未裝備';
+  return loadoutSelectionLabel(cosmeticGroups(slot) ?? [], id, fallback, true);
+}
 const selected = ref<SceneCosmetics>({});
 const owned = ref(new Set<string>());
 const characters = ref<Character[]>([]);
@@ -227,9 +236,7 @@ onBeforeUnmount(() => controller.abort());
       :key="slot"
       :label="cosmeticSlots[slot]"
       :model-value="selected[slot] || ''"
-      :selected-label="
-        options.get(slot)?.find((entry) => entry.value === (selected[slot] || ''))?.label
-      "
+      :selected-label="cosmeticLabel(slot)"
       :disabled="busy || !characters.length"
       :locked="locks.includes(slot)"
       @toggle-lock="emit('toggleLock', slot)"

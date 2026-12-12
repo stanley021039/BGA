@@ -271,7 +271,10 @@ function showAllResults() {
   });
 }
 function skipReveal() {
+  const receipt = result.value;
+  if (receipt?.operation !== 'draw' || revealIndex.value === null) return;
   showAllResults();
+  if (receipt.results.length > 1) playCinematicSound('card-draw');
 }
 function announceReveal() {
   if (!announcementId) return;
@@ -285,7 +288,7 @@ function finishCinematic(cancelled: boolean) {
   if (!animating.value || cinematicFinished.value) return;
   cinematicFinished.value = true;
   cinematicCancelled.value = cancelled;
-  if (cancelled) stopCinematicSound();
+  if (cancelled && !document.hidden) stopCinematicSound();
 }
 const canReveal = computed(() => cinematicFinished.value && !cinematicSoundPlaying.value);
 watch(
@@ -1200,7 +1203,11 @@ const newCount = computed(() =>
               variant="primary"
               @click="advanceReveal"
             />
-            <UiButton v-else label="略過翻牌" @click="skipReveal" />
+            <UiButton
+              v-else
+              :label="result.results.length > 1 ? '一次揭露' : '略過翻牌'"
+              @click="skipReveal"
+            />
           </div>
           <div v-else class="gacha-result-footer">
             <GachaNextBonusNotice

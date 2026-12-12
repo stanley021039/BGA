@@ -45,7 +45,9 @@ test('room pages list their same-origin scripts and styles for the lobby to pref
       '/shared/room-ui.js',
     ],
   });
-  assert.deepEqual(await (await get('quacks')).json(), { assets: [] });
+  for (const type of ['quacks', 'gacha', 'collection', 'achievements', 'settings']) {
+    assert.deepEqual(await (await get(type)).json(), { assets: [] }, type);
+  }
   for (const type of ['lobby', 'admin', '../race', 'market'])
     assert.equal((await get(type)).status, 400, type);
   assert.equal((await fetch(base + '/api/frontend/page-assets?type=race')).status, 401);

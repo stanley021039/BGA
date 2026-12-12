@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { warmGamePage } from '../../services/game-assets';
+import { warmGamePage } from '../../services/page-preload';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { lobbyCards as gameCards } from './catalog';
 import { usePreferencesStore } from '../../stores/preferences';

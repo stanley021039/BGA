@@ -15,6 +15,7 @@ const props = withDefaults(
     error?: string;
     reserveMessage?: boolean;
     selectedLabel?: string;
+    compactSelect?: boolean;
     id?: string;
   }>(),
   { control: 'input', reserveMessage: undefined },
@@ -64,10 +65,25 @@ const controlAttrs = computed(() => {
       :data-prominent="prominentLabel || undefined"
       >{{ label }}</span
     ><span v-if="control === 'select' && selectedLabel !== undefined" class="ui-field-select-wrap">
-      <span class="ui-field-control ui-field-select-display" aria-hidden="true"
-        ><span class="ui-field-select-label">{{ selectedLabel }}</span
-        ><UiIcon name="next" class="ui-field-select-chevron"
-      /></span>
+      <span
+        class="ui-field-control ui-field-select-display"
+        :class="{ 'ui-field-select-compact': compactSelect }"
+        aria-hidden="true"
+      >
+        <span class="ui-field-select-label">
+          <template v-if="compactSelect">
+            <span
+              v-for="(line, index) in selectedLabel.split('\n')"
+              :key="index"
+              class="ui-field-select-line"
+              :style="{ '--select-label-length': Math.max(1, Array.from(line).length) }"
+              >{{ line }}</span
+            >
+          </template>
+          <template v-else>{{ selectedLabel }}</template>
+        </span>
+        <UiIcon v-if="!compactSelect" name="next" class="ui-field-select-chevron" />
+      </span>
       <select v-model="model" v-bind="controlAttrs" class="ui-field-select-native"
         ><slot
           ><option
@@ -153,7 +169,26 @@ const controlAttrs = computed(() => {
 }
 .ui-field-select-label {
   min-inline-size: 0;
+  white-space: pre-line;
   overflow-wrap: anywhere;
+}
+:root body .ui-field-select-compact {
+  padding-inline: var(--stitch-space-8);
+}
+.ui-field-select-compact .ui-field-select-label {
+  flex: 1 1 0;
+  container-type: inline-size;
+}
+.ui-field-select-line {
+  display: block;
+  font-size: clamp(
+    var(--stitch-text-hint),
+    calc(100cqi / var(--select-label-length)),
+    var(--stitch-text-input)
+  );
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-field-select-chevron {
   flex: none;

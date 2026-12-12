@@ -168,3 +168,72 @@ test('canvas outline is traced from the chosen image rather than the prototype m
   assert.ok(b.startsWith('M'));
   assert.notEqual(a, b);
 });
+
+test('arrival effects animate equipped outfits in lockstep with the portrait and restore them on cleanup', async () => {
+  const { playArrival } = await load('arrival-effects.js');
+  let now = 0,
+    next = 0;
+  const jobs = new Map();
+  const original = {
+    performance: global.performance,
+    requestAnimationFrame: global.requestAnimationFrame,
+    cancelAnimationFrame: global.cancelAnimationFrame,
+  };
+  global.performance = { now: () => now };
+  global.requestAnimationFrame = (cb) => {
+    jobs.set(++next, cb);
+    return next;
+  };
+  global.cancelAnimationFrame = (id) => jobs.delete(id);
+  const step = (at) => {
+    now = at;
+    const callbacks = [...jobs.values()];
+    jobs.clear();
+    callbacks.forEach((cb) => cb(now));
+  };
+  try {
+    const { document } = parseHTML(
+      '<div id="host"><div id="follow"></div><div id="actor"><svg class="scene-outfit scene-outfit-halo" style="opacity:0.9"></svg><img style="opacity:1"><span>Name</span></div></div>',
+    );
+    const img = document.querySelector('img'),
+      outfit = document.querySelector('.scene-outfit'),
+      anchor = document.querySelector('#actor'),
+      layer = document.querySelector('#follow'),
+      host = document.querySelector('#host');
+    Object.defineProperties(img, { naturalWidth: { value: 81 }, naturalHeight: { value: 87 } });
+    img.getBoundingClientRect = () => ({
+      left: 100,
+      right: 154,
+      top: 100,
+      bottom: 158,
+      width: 54,
+      height: 58,
+    });
+    outfit.getBoundingClientRect = () => ({
+      left: 100,
+      right: 154,
+      top: 80,
+      bottom: 108,
+      width: 54,
+      height: 28,
+    });
+    const before = outfit.getAttribute('style');
+    const stop = playArrival(
+      { img, anchor, layer, host, cx: 120, feet: 140, height: 87 },
+      'arrival-coffin-dance',
+      1000,
+      3500,
+    );
+    assert.equal(outfit.style.opacity, img.style.opacity);
+    assert.equal(outfit.style.opacity, '0');
+    assert.equal(outfit.style.transformOrigin, '50% 278.57142857142856%');
+    step(700);
+    assert.equal(outfit.style.opacity, img.style.opacity);
+    assert.equal(outfit.style.transform, img.style.transform);
+    assert.equal(outfit.style.opacity, '1');
+    stop();
+    assert.equal(outfit.getAttribute('style'), before);
+  } finally {
+    Object.assign(global, original);
+  }
+});

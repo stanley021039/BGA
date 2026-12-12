@@ -90,6 +90,7 @@ onBeforeUnmount(() => controller.abort());
           label="自己操控的 Boss"
           control="select"
           v-model="selected"
+          compact-select
           :selected-label="boss?.name || '普通角色'"
           :disabled="disabled"
         >

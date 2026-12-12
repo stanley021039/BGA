@@ -4,13 +4,12 @@ import LoadoutEffectOptions from './LoadoutEffectOptions.vue';
 import { computed, ref, onMounted } from 'vue';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
+import { attackAlreadyEquipped, attackSlots, fitsAttackSlot } from '../stores/attack-loadout';
 import {
-  attackAlreadyEquipped,
-  attackEffects,
-  attackSlots,
-  fitsAttackSlot,
-} from '../stores/attack-loadout';
-import { attackEffectGroups, entranceEffectGroups } from '../services/effect-variants';
+  attackEffectGroups,
+  entranceEffectGroups,
+  loadoutSelectionLabel,
+} from '../services/effect-variants';
 import type { RandomLock } from '../stores/random-locks';
 import { randomAttacks, randomEntrance, randomEffect } from '../services/random-effects';
 import UiButton from './UiButton.vue';
@@ -23,12 +22,7 @@ import UiHeading from './UiHeading.vue';
 import UiBadge from './UiBadge.vue';
 import StatusSlot from './StatusSlot.vue';
 const props = defineProps<{ locked?: boolean }>();
-const attackLabels = new Map(attackEffects.map((effect) => [effect.id, effect.label]));
-const entranceLabels = new Map(
-  entranceEffectGroups.flatMap((group) =>
-    group.versions.map((effect) => [effect.id, effect.label] as const),
-  ),
-);
+
 type Bot = {
   id: string;
   name: string;
@@ -211,6 +205,7 @@ onMounted(() => {
         <div class="scene-bot-fields">
           <UiField
             label="角色"
+            compact-select
             :selected-label="
               state?.characters.find((c) => c.id === form.characterId)?.name || '選擇角色'
             "
@@ -226,6 +221,7 @@ onMounted(() => {
           >
           <UiField
             label="行為"
+            compact-select
             :selected-label="form.mode === 'attack' ? '主動攻擊' : '純走動'"
             control="select"
             v-model="form.mode"
@@ -235,6 +231,7 @@ onMounted(() => {
           <UiField
             v-if="arena && selected"
             label="隊伍"
+            compact-select
             :selected-label="form.team === 'blue' ? '藍隊' : '綠隊'"
             control="select"
             v-model="form.team"
@@ -244,7 +241,9 @@ onMounted(() => {
           <UiField v-model="entranceSearch" label="搜尋進場" :disabled="pending || !editable" />
           <RandomLoadoutField
             label="進場特效"
-            :selected-label="entranceLabels.get(form.entrance) || '選擇進場特效'"
+            :selected-label="
+              loadoutSelectionLabel(entranceEffectGroups, form.entrance, '選擇進場特效')
+            "
             class="scene-bot-wide"
             v-model="form.entrance"
             :locked="form.randomLocks.includes('entrance')"
@@ -266,7 +265,7 @@ onMounted(() => {
             v-for="slot in attackSlots"
             :key="slot"
             :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
-            :selected-label="attackLabels.get(form[slot]) || '未裝備'"
+            :selected-label="loadoutSelectionLabel(attackEffectGroups, form[slot], '未裝備')"
             v-model="form[slot]"
             :locked="form.randomLocks.includes(slot)"
             @toggle-lock="toggleLock(slot)"

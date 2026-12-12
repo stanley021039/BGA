@@ -52,7 +52,14 @@ onMounted(() => {
   <div class="scene-boss-controls">
     <p v-if="state">目前 {{ state.bosses.length }}／{{ state.limit }} 隻</p>
     <div class="scene-boss-picker">
-      <UiField label="選擇 Boss" control="select" v-model="bossId" :disabled="pending">
+      <UiField
+        label="選擇 Boss"
+        control="select"
+        compact-select
+        :selected-label="selected?.name ?? '選擇 Boss'"
+        v-model="bossId"
+        :disabled="pending"
+      >
         <option v-for="boss in state?.catalog || []" :key="boss.id" :value="boss.id">{{
           boss.name
         }}</option>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
+  loadoutGroupTitle,
   loadoutVersionLabel,
   matchesEffectName,
   type EffectVersion,
@@ -18,13 +19,19 @@ const props = defineProps<{
 const visible = computed(() =>
   props.groups
     .map(({ original, versions }) => {
-      const title = props.cosmeticNames ? original.label.split('・')[0] : original.label;
+      const title = loadoutGroupTitle(original, props.cosmeticNames);
       return {
         original: { ...original, label: title },
         versions: versions.filter(
-          ({ id, label }) =>
-            (props.allowed?.(id) ?? true) &&
-            matchesEffectName(props.query ?? '', label, id, props.selected),
+          (version) =>
+            (props.allowed?.(version.id) ?? true) &&
+            (matchesEffectName(props.query ?? '', version.label, version.id, props.selected) ||
+              matchesEffectName(
+                props.query ?? '',
+                loadoutVersionLabel(version, { ...original, label: title }),
+                version.id,
+                props.selected,
+              )),
         ),
       };
     })
@@ -39,7 +46,9 @@ const visible = computed(() =>
       :key="version.id"
       :value="version.id"
       :disabled="unavailable?.(version.id)"
-      >{{ loadoutVersionLabel(version, original) }}</option
+      >{{
+        version.id === original.id ? '原版' : '（' + loadoutVersionLabel(version, original) + '）'
+      }}</option
     >
   </optgroup>
 </template>

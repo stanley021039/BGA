@@ -136,3 +136,76 @@ test('all imported backdrops fade out by the settled pose of their character', (
     assert.equal(backdrop.cancelled, true);
   }
 });
+
+test('playEntranceBody animates equipped outfits around the character feet pivot and cancels them on cleanup', () => {
+  const scope = {};
+  vm.createContext(scope);
+  vm.runInContext(source, scope);
+  const calls = new Map();
+  const makeNode = (name, rect, mirrored = false) => ({
+    name,
+    getBoundingClientRect: () => rect,
+    closest: (sel) => (mirrored && sel.includes('data-mirrored') ? {} : null),
+    animate(frames, options) {
+      const animation = {
+        frames,
+        options,
+        cancelled: 0,
+        cancel() {
+          this.cancelled++;
+        },
+      };
+      calls.set(name, animation);
+      return animation;
+    },
+  });
+  const img = makeNode('img', {
+    left: 100,
+    right: 154,
+    top: 100,
+    bottom: 158,
+    width: 54,
+    height: 58,
+  });
+  const halo = makeNode('halo', {
+    left: 100,
+    right: 154,
+    top: 80,
+    bottom: 108,
+    width: 54,
+    height: 28,
+  });
+  const wings = makeNode(
+    'wings',
+    { left: 73, right: 181, top: 96, bottom: 154, width: 108, height: 58 },
+    true,
+  );
+  const anchor = {
+    querySelector: () => null,
+    querySelectorAll: (sel) => {
+      assert.equal(sel, '.scene-outfit, .scene-avatar-wings');
+      return [halo, wings];
+    },
+  };
+  const stop = scope.playEntranceBody(anchor, img, 'stitch-zanka', 1000);
+  assert.equal(calls.size, 3);
+  const imgAnim = calls.get('img');
+  const haloAnim = calls.get('halo');
+  const wingsAnim = calls.get('wings');
+  assert.equal(haloAnim.options.duration, 1000);
+  assert.deepEqual(
+    haloAnim.frames.map((f) => f.transform),
+    imgAnim.frames.map((f) => f.transform),
+  );
+  assert.deepEqual(
+    haloAnim.frames.map((f) => f.opacity),
+    imgAnim.frames.map((f) => f.opacity),
+  );
+  assert.equal(haloAnim.frames[0].transformOrigin, '50% 278.57142857142856%');
+  assert.equal(haloAnim.frames.at(-1).clipPath, 'none');
+  assert.equal(wingsAnim.frames[0].transformOrigin, '50% 106.89655172413792%');
+  stop();
+  assert.equal(imgAnim.cancelled, 1);
+  assert.equal(haloAnim.cancelled, 1);
+  assert.equal(wingsAnim.cancelled, 1);
+});
