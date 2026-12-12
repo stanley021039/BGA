@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 BASE = Path(os.environ['AFTERHOURS_UPDATE_ROOT']).resolve(strict=True)
 STATE = Path('/var/lib/afterhours-update')
-REPO = 'https://github.com/stanley021039/BGA.git'
+ARCHIVE = 'https://codeload.github.com/stanley021039/BGA/tar.gz'
 API = 'https://api.github.com/repos/stanley021039/BGA'
 UNIT = 'afterhours-local-preview.service'
 DROPIN = Path('/etc/systemd/system') / (UNIT + '.d') / 'zzzz-afterhours-auto-update.conf'
@@ -153,8 +153,13 @@ def update(check_only):
     build = Path(tempfile.mkdtemp(prefix='auto-build-', dir=BASE / 'releases'))
     shutil.chown(build, user='ubuntu', group='ubuntu')
     try:
-        as_ubuntu('git', 'clone', '--no-checkout', '--filter=blob:none', REPO, build)
-        as_ubuntu('git', '-C', build, 'checkout', '--detach', sha)
+        archive = build / '.afterhours-source.tar.gz'
+        as_ubuntu('curl', '--http1.1', '--fail', '--location', '--silent', '--show-error',
+                  '--retry', '3', '--retry-all-errors', '--connect-timeout', '12',
+                  '--max-time', '300', '--output', archive, f'{ARCHIVE}/{sha}')
+        as_ubuntu('tar', '--extract', '--gzip', '--file', archive, '--directory', build,
+                  '--strip-components=1', '--no-same-owner', '--no-same-permissions')
+        archive.unlink()
         if json.loads((build / 'package.json').read_text())['version'] != version:
             raise RuntimeError('Candidate package version did not match GitHub')
         as_ubuntu(NPM, '--prefix', build, 'ci', '--ignore-scripts')

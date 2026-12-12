@@ -517,3 +517,5 @@ UiHeading可指定tone="artwork"，使用--stitch-artwork-preview-ink供固定�
 角色外觀、進場與攻擊的版本卡共用 EffectVariantGroup。選單中的原版只顯示「原版」，異色保留主題名稱，長名稱用 UiField 的 selectedLabel 換行。以卡片原版在抽卡目錄的稀有度由高至低排序，基本墓碑固定在前。UiChoiceCard 的 lockedPreview 提供與播放器相同的 55% 暗化，保留可用的預覽按鈕與版本控制；未取得時獨立停用裝備。
 
 場上與名字外觀預覽共用 SceneNameplate。兌換限定外框沿共用 UiBadge 字體與尺寸，並保留長暱稱、隊伍與狀態顯示。進場演出以角色本體量尺寸，坐騎沿同一演出生命週期顯影。步行軌跡依當前角色及名牌底緣調整位置，遠離遮擋。
+
+純背景的個人化／機器人／Boss 使用 UiDialog 的 outlineColor，沿用已選播放器外框的線色。收藏庫用 FrameChoices 顯示彈幕框和播放器，卡片標題、稀有度與套用狀態各有自己的空間，列高依內容延伸。

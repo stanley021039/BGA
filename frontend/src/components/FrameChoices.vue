@@ -67,10 +67,12 @@ function select(id: string) {
           :name="option.label"
           message="這一桌好好玩！" /></span
       ><template #label
-        ><span class="barrage-frame-label ui-choice-label">{{ option.label }}</span
-        ><span v-if="rewards.has(option.id)">{{
-          gachaItemDetails(rewards.get(option.id)!, false)
-        }}</span> </template
+        ><span class="frame-choice-description">
+          <span class="barrage-frame-label ui-choice-label">{{ option.label }}</span>
+          <span v-if="rewards.has(option.id)">{{
+            gachaItemDetails(rewards.get(option.id)!, false)
+          }}</span>
+        </span></template
       ><template #selection
         ><span class="barrage-frame-selection ui-choice-state">{{
           !prefs.canUse(option.id, kind)
@@ -84,3 +86,21 @@ function select(id: string) {
     <p v-if="!options.length" class="barrage-frame-empty" role="status">沒有符合的外觀。</p>
   </div>
 </template>
+
+<style scoped>
+:root body .vue-stitch-frame-grid > .barrage-frame-choice {
+  block-size: auto;
+  min-block-size: 0;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--stitch-space-8);
+  align-content: stretch;
+}
+.frame-choice-description {
+  display: grid;
+  align-content: start;
+  gap: var(--stitch-space-4);
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

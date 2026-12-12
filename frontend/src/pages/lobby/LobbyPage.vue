@@ -476,7 +476,7 @@ onBeforeUnmount(() => {
     <aside class="lobby-scene-npc" aria-label="場景夥伴管理">
       <UiPanel density="hud" tone="translucent">
         <div class="lobby-scene-npc-tools">
-          <div v-show="!npcMinimized"><SceneNpcControls /></div>
+          <div v-show="!npcMinimized"><SceneNpcControls background-frame /></div>
           <UiButton
             :icon="npcMinimized ? 'users' : 'minimize'"
             icon-only

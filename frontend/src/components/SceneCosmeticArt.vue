@@ -16,6 +16,7 @@ const props = defineProps<{
   scene?: boolean;
   riderImage?: string;
   detailed?: boolean;
+  reward?: boolean;
 }>();
 const emit = defineEmits<{ finished: [] }>();
 const item = computed(() => cosmetic(props.id));
@@ -42,6 +43,7 @@ const design = computed(() => item.value?.variantOf || props.id);
     :id="id"
     :play="play"
     :detailed="detailed"
+    :reward="reward"
     @finished="emit('finished')"
   >
     <template v-if="riderImage" #default>

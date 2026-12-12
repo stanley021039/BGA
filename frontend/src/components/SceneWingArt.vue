@@ -121,7 +121,12 @@ onBeforeUnmount(() => {
       v-for="side in [1, -1]"
       :key="side"
       :data-side="side"
-      :transform="side === 1 ? '' : 'translate(220) scale(-1 1)'"
+      :transform="
+        [
+          side === 1 ? '' : 'translate(220) scale(-1 1)',
+          scene ? 'translate(-26.5) scale(1.25 1)' : '',
+        ].join(' ')
+      "
     >
       <g class="scene-wing-half" stroke-linejoin="round">
         <g v-if="tech">
@@ -211,19 +216,11 @@ onBeforeUnmount(() => {
 .scene-wing-half {
   transform-origin: 106px 72px;
 }
-.scene-wing-art[data-motion='idle'] .scene-wing-art[data-facing='left'] [data-side='1'],
-.scene-wing-art[data-facing='right'] [data-side='-1'] {
-  opacity: 0.78;
-}
-.scene-wing-half {
+.scene-wing-art[data-motion='idle'] .scene-wing-half {
   --wing-tilt: 2deg;
   animation: wing-breathe 2.8s ease-in-out infinite alternate;
 }
-.scene-wing-art[data-motion='walk'] .scene-wing-art[data-facing='left'] [data-side='1'],
-.scene-wing-art[data-facing='right'] [data-side='-1'] {
-  opacity: 0.78;
-}
-.scene-wing-half {
+.scene-wing-art[data-motion='walk'] .scene-wing-half {
   --wing-tilt: 7deg;
   animation: wing-breathe 640ms ease-in-out infinite alternate;
 }
@@ -236,10 +233,6 @@ onBeforeUnmount(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scene-wing-art[data-motion] .scene-wing-art[data-facing='left'] [data-side='1'],
-  .scene-wing-art[data-facing='right'] [data-side='-1'] {
-    opacity: 0.78;
-  }
   .scene-wing-half {
     animation: none;
   }

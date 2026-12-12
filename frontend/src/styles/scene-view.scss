@@ -209,3 +209,12 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
 :root body[data-visual-theme] .has-room-space .vue-room-background {
   background: transparent;
 }
+
+@media (max-width: 640px) and (hover: hover) and (pointer: fine) {
+  body.scene-ui-hidden:has(.lobby-scene-npc) .scene-edge-controls {
+    inset-block-end: calc(
+      max(var(--stitch-space-16), env(safe-area-inset-bottom)) + var(--stitch-control-height) +
+        var(--stitch-space-32)
+    );
+  }
+}

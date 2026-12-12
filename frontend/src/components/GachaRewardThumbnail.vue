@@ -42,6 +42,7 @@ const fallback = {
       v-else-if="kind === 'cosmetics'"
       :id="effect"
       :detailed="!compact"
+      reward
       :rider-image="image ? sizedImage(image, 128) : undefined"
     />
     <template v-else-if="kind === 'attacks' || kind === 'entrances'">

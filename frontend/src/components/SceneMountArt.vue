@@ -10,6 +10,7 @@ const props = defineProps<{
   play?: boolean;
   facing?: string;
   detailed?: boolean;
+  reward?: boolean;
 }>();
 const emit = defineEmits<{ finished: [] }>();
 const artwork = import.meta.glob<string>('../assets/scene-mounts/sprites/*.webp', {
@@ -25,12 +26,27 @@ const sceneArtwork = import.meta.glob<string>('../assets/scene-mounts/sprites/sc
 // Mounts and character art have different native directions.
 const artworkFacingRight = new Set([2, 5, 14, 15, 16, 17, 19, 22, 23, 32, 33, 35, 42, 45, 46, 48]);
 const item = computed(() => cosmetic(props.id));
+const rewardArtwork = import.meta.glob<string>('../assets/scene-mounts/sprites/rewards/*.webp', {
+  eager: true,
+  query: '?url&no-inline',
+  import: 'default',
+});
+function rewardImage(size: 152 | 304) {
+  return (
+    props.reward &&
+    rewardArtwork['../assets/scene-mounts/sprites/rewards/' + props.id + '-' + size + '.webp']
+  );
+}
 const detailedImage = computed(
-  () => sceneArtwork['../assets/scene-mounts/sprites/scene/' + props.id + '.webp'],
+  () =>
+    rewardImage(304) || sceneArtwork['../assets/scene-mounts/sprites/scene/' + props.id + '.webp'],
 );
 const useDetailedImage = computed(() => (props.scene || props.detailed) && detailedImage.value);
 const image = computed(
-  () => useDetailedImage.value || artwork['../assets/scene-mounts/sprites/' + props.id + '.webp'],
+  () =>
+    useDetailedImage.value ||
+    rewardImage(152) ||
+    artwork['../assets/scene-mounts/sprites/' + props.id + '.webp'],
 );
 const mountNumber = computed(() => Number(props.id.slice(6, 8)));
 const nativeFacing = computed(() => (artworkFacingRight.has(mountNumber.value) ? 'right' : 'left'));
