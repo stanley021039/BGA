@@ -163,7 +163,7 @@ onBeforeUnmount(() => confirmation.value?.cancel());
     :disabled="!allowed || room.busy"
     @click="open"
   />
-  <UiDialog ref="dialog" title="房間管理" :dismissible="!room.busy"
+  <UiDialog ref="dialog" title="房間管理" :dismissible="!room.busy" teleport
     ><p>{{
       myRoomRole(room.snapshot) === 'host'
         ? '房主可指派房間管理者或移除玩家。'

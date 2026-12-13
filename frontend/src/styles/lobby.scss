@@ -910,6 +910,8 @@ body .lobby-backdrop[data-background='castle'] {
 .vue-lobby-scene-dock.is-open .vue-lobby-scene-dock-tray {
   max-inline-size: 36rem;
   margin-inline-start: var(--stitch-space-4);
+  padding-inline-start: var(--stitch-space-4);
+  border-inline-start: var(--stitch-border);
   opacity: 1;
   pointer-events: auto;
 }
@@ -917,6 +919,8 @@ body .lobby-backdrop[data-background='castle'] {
   .vue-lobby-scene-dock:hover .vue-lobby-scene-dock-tray {
     max-inline-size: 36rem;
     margin-inline-start: var(--stitch-space-4);
+    padding-inline-start: var(--stitch-space-4);
+    border-inline-start: var(--stitch-border);
     opacity: 1;
     pointer-events: auto;
   }

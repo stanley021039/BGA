@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
       aria-label="大廳場景互動"
     >
       <UiButton
-        variant="secondary"
+        variant="ghost"
         icon="chat"
         class="vue-lobby-scene-dock-trigger"
         label="大廳互動"
@@ -234,8 +234,8 @@ onBeforeUnmount(() => {
           :disabled="!lobby.connected"
           @click="backdrop?.openChat()"
         />
-        <LobbyBackgroundPicker compact />
-        <SceneNpcControls />
+        <LobbyBackgroundPicker compact variant="ghost" />
+        <SceneNpcControls variant="ghost" />
       </div>
     </aside>
     <LobbyBackdrop ref="backdrop" /><StatusSlot
@@ -488,8 +488,11 @@ onBeforeUnmount(() => {
     <aside class="lobby-scene-npc" :class="{ 'is-open': !npcMinimized }" aria-label="場景夥伴管理">
       <UiPanel density="hud" tone="translucent">
         <div class="lobby-scene-npc-tools">
-          <div class="lobby-scene-npc-tray"><SceneNpcControls background-frame /></div>
+          <div class="lobby-scene-npc-tray"
+            ><SceneNpcControls background-frame variant="ghost"
+          /></div>
           <UiButton
+            variant="ghost"
             :icon="npcMinimized ? 'users' : 'minimize'"
             icon-only
             :label="npcMinimized ? '展開個人化與陪練' : '最小化個人化與陪練'"

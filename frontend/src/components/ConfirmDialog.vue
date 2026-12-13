@@ -28,7 +28,7 @@ onBeforeUnmount(() => finish(false));
 defineExpose({ ask, cancel: () => finish(false) });
 </script>
 <template>
-  <UiDialog ref="dialog" compact title="確認操作" @closed="finish(false)"
+  <UiDialog ref="dialog" compact title="確認操作" teleport @closed="finish(false)"
     ><p class="vue-confirm-message">{{ message }}</p
     ><ul v-if="items.length" class="vue-confirm-list"
       ><li v-for="item in items" :key="item">{{ item }}</li></ul

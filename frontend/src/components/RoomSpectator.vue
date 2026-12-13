@@ -279,7 +279,7 @@ onBeforeUnmount(() => {
           :href="'/' + gamePath(state.type) + '?learn=1&amp;from=game&amp;room=' + code"
           label="試玩教學"
           icon="play"
-          variant="ghost"
+          variant="secondary"
         />
         <RoomFullscreenToggle @update:focused="focused = $event" />
       </template>

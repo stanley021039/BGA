@@ -179,8 +179,8 @@ onMounted(() => {
           :href="'/' + gamePath(type) + '?learn=1&amp;from=game&amp;room=' + room.code"
           label="試玩教學"
           icon="play"
-          variant="ghost" /><UiButton
-          variant="ghost"
+          variant="secondary" /><UiButton
+          variant="secondary"
           icon="help"
           label="遊戲說明"
           @click="help?.open()" /><div class="vue-room-more-toggles"
