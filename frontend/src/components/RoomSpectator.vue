@@ -273,14 +273,16 @@ onBeforeUnmount(() => {
       :observer-code="code"
       @integrated="headerIntegrated = $event"
     >
-      <UiLink
-        v-if="state"
-        :href="'/' + gamePath(state.type) + '?learn=1&amp;from=game&amp;room=' + code"
-        label="試玩教學"
-        icon="play"
-        variant="ghost"
-      />
-      <RoomFullscreenToggle @update:focused="focused = $event" />
+      <template #more>
+        <UiLink
+          v-if="state"
+          :href="'/' + gamePath(state.type) + '?learn=1&amp;from=game&amp;room=' + code"
+          label="試玩教學"
+          icon="play"
+          variant="ghost"
+        />
+        <RoomFullscreenToggle @update:focused="focused = $event" />
+      </template>
       <UiLink href="/" icon="leave" label="離開觀戰" caption="離開" variant="danger" />
     </RoomHeader>
     <div class="vue-game-room-feedback vue-room-status-row">

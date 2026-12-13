@@ -10,8 +10,9 @@ const props = withDefaults(
     outlineColor?: string;
     fullViewport?: boolean;
     dismissible?: boolean;
+    restoreFocus?: boolean;
   }>(),
-  { dismissible: true },
+  { dismissible: true, restoreFocus: true },
 );
 const emit = defineEmits<{ closing: []; closed: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null),
@@ -42,7 +43,7 @@ function cancel(event: Event) {
 function closed() {
   if (dialog.value?.open) return;
   visible.value = false;
-  if (trigger?.isConnected) trigger.focus();
+  if (props.restoreFocus && trigger?.isConnected) trigger.focus();
   emit('closed');
 }
 onBeforeUnmount(close);

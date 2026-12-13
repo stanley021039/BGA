@@ -13,6 +13,7 @@ const { pending, message, failed, run } = useMutation();
 const tab = ref(
   new URLSearchParams(location.search).get('tab') === 'questions' ? 'questions' : 'issues',
 );
+const composeOpen = ref(false);
 const query = ref(''),
   category = ref(''),
   status = ref('all'),
@@ -75,6 +76,7 @@ async function publishIssue() {
     if (await submitIssue(request, { ...issue }, 'ah-issue-submit')) {
       issue.game = 'general';
       issue.title = issue.body = '';
+      composeOpen.value = false;
       await refresh('留言與 GitHub Issue 已建立');
     } else message.value = 'GitHub 結果尚待確認，管理者處理後可用同一表單查詢。';
   });
@@ -89,6 +91,7 @@ async function publishQuestion() {
     });
     question.prompt = '';
     question.options = ['', '', ''];
+    composeOpen.value = false;
     await refresh('已加入共用題庫');
   });
 }
@@ -159,6 +162,16 @@ onMounted(() => void store.load());
       :disabled="pending"
       @click="tab = 'questions'"
     />
+  </div>
+  <div class="resource-compose-bar" :data-open="composeOpen">
+    <UiButton
+      :variant="composeOpen ? 'ghost' : 'primary'"
+      :icon="composeOpen ? 'close' : 'add'"
+      :label="composeOpen ? '收起表單' : tab === 'issues' ? '發表新留言' : '投稿新題目'"
+      :aria-expanded="composeOpen"
+      @click="composeOpen = !composeOpen"
+    />
+    <StatusSlot v-if="!composeOpen" class="resource-status" :message="message" :error="failed" />
   </div>
   <section class="card resource-compose community-compose vue-stitch-panel">
     <label for="nickname">登入暱稱</label

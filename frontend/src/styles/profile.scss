@@ -228,6 +228,16 @@
       overflow: auto;
       scrollbar-gutter: stable;
     }
+    .expression-sound-drawer {
+      border-block-start: var(--stitch-border);
+      padding-block-start: var(--stitch-space-12);
+      > summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-size: var(--stitch-text-hint);
+        color: var(--stitch-ink);
+      }
+    }
     .expression-sound-actions,
     .expression-sound-upload {
       display: flex;

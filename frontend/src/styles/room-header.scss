@@ -208,7 +208,7 @@ body .vue-room-navigation-menu {
     .vue-room-code-button {
       min-width: 112px;
     }
-    :is(.vue-room-invite-trigger, .vue-room-manage-trigger, .vue-room-nav-more) {
+    :is(.vue-room-invite-trigger, .vue-room-manage-trigger) {
       width: 44px;
       height: 44px;
       padding: 8px;

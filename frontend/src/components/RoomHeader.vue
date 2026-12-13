@@ -79,8 +79,8 @@ async function copyCode() {
           class="vue-room-game-actions"
           ><slot name="game-actions" /></div
         ><UiButton
-          variant="ghost"
-          icon="menu"
+          variant="secondary"
+          icon="settings"
           caption="更多"
           label="更多房間功能與導覽"
           class="vue-room-nav-more"

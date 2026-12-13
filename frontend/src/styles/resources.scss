@@ -9,7 +9,7 @@
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-inline-size: 0;
-  block-size: clamp(34rem, calc(100dvh - 12rem), 60rem);
+  block-size: auto;
   gap: tokens.space(3);
   padding: tokens.space(6);
   box-sizing: border-box;
@@ -133,4 +133,25 @@
   .resource-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.resource-compose-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-12);
+  margin-block-end: var(--stitch-space-16);
+}
+.resource-compose-bar[data-open='false'] + .resource-compose,
+.resource-compose-bar[data-open='false'] + #music-upload,
+.resource-compose-bar[data-open='false'] + .studio-sidebar,
+.library-layout-toggle[data-open='false'] + .library-layout > .submit-card {
+  display: none;
+}
+.library-layout-toggle[data-open='false'] + .library-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.words-layout.resource-workspace {
+  grid-template-columns: minmax(0, 1fr);
 }

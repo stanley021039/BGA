@@ -58,7 +58,7 @@ watch(
   { immediate: true },
 );
 const entryNoticeKey = ref(0);
-const npcMinimized = ref(false);
+const npcMinimized = ref(true);
 watch(
   () => lobby.entryPending,
   (pending, previous) => {
@@ -485,10 +485,10 @@ onBeforeUnmount(() => {
         :pickup-time="pickupTime"
       />
     </aside>
-    <aside class="lobby-scene-npc" aria-label="場景夥伴管理">
+    <aside class="lobby-scene-npc" :class="{ 'is-open': !npcMinimized }" aria-label="場景夥伴管理">
       <UiPanel density="hud" tone="translucent">
         <div class="lobby-scene-npc-tools">
-          <div v-show="!npcMinimized"><SceneNpcControls background-frame /></div>
+          <div class="lobby-scene-npc-tray"><SceneNpcControls background-frame /></div>
           <UiButton
             :icon="npcMinimized ? 'users' : 'minimize'"
             icon-only

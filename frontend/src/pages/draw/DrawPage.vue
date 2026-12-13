@@ -453,14 +453,15 @@ onBeforeUnmount(() => {
       :focused="focus"
       @integrated="headerIntegrated = $event"
       ><template #navigation><DrawGallery ref="gallery" /></template
-      ><UiButton
-        variant="ghost"
-        icon="help"
-        icon-only
-        label="遊戲說明"
-        @click="help?.open()" /><RoomFullscreenToggle
-        focus-class="vue-draw-focus"
-        @update:focused="focus = $event" /><RoomManager /><RoomLeaveButton
+      ><template #more
+        ><UiButton
+          variant="ghost"
+          icon="help"
+          label="遊戲說明"
+          @click="help?.open()" /><RoomFullscreenToggle
+          focus-class="vue-draw-focus"
+          @update:focused="focus = $event" /><RoomManager /></template
+      ><RoomLeaveButton
     /></RoomHeader>
     <div class="vue-draw-room-feedback vue-room-status-row"
       ><div class="vue-room-phase-slot"

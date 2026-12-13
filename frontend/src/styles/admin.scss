@@ -41,13 +41,20 @@
     gap: t.space(3);
   }
   .vue-admin-access {
-    margin-block-end: t.space(6);
+    margin-block-end: var(--stitch-space-16);
+    justify-content: space-between;
+  }
+  .vue-admin-access-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--stitch-space-8);
+    flex-wrap: wrap;
   }
   .vue-admin-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: t.space(6);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--stitch-space-16);
   }
   .page-panel {
     box-sizing: border-box;
@@ -58,8 +65,7 @@
   .sync-panel {
     display: flex;
     flex-direction: column;
-    gap: t.space(4);
-    block-size: 54rem;
+    gap: var(--stitch-space-16);
     min-block-size: 0;
   }
   .panel-heading {
@@ -189,9 +195,9 @@
     color: var(--play-error);
   }
   .members-panel {
-    margin-block-start: t.space(6);
+    margin-block-start: 0;
     display: grid;
-    gap: t.space(4);
+    gap: var(--stitch-space-16);
   }
   .vue-admin-members-heading {
     justify-content: space-between;
@@ -236,6 +242,13 @@
   }
   th:last-child {
     inline-size: 18rem;
+  }
+  .vue-admin-access[data-tab='invites'] ~ .vue-admin-grid > .sync-panel,
+  .vue-admin-access[data-tab='invites'] ~ .members-panel,
+  .vue-admin-access[data-tab='submissions'] ~ .vue-admin-grid > .invite-panel,
+  .vue-admin-access[data-tab='submissions'] ~ .members-panel,
+  .vue-admin-access[data-tab='members'] ~ .vue-admin-grid {
+    display: none;
   }
   .vue-admin-uncertain {
     margin: 0;

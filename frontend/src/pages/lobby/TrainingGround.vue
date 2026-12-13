@@ -230,7 +230,6 @@ function randomize() {
         :disabled="pending"
         @click="command('settings')"
       />
-      <UiLink href="/" label="返回大廳" />
     </div>
   </UiDialog>
 </template>

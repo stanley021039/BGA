@@ -10,6 +10,7 @@ import ArtworkPicker from '../../components/ArtworkPicker.vue';
 const store = useGiftsStore();
 const { pending, message, failed, run } = useMutation();
 const draft = reactive({ title: '', category: '' });
+const composeOpen = ref(false);
 const query = ref(''),
   category = ref(''),
   limit = ref(32),
@@ -92,6 +93,16 @@ onBeforeUnmount(clearFile);
     ><span class="eyebrow">MADE BY FRIENDS</span><h1>把你想送的禮物，<br />放進大家的題庫。</h1
     ><p>圖片選填。投稿後，新輪次有機會抽到這份禮物。</p></div
   >
+  <div class="resource-compose-bar library-layout-toggle" :data-open="composeOpen">
+    <UiButton
+      :variant="composeOpen ? 'ghost' : 'primary'"
+      :icon="composeOpen ? 'close' : 'add'"
+      :label="composeOpen ? '收起投稿表單' : '投稿新禮物'"
+      :aria-expanded="composeOpen"
+      @click="composeOpen = !composeOpen"
+    />
+    <StatusSlot v-if="!composeOpen" class="resource-status" :message="message" :error="failed" />
+  </div>
   <div class="library-layout resource-workspace">
     <section
       class="card submit-card resource-compose vue-stitch-panel"
