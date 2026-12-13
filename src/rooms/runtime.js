@@ -85,7 +85,8 @@ function createRoomRuntime() {
     req.once('close', entry.dispose);
     if (stopped) {
       entry.dispose();
-      entry.res.end();
+      if (entry.res) entry.res.end();
+      else entry.close?.();
     }
   }
   function start({ transitions, onTransition, onSweep, onDrawStroke }) {

@@ -89,6 +89,7 @@ watch(
 );
 onBeforeUnmount(() => pickupSounds.destroy());
 const prefs = usePreferencesStore();
+const background = useLobbyBackgroundStore();
 const expanded = computed(() => battlePlaying.value && !!lobby.snapshot?.arena?.expanded);
 const world = ref<HTMLElement | null>(null);
 const cameraPanning = ref(false);
@@ -274,7 +275,6 @@ const controls = useSceneControls({
     return true;
   },
 });
-const background = useLobbyBackgroundStore();
 const summons = computed(() => visibleSummons(lobby.snapshot));
 const sounds = ExpressionSounds?.create();
 let attackAim: { x: number; y: number } | undefined;
