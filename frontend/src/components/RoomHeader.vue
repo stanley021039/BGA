@@ -70,30 +70,31 @@ async function copyCode() {
           :key="room.code"
           :names="room.snapshot.viewerNames"
       /></div>
-      <div class="vue-room-topbar-navigation"
-        ><a class="vue-room-nav-home" href="/">遊戲大廳</a
-        ><UiButton
-          variant="ghost"
-          icon="book"
-          caption="共編題庫"
-          label="共編題庫與更多導覽"
-          class="vue-room-nav-more"
-          aria-haspopup="dialog"
-          :aria-expanded="!!navigation?.visible"
-          aria-controls="vue-room-navigation"
-          @click="navigation?.open($event.currentTarget as HTMLElement)" /><slot name="navigation"
+      <div v-if="$slots.navigation" class="vue-room-topbar-navigation"
+        ><slot name="navigation"
       /></div>
       <div class="vue-room-topbar-actions"
         ><RoomGameSwitcher v-if="!observerCode" /><div
           v-if="$slots['game-actions']"
           class="vue-room-game-actions"
           ><slot name="game-actions" /></div
-        ><slot
+        ><UiButton
+          variant="ghost"
+          icon="menu"
+          caption="更多"
+          label="更多房間功能與導覽"
+          class="vue-room-nav-more"
+          aria-haspopup="dialog"
+          :aria-expanded="!!navigation?.visible"
+          aria-controls="vue-room-navigation"
+          @click="navigation?.open($event.currentTarget as HTMLElement)" /><slot
       /></div>
       <div class="vue-room-code-feedback"><StatusSlot :message="notice" /></div>
     </nav>
   </Teleport>
-  <UiPopover id="vue-room-navigation" ref="navigation" title="共編題庫與更多導覽"
+  <UiPopover id="vue-room-navigation" ref="navigation" title="更多功能" keep-mounted
+    ><div v-if="$slots.more" class="vue-room-more-actions" @click="navigation?.close(false)"
+      ><slot name="more" /></div
     ><nav class="vue-room-navigation-menu" aria-label="房間導覽"
       ><a href="/">遊戲大廳</a><a href="/draw-words">你畫我猜題庫</a
       ><a href="/community?tab=questions">同頻俱樂部題庫</a><a href="/gifts">送禮達人題庫</a

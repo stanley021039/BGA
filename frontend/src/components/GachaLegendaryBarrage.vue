@@ -26,7 +26,7 @@ function next() {
   moving.value = motionAllowed();
   if (moving.value) stopMotion = watchMotionCancellation(() => (moving.value = false));
   sequence.value++;
-  timer = setTimeout(next, 5500);
+  timer = setTimeout(next, 7800);
 }
 function receive(event: MessageEvent<string>) {
   try {
@@ -146,7 +146,7 @@ onBeforeUnmount(() => {
   color: var(--stitch-artwork-preview-ink);
   font-weight: 700;
   overflow-wrap: anywhere;
-  animation: gacha-site-fly 5500ms ease-in-out both;
+  animation: gacha-site-fly 7800ms ease-in-out both;
 }
 @keyframes gacha-site-fly {
   0% {

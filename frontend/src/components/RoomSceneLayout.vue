@@ -32,7 +32,7 @@ const room = useRoomStore(),
   mobile = ref(narrow.matches),
   initiallyOpen = () => props.panelsOpen && !mobile.value,
   rosterOpen = ref(initiallyOpen()),
-  chatOpen = ref(initiallyOpen()),
+  chatOpen = ref(false),
   drawerOpen = computed(
     () => mobile.value && !props.focused && (rosterOpen.value || chatOpen.value),
   );
@@ -61,7 +61,8 @@ onBeforeUnmount(() => narrow.removeEventListener('change', breakpoint));
 watch(
   () => room.scope + ':' + room.code,
   () => {
-    rosterOpen.value = chatOpen.value = initiallyOpen();
+    rosterOpen.value = initiallyOpen();
+    chatOpen.value = false;
   },
 );
 </script>

@@ -197,7 +197,6 @@
     "tests/market-official-provider.test.js": "567beb0060d09700424a95eb4db6856bd992730a9198cb0758d3f476fd16c64e",
     "tests/market-recheck-browser.test.js": "065527382b3617cf4441cacda97a41bd63dd6815e9e093fab9b1a9555fd35796",
     "tests/midjoin.test.js": "51ae987d5e85348e0b76b61b8bedafb979b917c13639110527e50a4eb4beddce",
-    "tests/motion-policy.test.js": "0c3695695c5063ec3f0e6feb2fe6394ed471cee206151d76f33567f8832abe60",
     "tests/player-rename-ui.test.js": "ec0443c138983b73000dc097d3555df0e0239ab6478aa09b8c74492ebfc957ab",
     "tests/poker-create-contract.test.js": "fb84a750ff5372789babf662faa3e60a8ea87315e26b62eec9b3a061ea0b848d",
     "tests/quacks-action-user-media.test.js": "ad0b7fcb2826b8248e9fd2bc5b779e8a0c9e73a2cad2e19a558e2f73fdef5ab7",

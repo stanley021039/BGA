@@ -46,18 +46,34 @@ import { requestJson } from '../../services/http';
 import { entranceEffect, entranceEffects } from '../../services/entrance-effects';
 
 // One settings group per panel; the URL hash keeps the open panel across reloads.
-const panels = [
-  { id: 'character', label: '角色設定', saved: true },
-  { id: 'cosmetics', label: '角色外觀', saved: false },
-  { id: 'entrance', label: '進場特效', saved: false },
-  { id: 'attack', label: '攻擊特效', saved: false },
-  { id: 'barrage', label: '彈幕', saved: false },
-  { id: 'media', label: '播放器', saved: false },
-  { id: 'pings', label: '房間標記', saved: true },
-  { id: 'lobby', label: '開場', saved: false },
-  { id: 'coc-characters', label: '角色庫', saved: false },
-  { id: 'coc-ai', label: '跑團 AI', saved: false },
+const panelGroups = [
+  {
+    title: '個人與角色',
+    items: [
+      { id: 'character', label: '角色與暱稱', saved: true },
+      { id: 'cosmetics', label: '外觀與稱號', saved: false },
+      { id: 'entrance', label: '進場特效', saved: false },
+      { id: 'attack', label: '攻擊特效', saved: false },
+    ],
+  },
+  {
+    title: '房間與互動',
+    items: [
+      { id: 'barrage', label: '彈幕', saved: false },
+      { id: 'media', label: '播放器', saved: false },
+      { id: 'pings', label: '房間標記', saved: true },
+      { id: 'lobby', label: '開場', saved: false },
+    ],
+  },
+  {
+    title: '跑團專區（CoC）',
+    items: [
+      { id: 'coc-characters', label: '角色庫', saved: false },
+      { id: 'coc-ai', label: '跑團 AI', saved: false },
+    ],
+  },
 ] as const;
+const panels = [...panelGroups[0].items, ...panelGroups[1].items, ...panelGroups[2].items];
 type PanelId = (typeof panels)[number]['id'];
 const panelFromHash = (): PanelId =>
   panels.find((panel) => '#' + panel.id === window.location.hash)?.id || 'character';
@@ -78,7 +94,21 @@ watch(
   },
   { immediate: true },
 );
-const activeSaved = computed(() => panels.find((panel) => panel.id === activePanel.value)?.saved);
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  if (!appearance.value || !avatar.value) return;
+  if (selectedPings.value.length !== 5) {
+    failed.value = false;
+    message.value = '請選滿五種常用標記以自動儲存。';
+    settingsNoticeKey.value++;
+    return;
+  }
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    void save();
+  }, 320);
+}
 const syncPanel = () => (activePanel.value = panelFromHash());
 // On narrow screens the nav is a horizontal strip; keep the current item in view.
 function revealActiveTab() {
@@ -308,8 +338,7 @@ watch(
 );
 function unsaved() {
   failed.value = false;
-  message.value = '尚未儲存變更。';
-  settingsNoticeKey.value++;
+  scheduleAutoSave();
 }
 function chooseCharacter(id: string) {
   appearance.value = { version: 5, characterId: id, expression: 'neutral' };
@@ -361,7 +390,8 @@ async function uploadAvatar(file: File | null) {
           artworks: [added, ...profile.data.artworks.filter((a) => a.id !== added.id)],
         };
       avatar.value = { kind: 'artwork', artworkId: added.id };
-    }, '圖片已加入收藏庫，按儲存後才會套用頭像。');
+      scheduleAutoSave();
+    }, '圖片已加入收藏庫並自動套用。');
   } finally {
     avatarUpload.value?.clear();
   }
@@ -388,7 +418,7 @@ async function save() {
     avatar.value = result.avatar;
     pingChoices.value = result.pings;
     window.dispatchEvent(new Event('profile-updated'));
-  }, '角色與房間標記設定已儲存。');
+  }, '已自動儲存');
 }
 onMounted(() => {
   window.addEventListener('hashchange', syncPanel);
@@ -404,17 +434,38 @@ onMounted(() => {
   void loadName();
 });
 
-onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
+function autoSaveName() {
+  const trimmed = nickname.value.trim();
+  if (!session.user || !trimmed || trimmed === session.user.displayName) return;
+  void saveName();
+}
+onBeforeUnmount(() => {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  window.removeEventListener('hashchange', syncPanel);
+});
 </script>
 <template>
   <header class="settings-page-heading"
     ><div><UiHeading :level="1" kind="page">個人化設定</UiHeading></div
-    ><UiLink
-      class="settings-return"
-      href="/"
-      icon="previous"
-      label="返回遊戲大廳"
-      variant="ghost" /></header
+    ><div class="settings-heading-tools"
+      ><span
+        class="settings-autosave-badge"
+        :data-error="failed || undefined"
+        role="status"
+        aria-live="polite"
+        >{{
+          pending || namePending
+            ? '儲存中…'
+            : failed
+              ? message
+              : message || '所有變更皆即時自動儲存'
+        }}</span
+      ><UiLink
+        class="settings-return"
+        href="/"
+        icon="previous"
+        label="返回遊戲大廳"
+        variant="ghost" /></div></header
   ><div class="settings-load-slot" role="status"
     ><span v-if="profile.loading">正在載入角色與頭像…</span
     ><template v-else-if="profile.error"
@@ -426,15 +477,18 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
         @click="profile.load()" /></template></div
   ><div class="settings-layout"
     ><nav class="settings-nav" aria-label="設定分類">
-      <a
-        v-for="panel in panels"
-        :id="'settings-tab-' + panel.id"
-        :key="panel.id"
-        :href="'#' + panel.id"
-        :aria-controls="'settings-panel-' + panel.id"
-        :aria-current="activePanel === panel.id ? 'page' : undefined"
-        >{{ panel.label }}</a
-      > </nav
+      <template v-for="group in panelGroups" :key="group.title">
+        <span class="settings-nav-group" aria-hidden="true">{{ group.title }}</span>
+        <a
+          v-for="panel in group.items"
+          :id="'settings-tab-' + panel.id"
+          :key="panel.id"
+          :href="'#' + panel.id"
+          :aria-controls="'settings-panel-' + panel.id"
+          :aria-current="activePanel === panel.id ? 'page' : undefined"
+          >{{ panel.label }}</a
+        >
+      </template> </nav
     ><div
       ref="settingsPanels"
       class="settings-panels"
@@ -489,24 +543,18 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
                 id="nickname-form"
                 :aria-busy="namePending || nameLoading"
                 @submit.prevent="saveName"
+                @focusout="autoSaveName"
                 ><UiField
                   id="nickname"
                   v-model="nickname"
-                  label="顯示暱稱"
+                  label="顯示暱稱（修改後自動儲存）"
                   name="displayName"
                   type="text"
                   maxlength="32"
                   autocomplete="nickname"
                   required
                   aria-describedby="nickname-message"
-                  :disabled="namePending || nameLoading || !session.user" /><UiButton
-                  id="nickname-save"
-                  variant="secondary"
-                  type="submit"
-                  icon="save"
-                  label="儲存暱稱"
-                  :pending="namePending"
-                  :disabled="nameLoading || !session.user" /><StatusSlot
+                  :disabled="namePending || nameLoading || !session.user" /><StatusSlot
                   id="nickname-message"
                   :message="nameLoadError || nameMessage"
                   :notice-key="nameNoticeKey"
@@ -832,23 +880,5 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
     aria-label="角色與房間標記設定"
     :aria-busy="pending || profile.loading"
     @submit.prevent="save"
-  ></form
-  ><footer v-show="activeSaved" class="settings-actions"
-    ><div class="settings-save-feedback"
-      ><p>頭像、遊戲角色與房間標記一起儲存；暱稱請按「儲存暱稱」，其他分類會即時套用。</p
-      ><StatusSlot
-        id="settings-message"
-        :message="message"
-        :error="failed"
-        :notice-key="settingsNoticeKey" /></div
-    ><UiButton
-      id="settings-save"
-      variant="primary"
-      form="settings-form"
-      type="submit"
-      icon="check"
-      label="儲存設定"
-      :pending="pending"
-      :disabled="!appearance || !avatar || selectedPings.length !== 5"
-  /></footer>
+  ></form>
 </template>

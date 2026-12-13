@@ -6,7 +6,7 @@ import { usePreferencesStore } from '../../stores/preferences';
 import UiButton from '../../components/UiButton.vue';
 import { lobbyCovers } from './covers';
 import '../../styles/decrypto.scss';
-const props = defineProps<{ modelValue: string }>(),
+const props = defineProps<{ modelValue: string; roomCount?: number }>(),
   emit = defineEmits<{ 'update:modelValue': [value: string]; create: []; join: [] }>();
 const root = ref<HTMLElement | null>(null),
   width = ref(1000),
@@ -217,21 +217,18 @@ onBeforeUnmount(() => {
     </div>
     <div class="carousel-actions"
       ><div class="carousel-create"
-        ><slot name="lobby-action" /><UiButton
-          variant="secondary"
-          icon="users"
-          label="正在進行的遊戲"
-          aria-haspopup="dialog"
-          @click="emit('join')" /><a
-          v-if="chosen.id === 'market'"
-          class="button orange"
-          href="/market"
-          >進入股市冥燈 ↗</a
+        ><a v-if="chosen.id === 'market'" class="button orange" href="/market">進入股市冥燈 ↗</a
         ><UiButton
           v-else
           icon="add"
           :label="chosen.id === 'lounge' ? '開啟場外休憩區' : '開一桌' + chosen.title"
-          @click="emit('create')" /></div
+          @click="emit('create')" /><UiButton
+          variant="secondary"
+          icon="users"
+          label="正在進行的遊戲"
+          :caption="roomCount ? '正在進行的遊戲（' + roomCount + '）' : '正在進行的遊戲'"
+          aria-haspopup="dialog"
+          @click="emit('join')" /><slot name="lobby-action" /></div
     ></div>
   </section>
 </template>

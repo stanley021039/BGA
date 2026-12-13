@@ -173,18 +173,20 @@ onMounted(() => {
     :class="{ 'is-header-integrated': headerIntegrated }"
     ><RoomHeader :title="title" :focused="focused" @integrated="headerIntegrated = $event"
       ><template v-if="$slots.toolbar" #game-actions><slot name="toolbar" /></template
-      ><UiLink
-        v-if="tutorial"
-        :href="'/' + gamePath(type) + '?learn=1&amp;from=game&amp;room=' + room.code"
-        label="試玩教學"
-        icon="play"
-        variant="ghost" /><UiButton
-        variant="ghost"
-        icon="help"
-        icon-only
-        label="遊戲說明"
-        @click="help?.open()" /><RoomFullscreenToggle
-        @update:focused="focused = $event" /><RoomManager /><RoomLeaveButton /></RoomHeader
+      ><template #more
+        ><UiLink
+          v-if="tutorial"
+          :href="'/' + gamePath(type) + '?learn=1&amp;from=game&amp;room=' + room.code"
+          label="試玩教學"
+          icon="play"
+          variant="ghost" /><UiButton
+          variant="ghost"
+          icon="help"
+          label="遊戲說明"
+          @click="help?.open()" /><div class="vue-room-more-toggles"
+          ><RoomFullscreenToggle @update:focused="focused = $event" /></div
+        ><RoomManager /></template
+      ><RoomLeaveButton /></RoomHeader
     ><div class="vue-game-room-feedback vue-room-status-row" :class="{ 'is-overlay': !phaseRow }"
       ><div v-if="phaseRow" class="vue-room-phase-slot"
         ><slot name="round-progress" /><span class="vue-room-phase">{{ phase }}</span

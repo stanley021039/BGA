@@ -49,14 +49,19 @@
     }
   }
   .carousel-actions {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: tokens.space(2);
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: var(--stitch-space-12);
+    margin-block-start: var(--stitch-space-12);
   }
   .carousel-create {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
-    gap: tokens.space(2);
+    gap: var(--stitch-space-12);
   }
   :is(.vue-lobby-room-browser, .vue-lobby-code) {
     min-width: 0;
@@ -556,11 +561,10 @@ body.lobby-self-hover {
       gap: tokens.space(2);
     }
     .vue-lobby .carousel-actions {
-      position: absolute;
+      position: relative;
       z-index: 4;
-      right: 0;
-      bottom: 0;
-      margin-left: auto;
+      justify-content: center;
+      margin-inline: auto;
     }
     .vue-lobby .carousel-actions .quiet {
       @include tokens.type(p3);
@@ -852,10 +856,57 @@ body .lobby-backdrop[data-background='castle'] {
 }
 
 .vue-lobby .carousel-create {
-  flex-direction: column;
-  align-items: stretch;
-  flex-wrap: nowrap;
-  min-width: 170px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.vue-lobby-scene-dock {
+  position: fixed;
+  inset-inline-start: var(--stitch-space-16);
+  inset-block-end: var(--stitch-space-16);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--stitch-space-8);
+  max-inline-size: calc(100vw - var(--stitch-space-32));
+  padding: var(--stitch-space-4);
+  border: var(--stitch-border);
+  border-radius: var(--stitch-radius-pill);
+  background: var(--stitch-surface);
+  box-shadow: var(--stitch-shadow-panel);
+  pointer-events: auto;
+}
+.vue-lobby-scene-dock-tray {
+  display: flex;
+  align-items: center;
+  gap: var(--stitch-space-4);
+  max-inline-size: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    max-inline-size 0.22s ease,
+    opacity 0.18s ease;
+}
+.vue-lobby-scene-dock:hover .vue-lobby-scene-dock-tray,
+.vue-lobby-scene-dock:focus-within .vue-lobby-scene-dock-tray,
+.vue-lobby-scene-dock.is-open .vue-lobby-scene-dock-tray {
+  max-inline-size: 34rem;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
+}
+@media (max-width: 640px) {
+  .vue-lobby-scene-dock {
+    inset-inline-start: var(--stitch-space-12);
+    inset-block-end: var(--stitch-space-12);
+    flex-wrap: wrap;
+    border-radius: var(--stitch-radius-panel);
+  }
+  .vue-lobby-scene-dock-tray {
+    flex-wrap: wrap;
+  }
 }
 
 // #277: centered navigation, drag hint and credits follow the cards.

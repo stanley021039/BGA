@@ -25,6 +25,7 @@ import '../../styles/lobby-create.scss';
 const lobby = useLobbyStore(),
   session = useSessionStore();
 const self = computed(() => lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId));
+const sceneDockOpen = ref(false);
 const pickupTime = ref(0);
 const pageVisible = ref(!document.hidden);
 let pickupReceivedAt = 0;
@@ -204,28 +205,39 @@ onBeforeUnmount(() => {
     <div class="library-heading"
       ><div><h1>今晚，玩哪一桌？</h1><p>選個遊戲，開好房間，等朋友入座。</p></div></div
     >
-    <GameCarousel v-model="selected" @create="open" @join="openJoin()"
-      ><template #lobby-action
-        ><UiButton
+    <GameCarousel
+      v-model="selected"
+      :room-count="lobby.rooms.length"
+      @create="open"
+      @join="openJoin()"
+    />
+    <aside
+      class="vue-lobby-scene-dock"
+      :class="{ 'is-open': sceneDockOpen }"
+      aria-label="大廳場景互動"
+    >
+      <UiButton
+        variant="secondary"
+        icon="chat"
+        class="vue-lobby-scene-dock-trigger"
+        label="大廳互動"
+        :aria-expanded="sceneDockOpen"
+        @click="sceneDockOpen = !sceneDockOpen"
+      />
+      <div class="vue-lobby-scene-dock-tray">
+        <UiButton
+          variant="ghost"
           icon="chat"
           caption="對話"
           label="對話"
           aria-haspopup="dialog"
           :disabled="!lobby.connected"
-          @click="backdrop?.openChat()" /><UiLink
-          href="/gacha"
-          @pointerenter="warmGamePage('gacha')"
-          @focus="warmGamePage('gacha')"
-          label="獎勵抽卡機"
-          icon="gift" /><SceneNpcControls /><UiLink
-          href="/arena"
-          label="戰鬥競技場"
-          icon="shield" /><LobbyBackgroundPicker compact /><UiLink
-          href="/rules"
-          label="遊戲規則"
-          icon="book"
-      /></template>
-    </GameCarousel>
+          @click="backdrop?.openChat()"
+        />
+        <LobbyBackgroundPicker compact />
+        <SceneNpcControls />
+      </div>
+    </aside>
     <LobbyBackdrop ref="backdrop" /><StatusSlot
       :message="lobby.attackStatus"
       :error="!!lobby.attackStatus"
