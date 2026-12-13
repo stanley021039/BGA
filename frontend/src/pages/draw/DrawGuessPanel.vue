@@ -101,6 +101,7 @@ async function submit() {
           :disabled="!eligible"
           @compositionstart="composing = true"
           @compositionend="composing = false"
+          @blur="composing = false"
           @keydown.enter="($event.isComposing || composing) && $event.preventDefault()" /><UiButton
           variant="primary"
           type="submit"

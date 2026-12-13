@@ -250,7 +250,13 @@ let DrawCanvasSession;
         return canvasRenderPromise;
       }
       if (result && typeof result.then === 'function') {
-        if (!canvasRecovering) drawFeedback('正在回復畫布，仍可猜題與查看玩家。');
+        let recoverNoticeTimer = null;
+        if (!canvasRecovering) {
+          recoverNoticeTimer = setTimeout(() => {
+            if (token === canvasRenderEpoch && canvasRecovering)
+              drawFeedback('正在回復畫布，仍可猜題與查看玩家。');
+          }, 160);
+        }
         canvasRecovering = true;
         updateCanvasBusy();
         canvasRenderPromise = result
@@ -269,6 +275,7 @@ let DrawCanvasSession;
             return false;
           })
           .finally(() => {
+            if (recoverNoticeTimer) clearTimeout(recoverNoticeTimer);
             if (token === canvasRenderEpoch) {
               canvasRecovering = false;
               updateCanvasBusy();
@@ -318,6 +325,19 @@ let DrawCanvasSession;
     function applyCanvasSnapshot(snapshot, reset = false) {
       if (!sameCanvas(snapshot) || snapshot.version < canvasVersion) return false;
       if (!validCanvasSnapshot(snapshot)) throw Error('畫布資料超過同步上限');
+      // Deduplicate identical same-version snapshot/reset arrivals (e.g. HTTP undo reply + SSE reset echo)
+      // so the second arrival never cancels a fresh stroke or causes a redundant redraw flicker.
+      if (
+        snapshot.version === canvasVersion &&
+        canvasVersion >= 0 &&
+        !canvasRecovering &&
+        !canvasRenderError &&
+        strokes.length === snapshot.strokes.length &&
+        (strokes.length === 0 || strokes.at(-1)?.version === snapshot.strokes.at(-1)?.version)
+      ) {
+        updateCanvasQuota(snapshot);
+        return false;
+      }
       drawingPlayback.reset();
       strokes = snapshot.strokes;
       canvasVersion = snapshot.version;

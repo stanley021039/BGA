@@ -55,11 +55,13 @@ const skill = computed(() =>
 watch([() => state.value.sceneId, () => state.value.phase], () => {
   composing.value = false;
 });
+const noteDraft = computed({
+  get: () => trpg.value.draft.note,
+  set: (v: string) => trpg.value.changeNote(v),
+});
 function input(event: Event) {
-  if (composing.value) return;
   const target = event.target as HTMLInputElement;
   trpg.value.changeNote(target.value);
-  target.value = trpg.value.draft.note;
 }
 </script>
 <template>
@@ -181,17 +183,17 @@ function input(event: Event) {
           ><label for="trpgNote"
             >一句角色行動（選填）<input
               id="trpgNote"
-              :value="trpg.draft.note"
+              v-model="noteDraft"
               :disabled="!trpg.editable"
               autocomplete="off"
               placeholder="我把繩索交給隊友，先確認下一段路。"
               aria-describedby="trpgNoteCount"
-              @input="input"
               @compositionstart="composing = true"
               @compositionend="
                 composing = false;
                 input($event);
-              " /></label
+              "
+              @blur="composing = false" /></label
           ><p id="trpgNoteCount">{{ [...trpg.draft.note].length }}／160 字 · 不能換行</p
           ><p>{{
             observer

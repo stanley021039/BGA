@@ -451,9 +451,9 @@ body > .vue-social-popover {
 }
 
 .vue-room-barrage-layer {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 140;
   overflow: hidden;
   pointer-events: none;
 }

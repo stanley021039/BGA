@@ -41,7 +41,8 @@ function createRoomRuntime() {
       for (const entry of [...(streams.get(code) || [])]) {
         try {
           entry.dispose?.();
-          entry.res.end();
+          if (entry.res) entry.res.end();
+          else entry.close?.();
         } catch (error) {
           errors.push(error);
         }

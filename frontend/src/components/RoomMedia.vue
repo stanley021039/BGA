@@ -219,18 +219,78 @@ let player: MediaPlayer | null = null,
   timer: ReturnType<typeof setInterval> | null = null,
   observer: MutationObserver | null = null,
   modeObserver: MutationObserver | null = null;
-// Only consecutive, connected snapshots can start a new automatic opening.
-// Initial load and reconnect establish a baseline, rather than replaying old music.
+// Persist media window open state per room code across in-room game switches so
+// switching games keeps playing media open instead of closing it on navigation.
+const mediaPersistPrefix = 'bga.media.open.v1:';
+const roomCode = computed(() => media.context.split(':')[1] || '');
+function persistKey(code = roomCode.value) {
+  return code ? mediaPersistPrefix + code : '';
+}
+function saveMediaSession(isOpen: boolean) {
+  const key = persistKey();
+  if (!key) return;
+  try {
+    if (!isOpen) sessionStorage.removeItem(key);
+    else
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          opened: true,
+          mode: mode.value,
+          wantsVideo,
+          at: Date.now(),
+        }),
+      );
+  } catch {
+    /* Private browsing must not break media playback. */
+  }
+}
+function readMediaSession(): { mode: 'full' | 'compact' | 'bar'; wantsVideo: boolean } | null {
+  const key = persistKey();
+  if (!key) return null;
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (!raw?.opened || Date.now() - Number(raw.at || 0) > 2 * 60 * 60 * 1000) return null;
+    const savedMode = ['full', 'compact', 'bar'].includes(raw.mode) ? raw.mode : 'compact';
+    return { mode: savedMode, wantsVideo: raw.wantsVideo === true };
+  } catch {
+    return null;
+  }
+}
+
+// Only consecutive, connected snapshots can start a new automatic opening,
+// EXCEPT when restoring a media window that was already open before a game switch.
 let previousMedia: { revision: number; empty: boolean } | null = null,
-  pendingOpen = '';
+  pendingOpen = '',
+  restoredForCode = '';
 function observePlayback() {
   const state = media.snapshot;
   if (!state) return;
   const empty = !state.current && !state.queue?.length;
+  const isInitial = previousMedia === null;
   if (previousMedia?.revision === state.revision) return;
   const first = previousMedia?.empty && state.current && state.playback.state === 'playing';
   previousMedia = { revision: state.revision, empty };
   if (pendingOpen !== mediaCurrentKey(state)) pendingOpen = '';
+  if (
+    isInitial &&
+    !opened.value &&
+    !props.stage &&
+    state.current &&
+    roomCode.value &&
+    restoredForCode !== roomCode.value
+  ) {
+    const saved = readMediaSession();
+    if (saved) {
+      restoredForCode = roomCode.value;
+      mode.value = saved.mode;
+      wantsVideo = saved.wantsVideo;
+      void show(false).then(() => {
+        if (opened.value && !disposed && props.connected && media.connected) player?.align();
+      });
+      return;
+    }
+  }
   if (first && !opened.value && !props.stage) pendingOpen = mediaCurrentKey(state);
   void maybeAutoOpen();
 }
@@ -294,6 +354,7 @@ function cancelQueue() {
 function closed() {
   if (dialog.value?.open || !opened.value) return;
   opened.value = false;
+  if (!disposed) saveMediaSession(false);
   pendingOpen = '';
   recentOpen.value = false;
   geometry.cancel();
@@ -316,6 +377,7 @@ async function show(load = true) {
   if (!media.enabled || disposed) return;
   const fresh = !opened.value;
   opened.value = true;
+  saveMediaSession(true);
   geometry.layout();
   await nextTick();
   if (disposed || !opened.value) return;
@@ -350,6 +412,7 @@ async function minimize(value: 'compact' | 'bar' | 'full') {
   mode.value = value;
   if (value === 'compact') activeTab.value = 'player';
   await show(false);
+  saveMediaSession(true);
   updatePresentation();
 }
 function updatePresentation() {

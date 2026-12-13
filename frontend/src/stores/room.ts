@@ -2,6 +2,7 @@ import { playRoomEntryFeedback } from '../services/action-sounds';
 import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { ApiError, requestJson } from '../services/http';
+import { WS_ROOM_ROUTES, WsTransportUnavailable, type RoomSocket } from '../services/room-ws';
 import {
   gamePath,
   gameTypes,
@@ -40,6 +41,7 @@ export const useRoomStore = defineStore('room', () => {
     clockOffset = ref(0),
     lastReceivedAt = ref(0);
   const requests = new Set<AbortController>();
+  let transport: RoomSocket | null = null;
   let tutorialEpoch = 0;
   let sandboxRequest:
     | ((
@@ -137,25 +139,35 @@ export const useRoomStore = defineStore('room', () => {
       );
       if (!post) query.set('code', roomCode);
       else query.delete('code');
-      const result = await requestJson(
-        '/api/' + route + (query.size ? '?' + query.toString() : ''),
-        {
+      const body = post
+        ? {
+            ...data,
+            code: roomCode,
+            // Scene state survives game switches and has its own strict payload.
+            ...(route === 'room-space'
+              ? {}
+              : { gameType: type.value, gameRevision: snapshot.value?.gameRevision || 0 }),
+          }
+        : undefined;
+      let result: unknown;
+      if (post && body && WS_ROOM_ROUTES.has(route) && transport?.isOpen()) {
+        try {
+          result = await transport.sendRequest(route, body, controller.signal);
+        } catch (wsErr) {
+          if (!(wsErr instanceof WsTransportUnavailable)) throw wsErr;
+          result = await requestJson('/api/' + route + (query.size ? '?' + query.toString() : ''), {
+            method: 'POST',
+            body,
+            signal: controller.signal,
+          });
+        }
+      } else {
+        result = await requestJson('/api/' + route + (query.size ? '?' + query.toString() : ''), {
           method: post ? 'POST' : 'GET',
-          ...(post
-            ? {
-                body: {
-                  ...data,
-                  code: roomCode,
-                  // Scene state survives game switches and has its own strict payload.
-                  ...(route === 'room-space'
-                    ? {}
-                    : { gameType: type.value, gameRevision: snapshot.value?.gameRevision || 0 }),
-                },
-              }
-            : {}),
+          ...(body ? { body } : {}),
           signal: controller.signal,
-        },
-      );
+        });
+      }
       controller.signal.throwIfAborted();
       if (disposed || epoch !== scope.value) throw new DOMException('Room changed', 'AbortError');
       return result;
@@ -397,7 +409,14 @@ export const useRoomStore = defineStore('room', () => {
     };
   }
   const reconnect = () => open(code.value, type.value, readSnapshot);
+  function setTransport(next: RoomSocket | null) {
+    transport = next;
+  }
+  function getTransport() {
+    return transport;
+  }
   function dispose() {
+    transport = null;
     disposed = true;
     sandboxRequest = null;
     scope.value++;
@@ -436,6 +455,8 @@ export const useRoomStore = defineStore('room', () => {
     invalidateIdentity,
     forget,
     dispose,
+    setTransport,
+    getTransport,
     installTutorial,
   };
 });

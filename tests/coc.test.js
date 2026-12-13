@@ -179,12 +179,15 @@ test('COC HTTP keeps character ownership, idempotency, point budgets and private
     409,
   );
   const ordinary = (await post('create', peer, { type: 'trpg' })).body;
-  await post(
-    'change-game',
-    peer,
-    { code: ordinary.code, gameType: 'trpg', gameRevision: 0, targetType: 'coc' },
-    400,
-  );
+  const switchedToCoc = (
+    await post(
+      'change-game',
+      peer,
+      { code: ordinary.code, gameType: 'trpg', gameRevision: 0, targetType: 'coc' },
+      200,
+    )
+  ).body;
+  assert.equal(switchedToCoc.type, 'coc');
   const { code } = (await post('create', owner, { type: 'coc' })).body;
   const stateResponse = await fetch(base + '/api/state?code=' + code, {
     headers: { Cookie: owner },

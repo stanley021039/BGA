@@ -1,7 +1,12 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { roomGames, switchGame, assertGameContext } = require('../src/rooms/game-switch');
+const {
+  roomGames,
+  listRoomGames,
+  switchGame,
+  assertGameContext,
+} = require('../src/rooms/game-switch');
 const { returnToWaiting } = require('../src/rooms/rematch');
 const { RoomMediaRegistry } = require('../src/media/room');
 const { RoomWatchRegistry } = require('../src/watch/room');
@@ -16,16 +21,21 @@ const classes = Object.fromEntries(
     ['telephone', 'telephone', 'TelephoneRoom'],
     ['musicquiz', 'musicquiz', 'MusicQuizRoom'],
     ['minimal', 'minimal', 'MinimalRoom'],
+    ['coc', 'coc', 'CocRoom'],
     ['brainwave', 'voice-party', 'BrainwaveRoom'],
+    ['drama-bar', 'voice-party', 'DramaBarRoom'],
     ['bluff', 'bluff', 'BluffRoom'],
     ['decrypto', 'decrypto', 'DecryptoRoom'],
     ['quacks', 'quacks', 'QuacksRoom'],
+    ['ceo', 'ceo-room', 'CeoRoom'],
+    ['second-wind', 'second-wind/room', 'SecondWindRoom'],
+    ['lounge', 'lounge', 'LoungeRoom'],
   ].map(([type, file, name]) => [type, require('../src/games/' + file)[name]]),
 );
 for (const source of roomGames)
   test(source.type + ': changes to every game with fresh state and the same seats', () => {
     const room = new classes[source.type]('ABCDEF', 'friends');
-    for (let i = 0; i < 3; i++) room.add('P' + i, i === 2);
+    for (let i = 0; i < 3; i++) room.add('P' + i, !source.humansOnly && i === 2);
     room.players[0].avatar = '/portrait';
     Object.defineProperty(room, 'managerIds', { value: new Set([room.players[1].id]) });
     room.oldSecret = 'must not migrate';
@@ -42,9 +52,10 @@ for (const source of roomGames)
       assert.equal(next.oldSecret, undefined);
       assert.equal(next.players[0].avatar, '/portrait');
       assert.deepEqual(next.managerIds, room.managerIds);
+      const expectedPlayers = target.humansOnly ? room.players.filter((p) => !p.bot) : room.players;
       assert.deepEqual(
         next.players.map((p) => [p.id, p.secret, p.name, p.bot]),
-        room.players.map((p) => [p.id, p.secret, p.name, p.bot]),
+        expectedPlayers.map((p) => [p.id, p.secret, p.name, p.bot]),
       );
       for (const player of next.players) assert.equal(next.view(player.id).me, player.id);
       const back = switchGame(next, room.host, source.type, classes);
@@ -148,4 +159,24 @@ test('the drawing lobby needs a host selection and draw variants invalidate old 
   });
   oracle.start();
   assert.equal(oracle.phase, 'oracle-drawing');
+});
+
+test('listRoomGames dynamically enumerates every registered room class including future games', () => {
+  class FuturePartyRoom extends classes.lounge {
+    static gameMeta = { name: '未來新遊戲', min: 2, max: 12 };
+    constructor(code, name, rng, now) {
+      super(code, name, rng, now);
+      this.type = 'future-party';
+    }
+  }
+  const extended = { ...classes, 'future-party': FuturePartyRoom };
+  const listed = listRoomGames(extended);
+  assert.equal(listed.length, Object.keys(extended).length);
+  const future = listed.find((g) => g.type === 'future-party');
+  assert.deepEqual(future, { type: 'future-party', name: '未來新遊戲', min: 2, max: 12 });
+  const room = new classes.poker('ABCDEF', 'friends');
+  room.add('Host');
+  const next = switchGame(room, room.host, 'future-party', extended);
+  assert.equal(next.type, 'future-party');
+  assert.equal(next.players.length, 1);
 });

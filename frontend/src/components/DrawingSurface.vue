@@ -17,6 +17,7 @@ import type { RoomSeat } from '../contracts/room';
 import { createDrawingInput } from '../services/drawing-input';
 import DrawingToolbar from './DrawingToolbar.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
+import { useRoomStore } from '../stores/room';
 import StatusSlot from './StatusSlot.vue';
 import '../styles/drawing-surface.scss';
 
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   stream: [connected: boolean];
   rendered: [];
 }>();
+const roomStore = useRoomStore();
 const canvas = ref<HTMLCanvasElement | null>(null),
   view = shallowRef<DrawingView | null>(null);
 const notice = ref(''),
@@ -170,7 +172,12 @@ function start() {
     cancelWork: () => {
       activeSession.suspend();
     },
-    createStream: () => new EventSource('/api/draw/events?code=' + encodeURIComponent(props.code)),
+    createStream: () => {
+      const ws = roomStore.getTransport();
+      if (ws?.isOpen() && roomStore.code === props.code)
+        return ws.createDrawStreamShim() as unknown as EventSource;
+      return new EventSource('/api/draw/events?code=' + encodeURIComponent(props.code));
+    },
   });
   ready.value = true;
   notice.value = network.value = '';
@@ -256,6 +263,8 @@ defineExpose({
       :editable="artist"
       :disabled="!canDraw"
       :fill-disabled="(view?.quota.usedFills || 0) >= 48"
+      :undo-disabled="!(view?.strokeCount || view?.draftCount)"
+      :clear-disabled="!(view?.strokeCount || view?.draftCount)"
       :epoch="scope + ':' + snapshot?.canvasEpoch"
       @undo="command('undo')"
       @clear="command('clear')"

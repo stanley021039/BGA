@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRoomStore } from '../stores/room';
-import { isGameType, type GameType } from '../contracts/room';
 import UiButton from './UiButton.vue';
 import UiDialog from './UiDialog.vue';
 import UiField from './UiField.vue';
@@ -17,25 +16,33 @@ const games = computed(() => {
   const rows = room.snapshot?.roomGames;
   if (!Array.isArray(rows)) return [];
   return rows.filter(
-    (row): row is { type: GameType; name: string; min: number; max: number } =>
+    (row): row is { type: string; name: string; min: number; max: number; humansOnly?: boolean } =>
       row &&
-      isGameType(row.type) &&
+      typeof row.type === 'string' &&
+      row.type.length > 0 &&
       typeof row.name === 'string' &&
       Number.isInteger(row.min) &&
       Number.isInteger(row.max),
   );
 });
-const count = computed(() => room.snapshot?.players.filter((p) => !p.kicked).length || 0);
+const activePlayers = computed(() => room.snapshot?.players.filter((p) => !p.kicked) || []);
+const botCount = computed(() => activePlayers.value.filter((p) => p.bot).length);
 const selected = computed(() => games.value.find((game) => game.type === target.value));
+const count = computed(() =>
+  selected.value?.humansOnly
+    ? activePlayers.value.length - botCount.value
+    : activePlayers.value.length,
+);
 const tooMany = computed(() => !!selected.value && count.value > selected.value.max);
 const hint = computed(() => {
   const game = selected.value;
   if (!game) return '請選擇遊戲';
+  const botNote = game.humansOnly && botCount.value > 0 ? '（切換後將自動移除測試 AI）' : '';
   if (tooMany.value)
-    return `${game.name}最多 ${game.max} 人，目前有 ${count.value} 人，請先調整人數。`;
+    return `${game.name}最多 ${game.max} 人，目前有 ${count.value} 人，請先調整人數。${botNote}`;
   if (count.value < game.min)
-    return `目前 ${count.value} 人；可先切換，開始遊戲前至少需要 ${game.min} 人。`;
-  return `目前 ${count.value} 人；${game.name}支援 ${game.min}–${game.max} 人。`;
+    return `目前 ${count.value} 人；可先切換，開始遊戲前至少需要 ${game.min} 人。${botNote}`;
+  return `目前 ${count.value} 人；${game.name}支援 ${game.min}–${game.max} 人。${botNote}`;
 });
 function open(source: HTMLElement) {
   target.value = room.type;

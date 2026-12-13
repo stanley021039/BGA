@@ -51,6 +51,10 @@ const tool = ref<'line' | 'circle'>('line'),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null),
   input = ref<HTMLInputElement | null>(null),
   composing = ref(false);
+const guessDraft = computed({
+  get: () => editor.guess,
+  set: (v: string) => editor.saveGuess(v),
+});
 let disposed = false;
 const latest = computed(() => state.value.results.at(-1)),
   blocked = computed(() => !room.connected || room.busy || actions.pending),
@@ -101,7 +105,10 @@ async function submit() {
   await editor.submit();
 }
 async function answer() {
-  if (composing.value || blocked.value) return;
+  if (blocked.value) return;
+  if (input.value && input.value.value !== editor.guess) editor.saveGuess(input.value.value);
+  composing.value = false;
+  if (!editor.guess.trim()) return;
   const scope = room.scope,
     trigger = document.activeElement;
   await editor.answer();
@@ -114,8 +121,8 @@ async function answer() {
   )
     input.value?.focus({ preventScroll: true });
 }
-function value(event: Event) {
-  if (!composing.value) editor.saveGuess((event.target as HTMLInputElement).value);
+function syncGuess(event: Event) {
+  editor.saveGuess((event.target as HTMLInputElement).value);
 }
 function visibility() {
   if (document.hidden) confirm.value?.cancel();
@@ -270,17 +277,17 @@ onBeforeUnmount(() => {
             ><input
               id="minimalAnswer"
               ref="input"
-              :value="editor.guess"
+              v-model="guessDraft"
               maxlength="80"
               placeholder="輸入你的猜測"
               autocomplete="off"
               :disabled="blocked"
-              @input="value"
               @compositionstart="composing = true"
               @compositionend="
                 composing = false;
-                value($event);
+                syncGuess($event);
               "
+              @blur="composing = false"
               @keydown.enter="
                 (composing || $event.isComposing || $event.keyCode === 229) &&
                 $event.preventDefault()
@@ -289,7 +296,7 @@ onBeforeUnmount(() => {
               type="submit"
               icon="send"
               label="送出猜測"
-              :disabled="blocked || composing || !editor.guess.trim()" /></div
+              :disabled="blocked || !editor.guess.trim()" /></div
           ><small>每張作品猜一次。猜中畫家 +2 分、猜題者 +1 分。</small></form
         ><p v-else>等待本輪猜題者作答。</p
         ><details class="vue-minimal-order"

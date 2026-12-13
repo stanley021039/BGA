@@ -247,6 +247,7 @@ defineExpose({ compose, focus: focusInput });
             @input="limitInput"
             @compositionstart="composing = true"
             @compositionend="compositionEnd"
+            @blur="composing = false"
             @keydown.enter="
               ($event.isComposing || composing) && $event.preventDefault()
             " /><UiButton

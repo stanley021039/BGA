@@ -322,6 +322,7 @@ onBeforeUnmount(() => {
                 :disabled="blocked || game.expired"
                 @compositionstart="composing = true"
                 @compositionend="composing = false"
+                @blur="composing = false"
                 @keydown.enter="
                   ($event.isComposing || composing || $event.keyCode === 229) &&
                   $event.preventDefault()

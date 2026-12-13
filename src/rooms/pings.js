@@ -89,7 +89,7 @@ class RoomPings {
     const s = this.get(room);
     return { roomInstanceId: s.id, scene: scene(room), serverNow: this.now() };
   }
-  post(room, playerId, name, input) {
+  post(room, playerId, name, input, sound) {
     const s = this.get(room),
       now = this.now();
     if (input.roomInstanceId !== s.id || input.scene !== scene(room))
@@ -119,6 +119,7 @@ class RoomPings {
       name,
       type: input.type,
       target: position,
+      ...(sound !== undefined ? { sound } : {}),
       at: now,
       expiresAt: now + 5000,
     };

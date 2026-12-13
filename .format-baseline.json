@@ -137,7 +137,6 @@
     "src/media/youtube-title.js": "3aa6b6ea46b0cc9445fd73800fcb1ae57edae0372b06194ad7867c77f72c65ac",
     "src/music/room.js": "96fa907568e212ae63a89de300866d63696a61c8829cf128a7f684220c999efd",
     "src/music/store.js": "b346a01e6a59a80108e6d074975d0780bba48ebc4ead1433c40071b1d52727cb",
-    "src/profiles/media.js": "3455a297826e28b4ee39edefcad97dc2483e5e6f872d178aedc09d05b13646d1",
     "src/profiles/name.js": "49b2ff519fcbd924be20e9f5526ad1ff7be9b2911e5a038d0e71a55963812b70",
     "src/profiles/sounds.js": "303ede8a438cb0e98d53a64d2a0399fde36a22dae08a37f62bb079ada9aaaff1",
     "src/server.js": "400268559e77e0a9bce4445768c4800177f3b796becd9ce8abbc52b43c71278a",

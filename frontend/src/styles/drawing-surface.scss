@@ -32,11 +32,17 @@
   box-sizing: border-box;
 }
 
-// C04 has two stable surface rows: console and existing status. Its canvas is
-// never replaced when artist controls appear, disappear or change orientation.
+// C04 has two stable surface rows: console and existing status. Reserve a fixed
+// status track on all viewports so undo/sync status updates never jitter the canvas.
 body section.vue-drawing-surface.vue-c04-surface {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) 28px;
   min-block-size: 0;
+}
+body section.vue-drawing-surface.vue-c04-surface > .vue-status-slot,
+body section.vue-drawing-surface.vue-c04-surface > .frontend-status {
+  min-block-size: 28px;
+  max-block-size: 28px;
+  overflow: hidden;
 }
 .vue-c04-surface > .vue-drawing-console {
   min-block-size: 0;

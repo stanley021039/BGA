@@ -336,6 +336,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
                 composing = false;
                 input($event);
               "
+              @blur="composing = false"
             />
             <span id="telephoneGuessCount" class="vue-telephone-guess-count"
               >{{ [...telephone.text].length }}／80 字 · 已接受
