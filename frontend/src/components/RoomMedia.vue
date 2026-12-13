@@ -103,7 +103,7 @@ const view = ref<MediaPlayerView>({
   nativeVideo: false,
   videoFallback: false,
   loading: false,
-  publishReason: '目前沒有可同步的媒體。',
+  publishReason: '目前沒有播放中的媒體。',
 });
 watch(
   () => [
@@ -181,26 +181,22 @@ const tabs = computed(() => [
 const syncLabel = computed(() =>
   !props.connected || !media.connected
     ? '連線恢復中'
-    : media.loading || publishing.value
-      ? '同步中…'
-      : view.value.nativeVideo
-        ? '原生播放（本機）'
-        : !item.value
-          ? '尚未播放'
-          : playing.value
-            ? '全桌播放中'
-            : '全桌暫停',
+    : view.value.nativeVideo
+      ? '原生播放'
+      : !item.value
+        ? '尚未播放'
+        : playing.value
+          ? '播放中'
+          : '已暫停',
 );
 const feedback = computed(() =>
-  media.loading
-    ? '正在同步媒體…'
-    : activeTab.value === 'request' && media.libraryLoading
-      ? '正在讀取曲庫…'
-      : activeTab.value === 'request' && media.libraryError
-        ? media.libraryError
-        : media.failed
-          ? media.message
-          : '',
+  activeTab.value === 'request' && media.libraryLoading
+    ? '正在讀取曲庫…'
+    : activeTab.value === 'request' && media.libraryError
+      ? media.libraryError
+      : media.failed
+        ? media.message
+        : '',
 );
 const musicEnabled = computed(() => prefs.audio?.music.enabled === true),
   volume = computed(() => Math.round((prefs.audio?.music.volume || 0) * 100));
@@ -1279,9 +1275,7 @@ onBeforeUnmount(() => {
         ><p
           >接受後，房間點播的 YouTube
           影片會在你的媒體視窗顯示。瀏覽器仍可能需要你按播放器才能開始播放。</p
-        ><p
-          >這個分頁進其他房間沿用本次選擇，重新整理後會再詢問。略過就不載入 Google
-          播放器；之後可從「媒體」重新接受。</p
+        ><p>同意後才會載入 YouTube 影片播放器；略過則只保留音訊，之後可隨時於「媒體」開啟。</p
         ><p
           ><a href="https://policies.google.com/privacy" target="_blank" rel="noopener"
             >Google 隱私權政策</a
@@ -1290,9 +1284,7 @@ onBeforeUnmount(() => {
           ><UiButton
             variant="primary"
             label="同意播放（載入影片）"
-            @click="chooseVideo(true)" /><UiButton
-            label="略過（本機不載入）"
-            @click="chooseVideo(false)" /></div
+            @click="chooseVideo(true)" /><UiButton label="略過" @click="chooseVideo(false)" /></div
       ></UiDialog> </div
   ></Teleport>
 </template>

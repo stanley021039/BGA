@@ -101,7 +101,6 @@ export const usePingsStore = defineStore('room-pings', () => {
     offset = Date.now() - receipt.serverNow;
     marks.value = [...marks.value, event].slice(-8);
     expire();
-    feedback(event.name + '：' + model!.types[event.type].label);
     const sound = event.sound !== undefined ? event.sound : preferences.value[event.type].sound;
     if (sound && 'effect' in sound) AudioSettings?.playEffect?.(sound.effect);
     else if (sound) AudioSettings?.playExpression(sound);
@@ -133,7 +132,6 @@ export const usePingsStore = defineStore('room-pings', () => {
       const data = record(raw);
       if (data.roomInstanceId !== id) {
         disconnect();
-        feedback('標記房間已更新，等待房間重新同步。', true);
         return;
       }
       if (typeof data.serverNow !== 'number' || !Number.isFinite(data.serverNow))

@@ -12,7 +12,7 @@ const lesson = useRaceLesson(),
 <template>
   <div class="vue-race-lesson-page"
     ><header class="vue-race-lesson-toolbar"
-      ><div><h1>雷霆之路 · 新手教學</h1><p>獨立本機教學桌 · 暫停計時</p></div
+      ><div><h1>雷霆之路 · 新手教學</h1><p>單人練習模式 · 不限時</p></div
       ><nav aria-label="教學操作"
         ><a class="quiet" :href="lesson.exitHref">離開教學</a
         ><UiButton

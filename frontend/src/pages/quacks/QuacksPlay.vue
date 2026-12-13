@@ -40,7 +40,7 @@ const compactEffects = computed(() =>
     >
     <QuacksBooks v-else-if="s.phase === 'waiting'" />
     <section v-else-if="s.phase === 'round-intro'" class="vue-quacks-round-intro"
-      ><h2>第 {{ s.round + 1 }} 回合</h2><p>本輪結果已保存，伺服器正在準備下一回合。</p
+      ><h2>第 {{ s.round + 1 }} 回合</h2><p>準備進入下一回合…</p
       ><RoomCountdown
         :deadline="s.nextRoundAt"
         :duration="2000"

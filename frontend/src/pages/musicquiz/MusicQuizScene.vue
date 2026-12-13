@@ -552,7 +552,7 @@ const canSlot = (i: number) =>
       "
       :error="
         !!settingsSave.error.value || (!!actions.notice && !actions.pending) || !!error
-      " /><UiButton v-if="actions.canRetry" label="重試同一操作" @click="actions.retrySame()"
+      " /><UiButton v-if="actions.canRetry" label="重試" @click="actions.retrySame()"
   /></section>
   <section v-if="s.phase !== 'waiting'" class="vue-game-panel"
     ><h2>大家的音樂卡</h2

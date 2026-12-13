@@ -182,7 +182,7 @@ let DrawCanvasSession;
       onError: (error, draft) => {
         draft.failed = true;
         cancelStrokeInput(true);
-        drawFeedback(error.message + '；尚未同步的筆畫已取消，正在回復已確認畫布。', 'error');
+        drawFeedback(error.message, 'error');
         toast(error.message);
         syncCanvas();
       },
@@ -250,13 +250,6 @@ let DrawCanvasSession;
         return canvasRenderPromise;
       }
       if (result && typeof result.then === 'function') {
-        let recoverNoticeTimer = null;
-        if (!canvasRecovering) {
-          recoverNoticeTimer = setTimeout(() => {
-            if (token === canvasRenderEpoch && canvasRecovering)
-              drawFeedback('正在回復畫布，仍可猜題與查看玩家。');
-          }, 160);
-        }
         canvasRecovering = true;
         updateCanvasBusy();
         canvasRenderPromise = result
@@ -275,11 +268,10 @@ let DrawCanvasSession;
             return false;
           })
           .finally(() => {
-            if (recoverNoticeTimer) clearTimeout(recoverNoticeTimer);
             if (token === canvasRenderEpoch) {
               canvasRecovering = false;
               updateCanvasBusy();
-              drawFeedback('畫布已同步。', 'success', { onlyRecovering: true });
+              drawFeedback('', 'info', { onlyRecovering: true });
             }
           });
       } else {
@@ -406,7 +398,7 @@ let DrawCanvasSession;
       cancelStrokeInput(true);
       drawingTransport.cancel({ retainInFlight: true });
       sendQueue = drawingTransport.whenIdle();
-      drawFeedback(message + '；尚未同步的筆畫已取消，正在回復已確認畫布。', 'error');
+      drawFeedback(message, 'error');
       syncCanvas();
       settleLocalStrokes();
       return sendQueue;
@@ -421,13 +413,13 @@ let DrawCanvasSession;
         mode === 'fill' &&
         [...localStrokes.values()].some((draft) => draft.tool === 'fill' && !draft.failed)
       ) {
-        drawFeedback('填色正在同步，請稍候再填下一區。');
+        drawFeedback('請稍候再填下一區。');
         return sendQueue;
       }
       let draft = localStrokes.get(strokeId);
       if (!draft) {
         if (!localCanvasCapacity(points.length)) {
-          drawFeedback('畫布同步中的筆畫已達上限，請稍候。', 'error');
+          drawFeedback('畫筆傳送過快，請稍候再畫。', 'error');
           return sendQueue;
         }
         draft = {

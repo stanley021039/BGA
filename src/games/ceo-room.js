@@ -27,7 +27,7 @@ class CeoRoom extends PartyRoom {
     this.roundId = randomUUID();
     this.phase = 'playing';
     this.round = 1;
-    this.event('start', '王牌執行長開局；本局使用本站暫用替代牌庫。');
+    this.event('start', '王牌執行長開局！');
   }
 
   act(id, action, data = {}) {

@@ -68,7 +68,7 @@ function refresh() {
   view.value = session?.view() || null;
 }
 function feedback(message: string, kind = 'info', options?: { onlyRecovering?: boolean }) {
-  if (options?.onlyRecovering && notice.value !== '正在回復畫布，仍可猜題與查看玩家。') return;
+  if (options?.onlyRecovering && !notice.value) return;
   notice.value = message;
   noticeFailed.value = kind === 'error';
 }
@@ -149,7 +149,7 @@ function start() {
       if (current()) emit('tick');
     },
     onSyncError: (cause) => {
-      network.value = '畫布正在重新同步：' + cause.message;
+      network.value = cause.message;
     },
     onSyncSuccess: () => {
       network.value = '';
@@ -300,7 +300,7 @@ defineExpose({
         !!view?.error ||
         !!view?.commandBusy
       "
-      :message="network || (streamLost ? '即時連線中斷，正在重試；房間狀態持續更新。' : notice)"
+      :message="network || (streamLost ? '連線中斷，正在重試…' : notice)"
       :error="!!network || noticeFailed"
     />
   </section>

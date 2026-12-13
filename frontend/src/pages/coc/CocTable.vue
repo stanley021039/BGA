@@ -473,7 +473,7 @@ async function act(action: string, data: Record<string, unknown> = {}) {
           ><p>{{ state.pending.error || '主持人正在回應…' }}</p
           ><UiButton
             v-if="host && ['failed', 'uncertain'].includes(state.pending.status)"
-            label="重試同一次 AI 回覆（可能再次使用額度）"
+            label="重試 AI 回覆"
             icon="refresh"
             :disabled="room.busy"
             @click="act('retryAi')" /><UiButton
@@ -602,8 +602,7 @@ async function act(action: string, data: Record<string, unknown> = {}) {
             ? '房主金鑰'
             : '站方 API 額度'
       }}
-      · 已確認輸入 {{ state.usage.input }}／輸出 {{ state.usage.output }} tokens · 預算計入
-      {{ state.usage.budgetUsed }}／{{ state.ai.tokenLimit }}（包含未確認請求預留）。</p
+      · 額度已用 {{ state.usage.budgetUsed }}／{{ state.ai.tokenLimit }}。</p
     >
     <UiDialog ref="explorationDialog" title="探索地圖與插圖"
       ><CocExploration :media="state.exploration"

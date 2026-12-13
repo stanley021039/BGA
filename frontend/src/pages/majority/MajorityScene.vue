@@ -393,8 +393,7 @@ onBeforeUnmount(() => {
       ><StatusSlot
         :persistent="game.pending || game.uncertain || (game.expired && s.phase === 'answering')"
         :message="
-          game.message ||
-          (game.expired && s.phase === 'answering' ? '時間已到，等待伺服器結算。' : '')
+          game.message || (game.expired && s.phase === 'answering' ? '時間已到，結算中…' : '')
         "
         :error="game.failed"
       /><UiButton

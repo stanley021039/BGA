@@ -200,7 +200,6 @@ export const useMarketStore = defineStore('market', () => {
   async function execute(job: MarketAttempt) {
     if (busy.value || !requests.active() || job.userId !== state.value?.me.id) return false;
     busy.value = true;
-    message.value = '正在處理…';
     failed.value = false;
     try {
       if (!job.acknowledged) {

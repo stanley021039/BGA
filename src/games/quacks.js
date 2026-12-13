@@ -1341,7 +1341,7 @@ class QuacksRoom extends PartyRoom {
     this.phase = 'between';
     this.stage = null;
     this.nextRoundAt = null;
-    this.event('round-end', '本輪結算完成，查看環形計分板後由房主開始下一回合。');
+    this.event('round-end', '本輪結算完成。');
   }
 
   witchAllowed(p, color) {
@@ -1540,7 +1540,6 @@ class QuacksRoom extends PartyRoom {
       if (action === 'close-bag') {
         if (!p.bagPeek) fail('PEEK_CLOSED', '藥袋內容已關閉');
         p.bagPeek = null;
-        this.event('bag-close', p.name + ' 關閉藥袋查看');
         return;
       }
       if (action === 'book-select' || action === 'book-vote') {
@@ -1585,7 +1584,6 @@ class QuacksRoom extends PartyRoom {
         )
           fail('ROLL_FIRST', '請先擲獎勵骰');
         p.ready = true;
-        this.event('ready', p.name + ' 完成獎勵骰階段');
         if (this.players.every((q) => q.ready)) this.beginEffects();
         return;
       }
@@ -1593,7 +1591,6 @@ class QuacksRoom extends PartyRoom {
         if (this.phase !== 'settlement' || this.stage !== 'effects-confirm' || p.ready)
           fail('INVALID_PHASE', '先完成藥材效果選擇');
         p.ready = true;
-        this.event('ready', p.name + ' 確認綠色、黑色、紫色結算');
         if (this.players.every((q) => q.ready)) this.rewardPhase();
         return;
       }
@@ -1632,7 +1629,6 @@ class QuacksRoom extends PartyRoom {
           } else this.operate(p, o);
         }
         if (effectBefore) this.effectRecord(p, q.color, effectBefore, choice.label);
-        this.event('choice', p.name + ' 完成效果選擇');
         this.advance();
         return;
       }
@@ -1690,7 +1686,6 @@ class QuacksRoom extends PartyRoom {
           p.stopEvents.push({ id: randomUUID(), at: this.now() });
           p.stopEvents = p.stopEvents.slice(-16);
         }
-        this.event('intent', p.name + ' 已選擇');
         if (
           this.players.filter((q) => !q.stopped).every((q) => Object.hasOwn(this.intents, q.id))
         ) {
@@ -1753,7 +1748,6 @@ class QuacksRoom extends PartyRoom {
         )
           fail('INVALID_PHASE', '本輪必須投入的藥材尚未完成');
         p.reserveDone = true;
-        this.event('ready', p.name + ' 暫存藥材已決定');
         if (
           this.players.every(
             (q) =>
@@ -1769,7 +1763,6 @@ class QuacksRoom extends PartyRoom {
         if (this.phase !== 'settlement' || this.stage !== 'witches' || this.hasPending() || p.ready)
           fail('INVALID_PHASE', '先完成效果');
         p.ready = true;
-        this.event('ready', p.name + ' 準備結算');
         if (this.players.every((q) => q.ready)) {
           if (this.options.alchemists) this.beginAlchemy();
           else this.beginBonus();
@@ -1782,7 +1775,6 @@ class QuacksRoom extends PartyRoom {
         if (!['score', 'buy'].includes(data.mode)) fail('INVALID_CHOICE', '選擇得分或購物', 400);
         p.settlementChoice = data.mode;
         p.ready = true;
-        this.event('ready', p.name + ' 選擇結算方式');
         if (this.players.every((q) => q.ready)) this.enterShopping();
         return;
       }
@@ -1885,7 +1877,6 @@ class QuacksRoom extends PartyRoom {
           p.budget %= 5;
         }
         p.ready = true;
-        this.event('ready', p.name + ' 完成結算');
         if (this.players.every((q) => q.ready)) this.endRound();
         else this.advanceMarket();
         return;

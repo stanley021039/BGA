@@ -76,7 +76,7 @@ watch([() => room.scope, () => room.host, () => room.snapshot?.phase], () => dia
   />
   <UiDialog ref="dialog" title="更換遊戲" compact :dismissible="!room.busy">
     <div class="room-game-switcher">
-      <p>保留房間代碼、所有玩家及媒體清單與播放進度。切換後，所有人會自動前往新遊戲的等待室。</p>
+      <p>切換後所有人會一起前往新遊戲，媒體播放不受影響。</p>
       <template v-if="waiting">
         <UiField
           v-model="target"

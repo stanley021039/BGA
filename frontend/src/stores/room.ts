@@ -315,7 +315,6 @@ export const useRoomStore = defineStore('room', () => {
       10000,
     );
     busy.value = true;
-    message.value = '正在送出…';
     failed.value = false;
     try {
       const result = await request(route, data, { signal: timeout.signal });

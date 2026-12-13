@@ -53,7 +53,6 @@ export const usePartyActionsStore = defineStore('party-actions', () => {
     controller = request;
     pending.value = true;
     room.busy = true;
-    notice.value = '正在送出…';
     retry.value = null;
     const timer = setTimeout(
       () =>

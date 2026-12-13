@@ -343,7 +343,6 @@ class MusicQuizRoom extends PartyRoom {
     return this.command(id, action, data, (p) => {
       if (action === 'card-frame') {
         p.musicCardFrame = builtinFrameDescriptor(data.frameId);
-        this.event('card-frame', p.name + '更新音樂卡外觀');
         return;
       }
       if (action === 'configure') {
@@ -366,7 +365,6 @@ class MusicQuizRoom extends PartyRoom {
           if (!choice) fail('INVALID_CHOICE', '請選擇本輪的歌名選項，或略過', 400);
         }
         this.answers[id] = { choiceId: choice?.id || null, text: choice?.title || '' };
-        this.event('answer', p.name + '已作答');
         if (this.activePlayers().every((q) => this.answers[q.id])) this.beginTimeline();
       } else if (action === 'place') {
         if (this.phase !== 'timeline' || this.now() >= this.deadline)

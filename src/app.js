@@ -1517,7 +1517,6 @@ function initializeApp(config, dataLock, acquired) {
       };
     } else throw new HttpError(400, 'INVALID_SOCIAL_KIND', '不支援的互動');
     socialRate.set(rateKey, now);
-    if (event.kind === 'emoji') chat.record(room.code, event);
     const events = data.kind === 'expression' ? expressionEvents : barrageEvents;
     const roomEvents = events.get(room.code) || [];
     roomEvents.push(event);
@@ -3560,7 +3559,6 @@ function initializeApp(config, dataLock, acquired) {
             };
           } else throw new HttpError(400, 'INVALID_SOCIAL_KIND', '不支援的互動');
           socialRate.set(rateKey, now);
-          if (event.kind === 'emoji') chat.record(room.code, event);
           const events = data.kind === 'expression' ? expressionEvents : barrageEvents;
           const roomEvents = events.get(room.code) || [];
           roomEvents.push(event);

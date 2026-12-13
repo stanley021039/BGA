@@ -126,7 +126,7 @@ function save(id: string) {
     message.value = '已收藏，出題時可從「我的收藏」挑選';
   } catch {
     failed.value = true;
-    message.value = '瀏覽器暫時無法儲存收藏，請檢查儲存空間設定。';
+    message.value = '暫時無法儲存收藏，請稍後再試。';
   }
 }
 onMounted(() => void store.load());

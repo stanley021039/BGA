@@ -480,7 +480,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', syncPanel));
               <UiField
                 id="nickname-account"
                 class="settings-account-id"
-                label="登入帳號（唯讀）"
+                label="登入帳號"
                 :model-value="session.user?.username || '讀取中…'"
                 readonly
                 autocomplete="username"

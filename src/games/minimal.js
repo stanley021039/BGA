@@ -96,9 +96,9 @@ class MinimalRoom extends PartyRoom {
           if (!remaining.length) this.closeDrawing();
           else if (remaining.length === 1 && this.deadline == null) {
             this.deadline = this.now() + 10000;
-            this.event('countdown', '最後一位畫家還有 10 秒；已同步的圖形會在時間到時保留。');
+            this.event('countdown', '最後一位畫家還有 10 秒！');
           }
-        } else this.event('draft', p.name + ' 同步私人草稿');
+        }
       } else if (action === 'guess') {
         if (this.phase !== 'guessing' || id !== this.guesserId)
           fail('GUESSER_ONLY', '只有本輪猜題者可以猜', 403);
@@ -141,7 +141,7 @@ class MinimalRoom extends PartyRoom {
       )
       .map((p) => p.id);
     this.phase = 'guessing';
-    this.event('show', '由少筆畫到多筆畫依序猜；同筆畫按猜題者後的座位順序。');
+    this.event('show', '由少筆畫到多筆畫依序猜題。');
     if (!this.order.length) this.closeRound();
   }
   auto() {

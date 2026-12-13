@@ -165,7 +165,7 @@ function create(pregen = false) {
     pick(character);
     message.value = pregen
       ? '預設角色已加入你的角色庫，可直接帶入冒險。'
-      : '能力值由伺服器擲骰並保存；請繼續完成背景、天賦與技能。';
+      : '能力值已擲骰完成，請繼續設定背景、天賦與技能。';
   });
 }
 function save(ready: boolean) {
@@ -285,13 +285,7 @@ onMounted(() => void run(load));
     <UiPanel
       v-if="catalog && selected && draft"
       :title="draft.name"
-      :note="
-        '版本 ' +
-        selected.revision +
-        ' · ' +
-        Math.floor((draft.attributes.CON + draft.attributes.SIZ) / 5) +
-        ' HP（Pulp）'
-      "
+      :note="Math.floor((draft.attributes.CON + draft.attributes.SIZ) / 5) + ' HP（Pulp）'"
     >
       <dl class="coc-attributes"
         ><div v-for="(value, id) in draft.attributes" :key="id"
@@ -411,7 +405,7 @@ onMounted(() => void run(load));
               draft.talents.map((id) => catalog!.talents.find((t) => t.id === id)?.name).join('、')
             }}。</p
           >
-          <p>伺服器會驗證職業／原型點數來源、信用評級與背景。未用完的原型點數會放棄。</p>
+          <p>請確認職業、信用評級與背景；未分配的點數將略過。</p>
           <p>裝備：{{ draft.equipment.map((id) => equipmentLabels[id] || id).join('、') }}</p>
         </div>
         <div class="coc-actions"

@@ -252,7 +252,7 @@ function input(event: Event) {
       /><UiButton
         v-if="trpg.canRetry"
         icon="refresh"
-        label="重試同一操作"
+        label="重試"
         :disabled="room.busy"
         @click="trpg.retrySame()"
       /><span v-if="state.phase === 'planning' && trpg.isLeader && !state.canResolve"

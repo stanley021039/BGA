@@ -142,7 +142,6 @@ export const useAdminStore = defineStore('admin', () => {
         panel === 'invite' ? invitationMessage : panel === 'member' ? memberMessage : syncMessage,
       failed =
         panel === 'invite' ? invitationFailed : panel === 'member' ? memberFailed : syncFailed;
-    message.value = '正在處理…';
     failed.value = false;
     try {
       await work();

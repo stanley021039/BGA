@@ -269,7 +269,7 @@ async function createCharacter(): Promise<boolean> {
       await request('/api/profile/characters', { name: createName.value, ...image }),
     );
     const id = text(result.id);
-    if (!id) throw Error('伺服器未回傳新角色資料，請重新載入圖庫確認。');
+    if (!id) throw Error('建立角色失敗，請重試。');
     createName.value = '';
     createSource.value?.clear();
     ready = await profile.load();
@@ -294,7 +294,7 @@ async function addExpression(): Promise<boolean> {
       }),
     );
     const expression = text(result.expression);
-    if (!expression) throw Error('伺服器未回傳新表情資料，請重新載入圖庫確認。');
+    if (!expression) throw Error('新增表情失敗，請重試。');
     expressionName.value = '';
     expressionSource.value?.clear();
     ready = await profile.load();

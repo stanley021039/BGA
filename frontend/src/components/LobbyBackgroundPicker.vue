@@ -85,8 +85,8 @@ onBeforeUnmount(cancelLoad);
     />
     <p :id="visibilityNoteId" role="status">{{
       background.visibilityPersisted
-        ? '只影響此瀏覽器；關閉後保留角色與操作，不更改其他玩家的背景。'
-        : '瀏覽器無法保存此設定；本頁仍可切換，重新進入後可能恢復預設。'
+        ? '僅隱藏自己的背景顯示，不影響其他玩家。'
+        : '暫時無法保存偏好設定，重新進入後可能恢復預設。'
     }}</p>
     <UiButton
       class="background-picker-trigger"

@@ -73,8 +73,7 @@ async function save() {
       attempt.value = null;
     }
   } catch (e) {
-    if (token === epoch)
-      error.value = e instanceof Error ? e.message : '同步失敗，筆跡已保留，請重試';
+    if (token === epoch) error.value = e instanceof Error ? e.message : '傳送失敗，請重試';
   } finally {
     if (token === epoch) {
       saving.value = false;
@@ -216,15 +215,14 @@ watch([() => props.snapshot.canvasEpoch, () => room.scope], () => {
         fill="var(--stitch-ink)"
       />
     </svg>
-    <p v-if="saving" role="status">正在同步這一筆，畫面會保留你的筆跡。</p
-    ><UiNotice v-if="error" :message="error" error persistent /><UiButton
+    <UiNotice v-if="error" :message="error" error persistent /><UiButton
       v-if="error && attempt"
       label="重試這一筆"
       :pending="saving"
       @click="save"
     /><UiButton v-if="keyboard" label="完成這筆" @click="commit" /><UiButton
       v-if="keyboard"
-      label="取消本地筆畫"
+      label="取消這一筆"
       @click="cancel"
     />
     <DrawGuessPanel

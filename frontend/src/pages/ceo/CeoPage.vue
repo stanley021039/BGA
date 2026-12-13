@@ -20,7 +20,7 @@ const phase = computed(() =>
   <GameRoomPage
     type="ceo"
     title="王牌執行長"
-    description="3–6 人 · 收購公司、持股與股利 · 本站替代牌庫試玩版"
+    description="3–6 人 · 收購公司、持股與股利"
     :reader="readCeoSnapshot"
     :phase="phase"
     :round="ceo.game ? `第 ${ceo.game.round} 輪` : ''"
@@ -37,6 +37,5 @@ const phase = computed(() =>
     <CeoWaiting v-if="ceo.state?.phase === 'waiting'" />
     <CeoScene v-else-if="ceo.state" />
     <p v-else>正在讀取執行長房間…</p>
-    <template #settings><p>本局使用本站替代牌庫。</p></template>
   </GameRoomPage>
 </template>

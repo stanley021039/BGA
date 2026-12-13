@@ -128,7 +128,7 @@ const game = useQuacksStore(),
     <UiButton
       v-if="game.canRetry"
       icon="refresh"
-      label="重試同一操作"
+      label="重試"
       :disabled="!game.canRetry"
       @click="game.retrySame()"
     />

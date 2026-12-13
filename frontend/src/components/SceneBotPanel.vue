@@ -170,17 +170,16 @@ onMounted(() => {
       <UiChoiceCard
         v-for="bot in state?.bots || []"
         :key="bot.id"
-        :label="bot.name + (bot.ownerId !== state?.selfId ? '（唯讀）' : '')"
+        :label="bot.name + ''"
         :selected="selected === bot.id"
         :disabled="pending"
         @click="choose(bot.id)"
       >
         <PlayerAvatar :name="bot.name" :avatar="characterImage(bot.characterId)" bot />
         <template #label
-          ><span class="ui-choice-label scene-bot-tile-name"
-            >{{ bot.name.replace(/^陪練機器人\s*/, '陪練 ')
-            }}{{ bot.ownerId !== state?.selfId ? '（唯讀）' : '' }}</span
-          ></template
+          ><span class="ui-choice-label scene-bot-tile-name">{{
+            bot.name.replace(/^陪練機器人\s*/, '陪練 ')
+          }}</span></template
         >
         <template #selection><span hidden /></template>
       </UiChoiceCard>
