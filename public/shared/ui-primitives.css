@@ -415,7 +415,7 @@ button.is-pending::after {
   box-shadow: 0 4px 14px #0003;
   font: 500 0.875rem/1.45 var(--ui-font-family, 'Segoe UI', 'Microsoft JhengHei', sans-serif);
   overflow-wrap: anywhere;
-  pointer-events: auto;
+  pointer-events: none;
   z-index: 1000;
 }
 .ui-control-tooltip[hidden] {
