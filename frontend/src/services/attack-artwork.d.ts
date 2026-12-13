@@ -63,11 +63,24 @@ export function createAttackScene(
   options: AttackArtworkOptions & { fx?: { density: number; glow: number } },
 ): { draw(now: number): boolean; dispose(): void };
 
+export interface CombatImpactPayload {
+  x: number;
+  y: number;
+  dirX?: number;
+  dirY?: number;
+  damage?: number;
+  tier?: number;
+  blocked?: boolean;
+  weakened?: boolean;
+  isSelfAttack?: boolean;
+}
 export function createAttackStage(
   canvas: HTMLCanvasElement,
-  options?: { readCamera?: () => { x: number; y: number } },
+  options?: { readCamera?: () => { x: number; y: number }; impactFx?: unknown },
 ): {
   add(id: string, options: AttackArtworkOptions): boolean;
+  addImpact(payload: CombatImpactPayload): void;
+  getCombo(): number;
   remove(id: string): void;
   clear(): void;
   detail(): { density: number; glow: number; tier: number };

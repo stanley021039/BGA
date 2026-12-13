@@ -102,17 +102,36 @@ let camera: SceneCameraState = computeSceneCamera({
   fov: prefs.sceneFov,
   dpr: typeof window === 'object' ? window.devicePixelRatio : 1,
 });
+watch(
+  [() => background.visible, () => background.selected],
+  ([vis, sel]) => {
+    if (typeof document !== 'undefined') document.body.dataset.lobbyBg = vis ? sel : 'default';
+  },
+  { immediate: true },
+);
 const readCamera = () => camera;
 let stageObserver: ResizeObserver | null = null;
-function applyCamera() {
+let cachedViewport = { width: 0, height: 0 };
+let appliedWorldW = 0,
+  appliedWorldH = 0;
+function measureViewport() {
+  const host = stage.value;
+  if (!host) return;
+  const rect = host.getBoundingClientRect();
+  if (rect.width && rect.height) {
+    cachedViewport.width = rect.width;
+    cachedViewport.height = rect.height;
+  }
+}
+function applyCamera(remeasure = false) {
   const host = stage.value,
     element = world.value;
   if (!host || !element) return;
-  const rect = host.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
+  if (remeasure || !cachedViewport.width || !cachedViewport.height) measureViewport();
+  if (!cachedViewport.width || !cachedViewport.height) return;
   camera = computeSceneCamera({
-    viewportW: rect.width,
-    viewportH: rect.height,
+    viewportW: cachedViewport.width,
+    viewportH: cachedViewport.height,
     expanded: expanded.value,
     focusX: focusPoint.x,
     focusY: focusPoint.y,
@@ -120,10 +139,66 @@ function applyCamera() {
     dpr: window.devicePixelRatio || 1,
   });
   cameraPanning.value = camera.panning;
-  element.style.width = `${camera.worldW}px`;
-  element.style.height = `${camera.worldH}px`;
-  element.style.transform = worldTransformCss(camera);
+  if (appliedWorldW !== camera.worldW || appliedWorldH !== camera.worldH) {
+    appliedWorldW = camera.worldW;
+    appliedWorldH = camera.worldH;
+    element.style.width = `${camera.worldW}px`;
+    element.style.height = `${camera.worldH}px`;
+  }
+  applyWorldTransform();
 }
+// Trauma-based directional camera micro-shake + ultimate zoom punch (pure GPU transform, 0 layout!)
+let camTrauma = 0,
+  camKickX = 0,
+  camKickY = 0,
+  camZoomPunch = 0,
+  camShakeFrame = 0,
+  camShakeLast = 0;
+function applyWorldTransform() {
+  const element = world.value;
+  if (!element) return;
+  if (camTrauma <= 0.002 && camZoomPunch <= 0.0005) {
+    element.style.transform = worldTransformCss(camera);
+    return;
+  }
+  const mag = camTrauma * camTrauma * 12;
+  const ox = ((Math.random() * 2 - 1) * mag + camKickX * camTrauma * 7) / (camera.scale || 1);
+  const oy = ((Math.random() * 2 - 1) * mag + camKickY * camTrauma * 7) / (camera.scale || 1);
+  const s = camera.scale * (1 + camZoomPunch);
+  element.style.transform = `scale(${s.toFixed(5)}) translate3d(${(-camera.camX + ox).toFixed(2)}px, ${(-camera.camY + oy).toFixed(2)}px, 0)`;
+}
+function tickCameraShake(ts: number) {
+  camShakeFrame = 0;
+  const dt = camShakeLast ? Math.min(0.05, Math.max(0.004, (ts - camShakeLast) / 1000)) : 0.016;
+  camShakeLast = ts;
+  camTrauma = Math.max(0, camTrauma - dt * 3.4);
+  camZoomPunch = Math.max(0, camZoomPunch - dt * 0.24);
+  applyWorldTransform();
+  if (camTrauma > 0.002 || camZoomPunch > 0.0005) {
+    camShakeFrame = requestAnimationFrame(tickCameraShake);
+  } else {
+    camShakeLast = 0;
+  }
+}
+function handleCombatImpact(payload: {
+  tier: number;
+  blocked: boolean;
+  dirX: number;
+  dirY: number;
+}) {
+  if (prefs.motion?.enabled === false || prefs.motion?.reduced === true || payload.blocked) return;
+  const add = payload.tier >= 2 ? 0.72 : payload.tier === 1 ? 0.42 : 0.22;
+  camTrauma = Math.min(1, camTrauma + add);
+  camKickX = payload.dirX || 0;
+  camKickY = payload.dirY || 0;
+  if (payload.tier >= 2) camZoomPunch = Math.max(camZoomPunch, 0.032);
+  else if (payload.tier === 1) camZoomPunch = Math.max(camZoomPunch, 0.012);
+  if (!camShakeFrame) {
+    camShakeLast = 0;
+    camShakeFrame = requestAnimationFrame(tickCameraShake);
+  }
+}
+const onViewportResize = () => applyCamera(true);
 function moveCamera(x: number, y: number) {
   focusPoint.x = x;
   focusPoint.y = y;
@@ -426,12 +501,14 @@ onMounted(() => {
   document.addEventListener('click', click);
   document.addEventListener('keydown', key);
   document.addEventListener('mousemove', hover, { passive: true });
-  window.addEventListener('resize', applyCamera, { passive: true });
+  document.body.classList.add('has-lobby-backdrop');
+  document.body.dataset.lobbyBg = background.visible ? background.selected : 'default';
+  window.addEventListener('resize', onViewportResize, { passive: true });
   if (typeof ResizeObserver === 'function' && stage.value) {
-    stageObserver = new ResizeObserver(applyCamera);
+    stageObserver = new ResizeObserver(onViewportResize);
     stageObserver.observe(stage.value);
   }
-  applyCamera();
+  applyCamera(true);
 });
 document.addEventListener('visibilitychange', visibility);
 window.addEventListener('profile-updated', profile);
@@ -440,11 +517,13 @@ onBeforeUnmount(() => {
   controller?.dispose();
   sounds?.destroy();
   if (hoverFrame) cancelAnimationFrame(hoverFrame);
-  document.body.classList.remove('lobby-self-hover');
+  if (camShakeFrame) cancelAnimationFrame(camShakeFrame);
+  document.body.classList.remove('lobby-self-hover', 'has-lobby-backdrop');
+  delete document.body.dataset.lobbyBg;
   document.removeEventListener('click', click);
   document.removeEventListener('keydown', key);
   document.removeEventListener('mousemove', hover);
-  window.removeEventListener('resize', applyCamera);
+  window.removeEventListener('resize', onViewportResize);
   stageObserver?.disconnect();
   stageObserver = null;
   document.removeEventListener('visibilitychange', visibility);
@@ -536,7 +615,8 @@ defineExpose({ openChat });
           :snapshot="sceneSnapshot"
           :arena="props.arenaPage"
           :read-camera="readCamera"
-          :connected="lobby.connected" /><LobbyBackgroundArt
+          :connected="lobby.connected"
+          @impact="handleCombatImpact" /><LobbyBackgroundArt
           v-if="background.visible"
           :id="background.selected" /><div class="lobby-visitors"
           ><div v-if="expanded" class="arena-map-boundary" aria-hidden="true"></div>

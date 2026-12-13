@@ -1,7 +1,9 @@
 .scene-hit-burst {
   position: absolute;
-  inline-size: 54px;
-  block-size: 54px;
+  left: 50%;
+  top: 44%;
+  inline-size: 58px;
+  block-size: 58px;
   translate: -50% -50%;
   pointer-events: none;
   color: var(--stitch-artwork-preview-ink);

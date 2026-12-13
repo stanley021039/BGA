@@ -85,6 +85,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     wsTried = 0,
     wsSeq = 0,
     wsActionSeq = 0,
+    wsLastResync = 0,
     wsRaw: Record<string, unknown> | null = null;
   let wsPingTimer: ReturnType<typeof setInterval> | null = null,
     wsWatchdog: ReturnType<typeof setTimeout> | null = null;
@@ -395,10 +396,14 @@ export const useLobbyStore = defineStore('lobby', () => {
           consume(wsRaw);
           markLive();
         } catch {
-          try {
-            socket.send(JSON.stringify({ t: 'resync' }));
-          } catch {
-            /* ignore */
+          const nowMs = Date.now();
+          if (nowMs - wsLastResync >= 1500) {
+            wsLastResync = nowMs;
+            try {
+              socket.send(JSON.stringify({ t: 'resync' }));
+            } catch {
+              /* ignore */
+            }
           }
         }
         return;

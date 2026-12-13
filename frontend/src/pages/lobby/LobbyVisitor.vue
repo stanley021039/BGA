@@ -156,7 +156,7 @@ watch([left, top], ([x, y]) => {
     trailFrom = { x, y, time };
     return;
   }
-  if (time - trailFrom.time < 100 || Math.hypot(trailFrom.x - x, trailFrom.y - y) < 0.55) return;
+  if (time - trailFrom.time < 175 || Math.hypot(trailFrom.x - x, trailFrom.y - y) < 0.7) return;
   const parent = trailParent.value;
   if (!parent?.clientWidth || !parent.clientHeight) return;
   const width = parent.clientWidth;
@@ -164,13 +164,12 @@ watch([left, top], ([x, y]) => {
   if (trailSize.value.width !== width || trailSize.value.height !== height)
     trailSize.value = { width, height };
   const angle = Math.atan2((y - trailFrom.y) * height, (x - trailFrom.x) * width);
-  const actorBottom = node.value?.getBoundingClientRect().bottom;
-  const parentTop = parent.getBoundingClientRect().top;
-  const offsetY =
-    actorBottom === undefined ? 0 : Math.max(0, ((actorBottom - parentTop + 9) / height) * 100 - y);
+  // Avoid per-step getBoundingClientRect() layout flushes; use element offsetHeight cleanly.
+  const halfH = (node.value?.offsetHeight || 72) * 0.5;
+  const offsetY = Math.max(0, ((halfH + 9) / height) * 100);
   const trailY = (value: number) => Math.min(value + offsetY, 100 - (12 / height) * 100);
   trail.value = [
-    ...trail.value.slice(-3),
+    ...trail.value.slice(-2),
     { id: ++trailSerial, x: trailFrom.x, y: trailY(trailFrom.y), endX: x, endY: trailY(y), angle },
   ];
   trailFrom = { x, y, time };
@@ -478,6 +477,8 @@ window.addEventListener('resize', positionBubble);
       'is-moving': visitor.moving && connected && !still,
       'facing-left': visitor.facing === 'left',
       'is-emoting': visitor.emote && !still,
+      'has-scene-title': !!title && visitor.health !== 0,
+      'has-royal-title': title?.id === 'title-citizen' && visitor.health !== 0,
     }"
     :style="{
       left: left + '%',
@@ -739,11 +740,12 @@ window.addEventListener('resize', positionBubble);
 .lobby-avatar {
   --scene-title-height: 28px;
   --scene-title-separation: 2px;
+  contain: layout style;
 }
-.lobby-avatar:has(> .scene-title-art.is-royal) {
+.lobby-avatar.has-royal-title {
   --scene-title-height: clamp(34px, 4.6vw, 36px);
 }
-.lobby-avatar:has(> .scene-title-art) {
+.lobby-avatar.has-scene-title {
   /* Keep the portrait anchored when the title adds a row above the name. */
   transform: translate(
     -50%,

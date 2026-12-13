@@ -33,6 +33,18 @@ function set(value: boolean) {
   }
   hidden.value = value;
   document.body.classList.toggle('scene-ui-hidden', value);
+  document.body.classList.toggle(
+    'has-touch-skills',
+    value && !!document.querySelector('.arena-touch-skills'),
+  );
+  document.body.classList.toggle(
+    'has-scene-stats',
+    value && !!document.querySelector('.lobby-scene-stats'),
+  );
+  document.body.classList.toggle(
+    'has-scene-npc',
+    value && !!document.querySelector('.lobby-scene-npc'),
+  );
   if (value)
     document
       .querySelector<HTMLElement>('.vue-room-background,.lobby-backdrop')

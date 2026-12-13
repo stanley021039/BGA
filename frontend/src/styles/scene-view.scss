@@ -56,13 +56,13 @@ body.scene-ui-hidden .lobby-scene-stats,
 body.scene-ui-hidden .lobby-scene-npc {
   display: block;
 }
-body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
+body.scene-ui-hidden.has-touch-skills .lobby-scene-npc {
   inset-block-end: calc(
     max(var(--stitch-space-16), env(safe-area-inset-bottom)) + 6rem + var(--stitch-space-16)
   );
 }
 @media (orientation: landscape) {
-  body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
+  body.scene-ui-hidden.has-touch-skills .lobby-scene-npc {
     inset-inline-end: calc(
       max(var(--stitch-space-16), env(safe-area-inset-right)) + 6rem + var(--stitch-space-16)
     );
@@ -74,28 +74,28 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
     max-block-size: 150px;
     overflow: auto;
   }
-  body.scene-ui-hidden:has(.lobby-scene-stats) .boss-health-hud {
+  body.scene-ui-hidden.has-scene-stats .boss-health-hud {
     inset-block-start: calc(
       var(--scene-stats-top, var(--stitch-space-16)) + 150px + var(--stitch-space-8)
     );
   }
-  body.scene-ui-hidden:has(.lobby-scene-npc) .mobile-scene-controls {
+  body.scene-ui-hidden.has-scene-npc .mobile-scene-controls {
     inset-inline-start: var(--stitch-space-16);
     inset-inline-end: auto;
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-stats {
+  body.scene-ui-hidden.has-touch-skills .lobby-scene-stats {
     max-block-size: 4rem;
   }
-  body.scene-ui-hidden:has(.arena-touch-skills) .boss-health-hud {
+  body.scene-ui-hidden.has-touch-skills .boss-health-hud {
     inset-block-start: calc(
       var(--scene-stats-top, var(--stitch-space-16)) + 4rem + var(--stitch-space-8)
     );
   }
 }
 :root
-  body[data-visual-theme]:has(.lobby-backdrop, .vue-site-shell)
+  body[data-visual-theme]:is(.has-lobby-backdrop, .has-site-shell)
   #site-header-app[data-site-header] {
   --stitch-header-ink: var(--stitch-ink);
   --stitch-header-hover: var(--stitch-surface-hover);
@@ -136,47 +136,41 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
 }
 
 :root
-  body[data-visual-theme]:has(
-    .lobby-backdrop:is(
-      [data-background='castle'],
-      [data-background='garden'],
-      [data-background='cosmic'],
-      [data-background='ballroom'],
-      [data-background='classroom'],
-      [data-background='prison'],
-      [data-background='lab'],
-      [data-background='aurora'],
-      [data-background='cinema'],
-      [data-background='bathroom'],
-      [data-background='onsen'],
-      [data-background='moonlit_lake'],
-      [data-background='mars'],
-      [data-background='battlefield']
-    )
+  body[data-visual-theme]:is(
+    [data-lobby-bg='castle'],
+    [data-lobby-bg='garden'],
+    [data-lobby-bg='cosmic'],
+    [data-lobby-bg='ballroom'],
+    [data-lobby-bg='classroom'],
+    [data-lobby-bg='prison'],
+    [data-lobby-bg='lab'],
+    [data-lobby-bg='aurora'],
+    [data-lobby-bg='cinema'],
+    [data-lobby-bg='bathroom'],
+    [data-lobby-bg='onsen'],
+    [data-lobby-bg='moonlit_lake'],
+    [data-lobby-bg='mars'],
+    [data-lobby-bg='battlefield']
   )
   #site-header-app[data-site-header] {
   --stitch-header-ink: var(--stitch-scene-dark-ink);
   --stitch-header-hover: var(--stitch-scene-dark-hover);
   --stitch-header-focus-shadow: var(--stitch-scene-dark-focus-shadow);
 }
-:root
-  body[data-visual-theme]:has(.lobby-backdrop[data-background='courtroom'])
-  #site-header-app[data-site-header] {
+:root body[data-visual-theme][data-lobby-bg='courtroom'] #site-header-app[data-site-header] {
   --stitch-header-ink: var(--stitch-scene-light-ink);
   --stitch-header-hover: var(--stitch-scene-light-hover);
   --stitch-header-focus-shadow: var(--stitch-scene-light-focus-shadow);
 }
 :root
-  body[data-visual-theme]:has(
-    .lobby-backdrop:is([data-background='sakura'], [data-background='presidential'])
-  )
+  body[data-visual-theme]:is([data-lobby-bg='sakura'], [data-lobby-bg='presidential'])
   #site-header-app[data-site-header] {
   --stitch-header-ink: var(--stitch-scene-light-ink);
   --stitch-header-hover: var(--stitch-scene-light-hover);
   --stitch-header-focus-shadow: var(--stitch-scene-light-focus-shadow);
 }
 :root[data-color-scheme='dark']
-  body[data-visual-theme]:has(.lobby-backdrop[data-background='courtroom'])
+  body[data-visual-theme][data-lobby-bg='courtroom']
   #site-header-app[data-site-header] {
   --stitch-header-ink: var(--stitch-scene-dark-ink);
   --stitch-header-hover: var(--stitch-scene-dark-hover);
@@ -186,12 +180,10 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
 // Bright spotlights cross both light and dark regions. A fine glyph outline
 // keeps their edges readable without painting a separate header/background bar.
 :root
-  body[data-visual-theme]:has(
-    .lobby-backdrop:is([data-background='ballroom'], [data-background='classroom'])
-  )
+  body[data-visual-theme]:is([data-lobby-bg='ballroom'], [data-lobby-bg='classroom'])
   #site-header-app[data-site-header],
 :root[data-color-scheme='dark']
-  body[data-visual-theme]:has(.lobby-backdrop[data-background='courtroom'])
+  body[data-visual-theme][data-lobby-bg='courtroom']
   #site-header-app[data-site-header] {
   --stitch-header-outline: var(--stitch-scene-dark-outline);
   --stitch-header-stroke-width: var(--stitch-scene-outline-width);
@@ -199,11 +191,11 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
   --stitch-header-focus-shadow: var(--stitch-scene-dark-focus-shadow);
 }
 
-:root body[data-visual-theme]:has(.vue-room-background) {
+:root body[data-visual-theme].has-room-background {
   background: var(--stitch-surface-subtle) url('/assets/playful/lobby-room-dark.svg') center / cover
     fixed;
 }
-:root[data-color-scheme='light'] body[data-visual-theme]:has(.vue-room-background) {
+:root[data-color-scheme='light'] body[data-visual-theme].has-room-background {
   background-image: url('/assets/playful/lobby-room-light.svg');
 }
 :root body[data-visual-theme] .has-room-space .vue-room-background {
@@ -211,7 +203,7 @@ body.scene-ui-hidden:has(.arena-touch-skills) .lobby-scene-npc {
 }
 
 @media (max-width: 640px) and (hover: hover) and (pointer: fine) {
-  body.scene-ui-hidden:has(.lobby-scene-npc) .scene-edge-controls {
+  body.scene-ui-hidden.has-scene-npc .scene-edge-controls {
     inset-block-end: calc(
       max(var(--stitch-space-16), env(safe-area-inset-bottom)) + var(--stitch-control-height) +
         var(--stitch-space-32)

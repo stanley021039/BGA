@@ -16,6 +16,7 @@ const HEARTBEAT_MS = 15000;
 const SWEEP_MS = 250;
 const ACTIVE_GAP_MS = 80;
 const IDLE_GAP_MS = 300;
+const AUTH_RECHECK_MS = 5000;
 const BP_TIER1_BYTES = 16 * 1024;
 const BP_TIER2_BYTES = 64 * 1024;
 const BP_TIER3_BYTES = 256 * 1024;
@@ -124,13 +125,16 @@ function createLobbyWs({
 
   function deliver(entry, forceNow = false) {
     if (entry.closed || entry.ws.readyState !== WebSocket.OPEN) return;
-    const user = authenticate(entry.req);
-    if (!user) {
-      entry.close(4401, 'Unauthorized');
-      return;
-    }
-    entry.user = user;
     const now = Date.now();
+    if (!entry.user || !entry.authAt || now - entry.authAt >= AUTH_RECHECK_MS) {
+      const user = authenticate(entry.req);
+      if (!user) {
+        entry.close(4401, 'Unauthorized');
+        return;
+      }
+      entry.user = user;
+      entry.authAt = now;
+    }
     const gap = effectiveGapMs(entry, now);
     if (!Number.isFinite(gap)) return;
     const elapsed = now - entry.sentAt;

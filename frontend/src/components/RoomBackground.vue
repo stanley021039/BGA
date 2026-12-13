@@ -277,8 +277,12 @@ async function sceneAction(input: Record<string, unknown>): Promise<boolean> {
   }
   return false;
 }
-onMounted(() => document.addEventListener('keydown', key));
+onMounted(() => {
+  document.addEventListener('keydown', key);
+  document.body.classList.add('has-room-background', 'has-lobby-backdrop');
+});
 onBeforeUnmount(() => {
+  document.body.classList.remove('has-room-background', 'has-lobby-backdrop');
   document.removeEventListener('keydown', key);
   sizeObserver?.disconnect();
   clearTimeout(markerTimer);
