@@ -434,13 +434,29 @@ onMounted(() => {
   void loadName();
 });
 
+let autoSaveNameTimer: ReturnType<typeof setTimeout> | null = null;
 function autoSaveName() {
+  if (autoSaveNameTimer) {
+    clearTimeout(autoSaveNameTimer);
+    autoSaveNameTimer = null;
+  }
   const trimmed = nickname.value.trim();
   if (!session.user || !trimmed || trimmed === session.user.displayName) return;
   void saveName();
 }
+watch(nickname, (value) => {
+  if (autoSaveNameTimer) clearTimeout(autoSaveNameTimer);
+  const trimmed = value.trim();
+  if (nameLoading.value || !session.user || !trimmed || trimmed === session.user.displayName)
+    return;
+  autoSaveNameTimer = setTimeout(() => {
+    autoSaveNameTimer = null;
+    autoSaveName();
+  }, 550);
+});
 onBeforeUnmount(() => {
   if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  if (autoSaveNameTimer) clearTimeout(autoSaveNameTimer);
   window.removeEventListener('hashchange', syncPanel);
 });
 </script>
