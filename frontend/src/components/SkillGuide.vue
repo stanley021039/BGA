@@ -58,7 +58,7 @@ function stats(effect: (typeof attackEffectGroups)[number]['original']) {
 </script>
 <template>
   <UiButton label="招式效果一覽" icon="help" @click="dialog?.open()" />
-  <UiDialog ref="dialog" title="招式效果一覽">
+  <UiDialog ref="dialog" title="招式效果一覽" teleport>
     <div class="skill-guide-tools"
       ><UiTabs v-model="mode" :items="tabs" label="招式種類" :panel-prefix="panelPrefix" /><UiField
         v-model="query"

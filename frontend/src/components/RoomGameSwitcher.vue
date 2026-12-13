@@ -74,7 +74,7 @@ watch([() => room.scope, () => room.host, () => room.snapshot?.phase], () => dia
     :disabled="room.busy || !room.connected"
     @click="open($event.currentTarget as HTMLElement)"
   />
-  <UiDialog ref="dialog" title="更換遊戲" compact :dismissible="!room.busy">
+  <UiDialog ref="dialog" title="更換遊戲" compact :dismissible="!room.busy" teleport>
     <div class="room-game-switcher">
       <p>切換後所有人會一起前往新遊戲，媒體播放不受影響。</p>
       <template v-if="waiting">
