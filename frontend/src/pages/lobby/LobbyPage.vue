@@ -44,6 +44,13 @@ const lobby = useLobbyStore(),
   session = useSessionStore(),
   prefs = usePreferencesStore();
 const continentMode = computed(() => prefs.lobbyMode === 'continent');
+watch(
+  continentMode,
+  (active) => {
+    document.body.classList.toggle('is-continent-mode', active);
+  },
+  { immediate: true },
+);
 const continentLampsOn = ref(true);
 const hudTopPx = ref(116);
 let headerObserver: ResizeObserver | null = null;
@@ -408,6 +415,7 @@ onMounted(() => {
   void entranceOnce();
 });
 onBeforeUnmount(() => {
+  document.body.classList.remove('is-continent-mode');
   document.removeEventListener('visibilitychange', syncPageVisibility);
   window.removeEventListener('resize', syncHeaderClearance);
   headerObserver?.disconnect();

@@ -15,6 +15,8 @@ import { homingScale } from '../../services/attack-homing.js';
 import { createSceneHitFeedback } from '../../services/scene-hit-feedback';
 import '../../styles/scene-hit-feedback.scss';
 import { warmCombatHitAudio } from '../../services/game-assets';
+import { playLayeredImpactSound } from '../../services/combat-impact-audio.js';
+import { createCombatImpactFx } from '../../services/combat-impact-fx.js';
 const props = withDefaults(
   defineProps<{
     snapshot: LobbySnapshot | null;
@@ -44,8 +46,52 @@ const layer = ref<HTMLElement | null>(null),
   active = ref<LobbyAttack[]>([]);
 const prefs = usePreferencesStore(),
   still = computed(() => prefs.motion?.enabled === false || prefs.motion?.reduced === true);
+const emit = defineEmits<{
+  impact: [payload: { tier: number; blocked: boolean; dirX: number; dirY: number }];
+}>();
 const feedback = createSceneHitFeedback({
   root: () => layer.value?.closest<HTMLElement>('.lobby-backdrop') || null,
+  onImpact(hit, info) {
+    const cam = props.readCamera?.();
+    const w = cam?.worldW || layer.value?.clientWidth || 1280;
+    const h = cam?.worldH || layer.value?.clientHeight || 960;
+    const tx = ((Number(hit.toX) || 50) / 100) * w;
+    const ty = ((Number(hit.toY) || 50) / 100) * h;
+    const fx = ((Number(hit.fromX) || 50) / 100) * w;
+    const fy = ((Number(hit.fromY) || 50) / 100) * h;
+    const len = Math.hypot(tx - fx, ty - fy) || 1;
+    const dirX = (tx - fx) / len;
+    const dirY = (ty - fy) / len;
+    if (info.motion && surface.value) {
+      stage ||= createAttackStage(surface.value, {
+        readCamera: props.readCamera,
+        impactFx: createCombatImpactFx(),
+      });
+      stage.addImpact({
+        x: tx,
+        y: ty,
+        dirX,
+        dirY,
+        damage: Number(hit.damage) || 0,
+        tier: hit.tier || 0,
+        blocked: !!hit.blocked,
+        weakened: !!hit.weakened,
+        isSelfAttack: !!info.isSelfAttack,
+      });
+    }
+    if (info.local) {
+      if (info.motion && !hit.blocked) {
+        emit('impact', { tier: hit.tier || 0, blocked: !!hit.blocked, dirX, dirY });
+      }
+      if (info.sound) {
+        playLayeredImpactSound({
+          tier: hit.tier || 0,
+          blocked: !!hit.blocked,
+          combo: stage?.getCombo?.() || 1,
+        });
+      }
+    }
+  },
 });
 const coverImpacts = computed(() => {
   const snapshot = props.snapshot;
@@ -159,7 +205,10 @@ function play(event: LobbyAttack) {
   const height = cam?.worldH || rect.height;
   if (!width || !height) return;
   const expanded = props.snapshot?.arena?.expanded;
-  stage ||= createAttackStage(surface.value, { readCamera: props.readCamera });
+  stage ||= createAttackStage(surface.value, {
+    readCamera: props.readCamera,
+    impactFx: createCombatImpactFx(),
+  });
   const placement = {
     ...event,
     from: { x: event.fromX, y: event.fromY },
@@ -184,35 +233,80 @@ function play(event: LobbyAttack) {
       .closest('.lobby-backdrop')
       ?.querySelectorAll<HTMLElement>('[data-ping-player]') || []),
   ].find((node) => node.dataset.pingPlayer === event.fromId);
+  // Cache DOM/SVG measurements to eliminate per-frame forced layout thrashing.
+  // Regular visitors project purely from snapshot world coordinates (0 DOM reads/frame);
+  // Bosses sample SVG CTM at most once every 120ms for live puppet muzzle alignment.
+  let cachedBossPose: {
+    at: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    originLeft: number;
+    originTop: number;
+    camScale: number;
+    matrices: Record<string, DOMMatrix | null | undefined>;
+  } | null = null;
+  const cachedAvatarW = avatar?.offsetWidth || 64;
+  const cachedAvatarH = avatar?.offsetHeight || 80;
   const readCaster = () => {
     const visitor = props.snapshot?.visitors.find((v) => v.id === event.fromId);
-    if (!layer.value || !avatar?.isConnected || !visitor || visitor.health === 0) return null;
-    const origin = layer.value.getBoundingClientRect();
-    const box = (avatar.querySelector('.scene-avatar-portrait') || avatar).getBoundingClientRect();
-    // SVG viewBox and live head/torso transforms determine the real muzzle,
-    // including facing and letterboxing; portrait rectangles alone cannot.
-    const matrices = Object.fromEntries(
-      ['head', 'torso', 'lower'].map((part) => {
-        const svg =
-          avatar.querySelector<SVGSVGElement>(
-            '.boss-puppet[data-animated] [data-boss-part="' + part + '"] svg',
-          ) || avatar.querySelector<SVGSVGElement>('.boss-still');
-        return [part, svg?.getScreenCTM?.()];
-      }),
-    );
-    const camScale = props.readCamera?.().scale || 1;
+    if (!layer.value || !visitor || visitor.health === 0) return null;
+    if (!visitor.bossId) {
+      const cam = props.readCamera?.();
+      const w = cam?.worldW || width || 1280;
+      const h = cam?.worldH || height || 960;
+      return {
+        x: (visitor.x / 100) * w,
+        y: (visitor.y / 100) * h,
+        width: cachedAvatarW,
+        height: cachedAvatarH,
+        facingLeft: visitor.facing === 'left',
+        bossPoint: () => null,
+      };
+    }
+    if (!avatar?.isConnected) return null;
+    const nowMs = performance.now();
+    if (!cachedBossPose || nowMs - cachedBossPose.at >= 120) {
+      const origin = layer.value.getBoundingClientRect();
+      const box = (
+        avatar.querySelector('.scene-avatar-portrait') || avatar
+      ).getBoundingClientRect();
+      const matrices = Object.fromEntries(
+        ['head', 'torso', 'lower'].map((part) => {
+          const svg =
+            avatar.querySelector<SVGSVGElement>(
+              '.boss-puppet[data-animated] [data-boss-part="' + part + '"] svg',
+            ) || avatar.querySelector<SVGSVGElement>('.boss-still');
+          return [part, svg?.getScreenCTM?.()];
+        }),
+      );
+      const camScale = props.readCamera?.().scale || 1;
+      cachedBossPose = {
+        at: nowMs,
+        x: (box.left - origin.left + box.width / 2) / camScale,
+        y: (box.top - origin.top + box.height / 2) / camScale,
+        width: box.width / camScale,
+        height: box.height / camScale,
+        originLeft: origin.left,
+        originTop: origin.top,
+        camScale,
+        matrices,
+      };
+    }
+    const pose = cachedBossPose;
     return {
-      x: (box.left - origin.left + box.width / 2) / camScale,
-      y: (box.top - origin.top + box.height / 2) / camScale,
-      width: box.width / camScale,
-      height: box.height / camScale,
+      x: pose.x,
+      y: pose.y,
+      width: pose.width,
+      height: pose.height,
       facingLeft: visitor.facing === 'left',
       bossPoint: (x: number, y: number, part: string) => {
-        const m = matrices[part];
+        const m = pose.matrices[part];
         return m
           ? {
-              x: (m.a * x * 256 + m.c * y * 256 + m.e - origin.left) / camScale,
-              y: (m.b * x * 256 + m.d * y * 256 + m.f - origin.top) / camScale,
+              x: (m.a * x * 256 + m.c * y * 256 + m.e - pose.originLeft) / pose.camScale,
+              y: (m.b * x * 256 + m.d * y * 256 + m.f - pose.originTop) / pose.camScale,
             }
           : null;
       },

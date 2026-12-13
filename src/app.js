@@ -1383,7 +1383,7 @@ function initializeApp(config, dataLock, acquired) {
         limitRate(roomRate, 'lobby-ws-move:' + user.id, 300);
         scoped.move(user, { dx: msg.dx, dy: msg.dy });
       } else if (msg.t === 'attack') {
-        limitRate(socialRate, 'lobby-attack:' + user.id, 80);
+        limitRate(socialRate, 'lobby-attack:' + user.id, 180);
         const attackData = {};
         for (const k of ['requestId', 'aspectRatio', 'slot', 'builtinFrameId', 'aim']) {
           if (msg[k] !== undefined) attackData[k] = msg[k];
@@ -2071,7 +2071,7 @@ function initializeApp(config, dataLock, acquired) {
           return send(lobbyChanged(scopedLobby.move(user, data)));
         }
         if (url.pathname === '/api/lobby/attack' && req.method === 'POST') {
-          limitRate(socialRate, 'lobby-attack:' + user.id, 80);
+          limitRate(socialRate, 'lobby-attack:' + user.id, 180);
           return send(lobbyChanged(scopedLobby.attack(user, data)));
         }
         if (url.pathname === '/api/lobby/teleport' && req.method === 'POST') {

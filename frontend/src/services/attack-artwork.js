@@ -1527,10 +1527,18 @@ const SLOW_FRAME_MS = 34,
   SLOW_FRAMES_TO_DROP = 5;
 // Every attack in a scene shares one canvas and one frame loop, so three
 // concurrent attacks cost one clear and one composited layer instead of three.
-export function createAttackStage(surface, { readCamera } = {}) {
+export function createAttackStage(surface, { readCamera, impactFx: customImpactFx } = {}) {
   const ctx = surface.getContext('2d');
   const scenes = new Map(),
-    fx = { density: 1, glow: 1 };
+    fx = { density: 1, glow: 1 },
+    impactFx = customImpactFx || {
+      spawn() {},
+      draw: () => false,
+      hasActive: () => false,
+      isFrozen: () => false,
+      clear() {},
+      getCombo: () => 0,
+    };
   let width = 0,
     height = 0,
     quality = 1,
@@ -1549,6 +1557,20 @@ export function createAttackStage(surface, { readCamera } = {}) {
       get: () => blur.get.call(ctx),
       set: (value) => blur.set.call(ctx, value * fx.glow),
     });
+  // Guard ctx.arc against transient negative radii (e.g. clock skew under multi-hop jitter)
+  // so an IndexSizeError can never kill the shared rAF attack loop.
+  if (ctx && typeof ctx.arc === 'function') {
+    const rawArc = ctx.arc.bind(ctx);
+    ctx.arc = (x, y, radius, startAngle, endAngle, counterclockwise) =>
+      rawArc(
+        x,
+        y,
+        Math.max(0.01, Number.isFinite(radius) ? radius : 0.01),
+        startAngle,
+        endAngle,
+        counterclockwise,
+      );
+  }
   function fit() {
     const cam = readCamera ? readCamera() : null;
     const viewportWidth = cam?.visWorldW ?? (readCamera ? width / 2 : width);
@@ -1604,6 +1626,7 @@ export function createAttackStage(surface, { readCamera } = {}) {
   function clear() {
     for (const scene of scenes.values()) scene.dispose();
     scenes.clear();
+    impactFx.clear();
     idle();
   }
   // A device that keeps missing frames while attacks play draws them smaller from then on.
@@ -1627,10 +1650,28 @@ export function createAttackStage(surface, { readCamera } = {}) {
     if (now - last >= 1000 / 60 - 1) {
       last = now;
       clearFrame();
-      for (const [id, scene] of scenes) if (!scene.draw(now)) scenes.delete(id);
+      const cam = readCamera ? readCamera() : null;
+      const drawAt = impactFx.isFrozen(now) ? last - 16 : now;
+      for (const [id, scene] of scenes) {
+        try {
+          if (!scene.draw(drawAt)) scenes.delete(id);
+        } catch {
+          try {
+            scene.dispose?.();
+          } catch {
+            /* ignore */
+          }
+          scenes.delete(id);
+        }
+      }
+      try {
+        impactFx.draw(ctx, now, cam);
+      } catch {
+        /* ignore */
+      }
       settle();
     }
-    if (scenes.size) frame = requestAnimationFrame(tick);
+    if (scenes.size || impactFx.hasActive(now)) frame = requestAnimationFrame(tick);
     else idle();
   }
   function add(id, options) {
@@ -1656,5 +1697,27 @@ export function createAttackStage(surface, { readCamera } = {}) {
     scenes.delete(id);
     settle();
   }
-  return { add, remove, clear, detail: () => ({ ...fx, tier }) };
+  function addImpact(payload) {
+    if (!ctx || !motionAllowed()) return;
+    if (!width || !height) {
+      const cam = readCamera ? readCamera() : null;
+      width = cam?.worldW || surface.clientWidth || 1280;
+      height = cam?.worldH || surface.clientHeight || 960;
+      fit();
+    }
+    impactFx.spawn(payload);
+    if (!frame) {
+      previous = 0;
+      frame = requestAnimationFrame(tick);
+      releaseMotion ||= watchMotionCancellation(clear);
+    }
+  }
+  return {
+    add,
+    addImpact,
+    getCombo: () => impactFx.getCombo(),
+    remove,
+    clear,
+    detail: () => ({ ...fx, tier }),
+  };
 }

@@ -42,7 +42,7 @@
 }
 
 /* Keep bottom-right online bar clear of bottom-left minimap dock on continent lobby */
-body:has(.vue-lobby.is-continent-mode) .vue-lobby-presence {
+body.is-continent-mode .vue-lobby-presence {
   max-width: min(360px, calc(100vw - 260px));
 }
 
@@ -355,7 +355,7 @@ body.scene-ui-hidden .world-hud-layer {
 }
 
 @media (max-width: 760px) {
-  body:has(.vue-lobby.is-continent-mode) .vue-lobby-presence {
+  body.is-continent-mode .vue-lobby-presence {
     max-width: calc(100vw - 24px);
   }
   .world-hud-top-left {

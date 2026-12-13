@@ -2,8 +2,8 @@
 
 // Approved common waiting composition: original art, live summary, owned settings.
 // Side panels and scene decoration may reach the viewport edge in the waiting room.
-:root:has(.vue-room-waiting-template),
-:root body:has(.vue-room-waiting-template) {
+:root.has-room-waiting-template,
+:root body.has-room-waiting-template {
   overflow-x: clip;
 }
 

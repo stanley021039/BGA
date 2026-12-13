@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <p class="mobile-scene-loadout"
-          >Q：{{ effect('q') }}<br />W：{{ effect('w') }} ><br />E：{{ effect('e') }}<br />R：{{
+          >Q：{{ effect('q') }}<br />W：{{ effect('w') }}<br />E：{{ effect('e') }}<br />R：{{
             effect('r')
           }}</p
         >

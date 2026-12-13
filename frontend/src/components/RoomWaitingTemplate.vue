@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue';
+import { onBeforeUnmount, onMounted, useId } from 'vue';
 import RoomWaitingAction from './RoomWaitingAction.vue';
 import RoomWaitingCover from './RoomWaitingCover.vue';
 import type { GameType } from '../contracts/room';
@@ -16,6 +16,16 @@ defineProps<{
   quickAction?: { href: string; label: string };
 }>();
 const heading = useId();
+onMounted(() => {
+  document.documentElement.classList.add('has-room-waiting-template');
+  document.body.classList.add('has-room-waiting-template');
+});
+onBeforeUnmount(() => {
+  if (!document.querySelector('.vue-room-waiting-template')) {
+    document.documentElement.classList.remove('has-room-waiting-template');
+    document.body.classList.remove('has-room-waiting-template');
+  }
+});
 </script>
 <template>
   <section

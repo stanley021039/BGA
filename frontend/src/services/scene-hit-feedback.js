@@ -6,6 +6,7 @@ export function createSceneHitFeedback({
   root,
   now = () => performance.now(),
   sounds = GameSounds.create({ maxGapMs: 15000 }),
+  onImpact = null,
 }) {
   const seen = new Map(),
     reactions = new Map(),
@@ -87,19 +88,28 @@ export function createSceneHitFeedback({
     if (portrait?.animate && !hit.blocked) {
       reactions.get(portrait)?.();
       const pool = new Set();
+      const kick = tier === 2 ? 13 : tier === 1 ? 9 : 6;
+      const squash = tier === 2 ? '1.22 .80' : tier === 1 ? '1.15 .86' : '1.10 .91';
+      const rebound = tier === 2 ? '0.93 1.08' : '0.96 1.04';
       const stop = animate(
         portrait,
         [
-          { translate: '0px 0px', scale: '1 1' },
+          { translate: '0px 0px', scale: '1 1', filter: 'brightness(1)' },
           {
-            translate: `${dir * (tier === 2 ? 3 : 1.5)}px 0px`,
-            scale: tier === 2 ? '1.05 .95' : '1.025 .975',
-            offset: 0.17,
+            translate: `${dir * kick}px ${tier === 2 ? -4 : -1.5}px`,
+            scale: squash,
+            filter: tier >= 1 ? 'brightness(2.35) saturate(0.45)' : 'brightness(1.75)',
+            offset: 0.14,
           },
-          { translate: `${-dir * 0.5}px 0px`, scale: '0.99 1.01', offset: 0.55 },
-          { translate: '0px 0px', scale: '1 1' },
+          {
+            translate: `${-dir * (kick * 0.22)}px 0px`,
+            scale: rebound,
+            filter: 'brightness(1)',
+            offset: 0.52,
+          },
+          { translate: '0px 0px', scale: '1 1', filter: 'brightness(1)' },
         ],
-        tier === 2 ? 190 : 150,
+        tier === 2 ? 220 : tier === 1 ? 185 : 155,
         pool,
         () => {
           if (reactions.get(portrait) === stop) reactions.delete(portrait);
@@ -113,12 +123,6 @@ export function createSceneHitFeedback({
     burst.setAttribute('aria-hidden', 'true');
     burst.innerHTML =
       '<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="23"/><path d="m40 7 5 24 22 9-22 5-5 28-6-27-27-6 27-7Z"/><path d="m13 13 12 12m30 30 12 12m0-54L55 25M25 55 13 67"/></svg>';
-    const box = avatar.getBoundingClientRect(),
-      art = portrait?.getBoundingClientRect();
-    const scale = box.width / (avatar.offsetWidth || box.width || 1) || 1;
-    burst.style.left =
-      (art?.width ? (art.left + art.width / 2 - box.left) / scale : avatar.offsetWidth / 2) + 'px';
-    burst.style.top = (art?.height ? (art.top + art.height / 2 - box.top) / scale : -24) + 'px';
     avatar.appendChild(burst);
     animate(
       burst,
@@ -218,6 +222,7 @@ export function createSceneHitFeedback({
         fresh.push({
           ...hit,
           fromX: event.fromX,
+          fromY: event.fromY,
           fromId: event.fromId,
           key,
           tier: hit.blocked ? 0 : event.slot === 'r' ? 2 : hit.critical ? 1 : 0,
@@ -233,7 +238,20 @@ export function createSceneHitFeedback({
       ]),
     );
     for (const hit of fresh) {
-      if (!local && (hit.fromId === snapshot.selfId || hit.toId === snapshot.selfId)) local = hit;
+      const isLocal = hit.fromId === snapshot.selfId || hit.toId === snapshot.selfId;
+      if (!local && isLocal) local = hit;
+      if (onImpact) {
+        try {
+          onImpact(hit, {
+            local: isLocal,
+            isSelfAttack: hit.fromId === snapshot.selfId,
+            motion: motion && motionAllowed(),
+            sound,
+          });
+        } catch {
+          /* ignore */
+        }
+      }
       if (time - (lastReact.get(hit.toId) ?? -Infinity) < 110) continue;
       lastReact.set(hit.toId, time);
       while (lastReact.size > 128) lastReact.delete(lastReact.keys().next().value);

@@ -51,8 +51,8 @@ function queueHomingSteps(event, state, time) {
 }
 function failHoming(event, caster, time, combat) {
   event.head.cancelled = true;
-  event.head.at = time - event.at;
-  event.until = time;
+  event.head.at = Math.max(0, time - event.at);
+  event.until = Math.max(event.at + 1, time);
   if (caster?.health > 0) combat.spendHealth(caster, time, Math.floor(caster.health / 2));
 }
 function advanceSpecial(combat, event, state, job, bodies, map, walls) {
