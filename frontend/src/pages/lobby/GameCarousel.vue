@@ -32,7 +32,7 @@ const radius = computed(() => Math.floor(visibleCount.value / 2)),
     radius.value === 2
       ? Math.min(
           cardWidth.value * 0.5,
-          (width.value / 2 - (cardWidth.value * cardScale(2)) / 2) / 2,
+          Math.max(40, (width.value / 2 - (cardWidth.value * cardScale(2)) / 2 - 28) / 2),
         )
       : radius.value
         ? Math.min(

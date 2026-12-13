@@ -407,7 +407,7 @@
     }
   }
 }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (min-height: 820px) {
   :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-actions {
     position: sticky;
     inset-block-end: 0;
@@ -415,6 +415,13 @@
   }
 }
 @media (min-width: 901px) {
+  :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-nav {
+    max-block-size: calc(100dvh - 6rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (min-width: 901px) and (min-height: 820px) {
   :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-panels {
     // One fixed viewport and gutter serves all categories; long content stays inside it.
     block-size: max(28rem, calc(100dvh - 22rem));
@@ -422,6 +429,9 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
+  }
+  :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-nav {
+    max-block-size: calc(100dvh - 12rem);
   }
 }
 @media (min-width: 901px) {

@@ -205,7 +205,7 @@ function moveCamera(x: number, y: number) {
   applyCamera();
 }
 watch(
-  [stage, world, expanded, () => prefs.sceneFov],
+  [stage, world, expanded, () => prefs.sceneFov, () => lobby.snapshot?.selfId],
   () => {
     const me = lobby.snapshot?.visitors.find((visitor) => visitor.id === lobby.snapshot?.selfId);
     if (me) {
