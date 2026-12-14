@@ -18,6 +18,7 @@ import { useGachaStore } from '../stores/gacha';
 import {
   attackEffects,
   attackAlreadyEquipped,
+  attackSlotKey,
   attackSlots,
   fitsAttackSlot,
   useAttackLoadoutStore,
@@ -177,7 +178,7 @@ async function randomize() {
         v-for="slot in showCurrent ? attackSlots : []"
         class="attack-current-card"
         :key="slot"
-        :title="slot.toUpperCase() + ' 鍵目前特效'"
+        :title="attackSlotKey(slot) + ' 鍵目前特效'"
         :description="
           store.ready
             ? attackEffects.find((effect) => effect.id === store.loadout[slot])?.label || '尚未配裝'
@@ -187,7 +188,7 @@ async function randomize() {
         <div
           v-if="store.ready && store.loadout[slot]"
           class="attack-preview"
-          :aria-label="slot.toUpperCase() + ' 鍵目前特效預覽'"
+          :aria-label="attackSlotKey(slot) + ' 鍵目前特效預覽'"
         >
           <AttackArtwork
             :effect="store.loadout[slot]"
@@ -198,7 +199,7 @@ async function randomize() {
         <UiButton
           v-if="store.ready && store.loadout[slot]"
           icon="play"
-          :label="'重播 ' + slot.toUpperCase() + ' 鍵目前特效'"
+          :label="'重播 ' + attackSlotKey(slot) + ' 鍵目前特效'"
           @click="currentRevision[slot]++"
         />
       </UiPanel>
@@ -220,7 +221,7 @@ async function randomize() {
           <p>
             <strong>能量</strong>
             <span
-              >上限 {{ sceneRules.energy.lobbyMaximum }} · R 大招
+              >上限 {{ sceneRules.energy.lobbyMaximum }} · 4 大招
               {{ sceneRules.energy.lobbyUltimateCost
               }}<template v-if="!disableTeleport">
                 · C 瞬移 {{ sceneRules.energy.lobbyTeleportCost }}</template
@@ -242,7 +243,7 @@ async function randomize() {
             v-for="slot in attackSlots"
             :key="slot"
             :class="{ 'attack-normal-slot': slot !== 'r' }"
-            :label="slot.toUpperCase() + (slot === 'r' ? ' 大招' : ' 普通招式')"
+            :label="attackSlotKey(slot) + (slot === 'r' ? ' 大招' : ' 普通招式')"
             :model-value="selection[slot]"
             :selected-label="selectedAttackLabel(slot)"
             :locked="locks.personal.includes(slot)"

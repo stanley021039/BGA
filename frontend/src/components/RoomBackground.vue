@@ -17,7 +17,12 @@ import MobileSceneControls from './MobileSceneControls.vue';
 import SceneOnlinePlayers from './SceneOnlinePlayers.vue';
 import { playActionFeedback } from '../services/action-sounds';
 import SceneEdgeControls from './SceneEdgeControls.vue';
-import { sceneDirections, useSceneControls } from '../services/scene-controls';
+import {
+  sceneDirections,
+  sceneSkillKey,
+  useSceneControls,
+  useSceneKeyMovement,
+} from '../services/scene-controls';
 import type { Passage, Point, SceneEdge } from '../engines/scene-path.js';
 const props = defineProps<{ connected: boolean; focused: boolean; inert?: boolean }>();
 const room = useRoomStore(),
@@ -233,13 +238,11 @@ function key(event: KeyboardEvent) {
       ))
   )
     return;
-  const action = /^Key[QWERC]$/.test(event.code)
-    ? event.code.at(-1)!.toLowerCase()
-    : event.key.toLowerCase();
-  if (['q', 'w', 'e', 'r', 'c'].includes(action)) {
+  const action = sceneSkillKey(event);
+  if (action) {
     if (event.repeat) return;
     event.preventDefault();
-    void controls.run(action as 'q' | 'w' | 'e' | 'r' | 'c');
+    void controls.run(action);
   }
 }
 async function sceneAction(input: Record<string, unknown>): Promise<boolean> {

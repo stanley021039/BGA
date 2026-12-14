@@ -924,7 +924,7 @@ function start(mode: string) {
           <UiListRow>泥沼：移動速度降低 50%。</UiListRow>
           <UiListRow>餘燼：停留 1 秒後，每秒扣 5% 最大血量。</UiListRow>
           <UiListRow
-            >點地面／搖桿移動 · Q／W／E 普通招式 · R 大招 · C 瞬移（{{
+            >WASD／點地面／搖桿移動 · 1／2／3 普通招式 · 4 大招 · C 瞬移（{{
               lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)?.teleportCost ??
               sceneRules.energy.lobbyTeleportCost
             }}

@@ -91,7 +91,7 @@ const phaseLabel = (boss: LobbyVisitor) =>
         </div>
         <div v-if="boss.id === selfId && boss.controlledBoss" class="boss-energy">
           <div class="boss-energy-caption">
-            <strong>R 大招能量</strong>
+            <strong>4 大招能量</strong>
             <span
               >{{ boss.energy || 0 }} / {{ boss.energyMaximum || 100 }} ·
               {{ (boss.energy || 0) >= (boss.energyMaximum || 100) ? '蓄力已滿' : '蓄力中' }}</span

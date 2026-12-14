@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   useAttackLoadoutStore,
   attackAlreadyEquipped,
+  attackSlotKey,
   attackSlots,
   fitsAttackSlot,
 } from '../stores/attack-loadout';
@@ -161,7 +162,7 @@ function retry() {
           <RandomLoadoutField
             v-for="slot in attackSlots"
             :key="slot"
-            :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
+            :label="slot === 'r' ? '4 大招' : attackSlotKey(slot) + ' 普通招式'"
             :selected-label="loadoutSelectionLabel(attackEffectGroups, form[slot], '未裝備')"
             v-model="form[slot]"
             :locked="locks.includes(slot)"

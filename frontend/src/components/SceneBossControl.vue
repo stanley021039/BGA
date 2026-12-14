@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useLobbyStore } from '../stores/lobby';
+import { attackSlotKey } from '../stores/attack-loadout';
 import { requestJson } from '../services/http';
 import { sceneApiPath } from '../services/scene-scope';
 import UiPanel from './UiPanel.vue';
@@ -107,10 +108,10 @@ onBeforeUnmount(() => controller.abort());
           @click="command('select')"
         />
       </div>
-      <p v-if="boss">Q／W／E 施放招式，能量滿 100 按 R。</p>
+      <p v-if="boss">1／2／3 施放招式，能量滿 100 按 4。</p>
       <UiList v-if="boss">
         <UiListRow v-for="ability in boss.abilities" :key="ability.id"
-          >{{ ability.slot.toUpperCase() }} · {{ ability.name }}</UiListRow
+          >{{ attackSlotKey(ability.slot) }} · {{ ability.name }}</UiListRow
         >
       </UiList>
       <div v-if="self?.controlledBoss" class="scene-boss-control-actions">

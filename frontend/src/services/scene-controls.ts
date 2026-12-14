@@ -156,3 +156,140 @@ export function useSceneControls(options: {
   });
   return { run, pending, seconds, disabled, knockedOut, energy, energyMaximum, ultimateCost };
 }
+
+export type SceneMoveAction = keyof typeof sceneDirections;
+export type SceneSkillAction = 'q' | 'w' | 'e' | 'r' | 'c';
+
+const SKILL_BY_CODE: Record<string, SceneSkillAction> = {
+  Digit1: 'q',
+  Numpad1: 'q',
+  Digit2: 'w',
+  Numpad2: 'w',
+  Digit3: 'e',
+  Numpad3: 'e',
+  Digit4: 'r',
+  Numpad4: 'r',
+  KeyC: 'c',
+};
+
+const SKILL_BY_KEY: Record<string, SceneSkillAction> = {
+  '1': 'q',
+  '2': 'w',
+  '3': 'e',
+  '4': 'r',
+  c: 'c',
+};
+
+const MOVE_BY_WASD: Record<string, SceneMoveAction> = {
+  KeyW: 'up',
+  KeyS: 'down',
+  KeyA: 'left',
+  KeyD: 'right',
+};
+
+const MOVE_BY_ARROW: Record<string, SceneMoveAction> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
+const ARROW_WIDGET_SELECTOR =
+  'button, a, [role="tab"], [role="slider"], [role="listbox"], [role="option"], .game-carousel, canvas, [data-drawing-surface]';
+
+export function sceneSkillKey(event: KeyboardEvent): SceneSkillAction | null {
+  return SKILL_BY_CODE[event.code] || SKILL_BY_KEY[event.key.toLowerCase()] || null;
+}
+
+export function sceneMoveKey(event: KeyboardEvent): SceneMoveAction | null {
+  const wasd = MOVE_BY_WASD[event.code];
+  if (wasd) return wasd;
+  const arrow = MOVE_BY_ARROW[event.code] || MOVE_BY_ARROW[event.key];
+  if (!arrow) return null;
+  if (event.target instanceof Element && event.target.closest(ARROW_WIDGET_SELECTOR)) return null;
+  return arrow;
+}
+
+export function useSceneKeyMovement(options: {
+  enabled: () => boolean;
+  isIgnored?: (event: KeyboardEvent) => boolean;
+  onMove: (action: SceneMoveAction, direction: SceneDirection) => void;
+}) {
+  const held = new Set<SceneMoveAction>();
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function stop() {
+    held.clear();
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  }
+
+  function step() {
+    if (!held.size || !options.enabled() || sceneInputBlocked()) {
+      if (!options.enabled() || sceneInputBlocked()) stop();
+      return;
+    }
+    let dx = 0;
+    let dy = 0;
+    if (held.has('left')) dx -= 1;
+    if (held.has('right')) dx += 1;
+    if (held.has('up')) dy -= 1;
+    if (held.has('down')) dy += 1;
+    if (!dx && !dy) return;
+    const len = Math.hypot(dx, dy) || 1;
+    const action: SceneMoveAction =
+      Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    options.onMove(action, [dx / len, dy / len]);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (
+      !options.enabled() ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      (event.isComposing && !event.code.startsWith('Key')) ||
+      sceneInputBlocked() ||
+      options.isIgnored?.(event)
+    )
+      return;
+    const dir = sceneMoveKey(event);
+    if (!dir) return;
+    event.preventDefault();
+    const added = !held.has(dir);
+    held.add(dir);
+    if (added) step();
+    if (!timer) timer = setInterval(step, 120);
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    const dir = MOVE_BY_WASD[event.code] || MOVE_BY_ARROW[event.code] || MOVE_BY_ARROW[event.key];
+    if (!dir || !held.has(dir)) return;
+    held.delete(dir);
+    if (!held.size && timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  }
+
+  function onVisibility() {
+    if (document.hidden) stop();
+  }
+
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  onScopeDispose(() => {
+    stop();
+    document.removeEventListener('keydown', onKeyDown);
+    document.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', stop);
+    document.removeEventListener('visibilitychange', onVisibility);
+  });
+
+  return { stop };
+}

@@ -13,7 +13,12 @@ const bushClip = (bush: ArenaCover) =>
   ')';
 import SceneHazards from '../../components/SceneHazards.vue';
 import MobileSceneControls from '../../components/MobileSceneControls.vue';
-import { sceneDirections, useSceneControls } from '../../services/scene-controls';
+import {
+  sceneDirections,
+  sceneSkillKey,
+  useSceneControls,
+  useSceneKeyMovement,
+} from '../../services/scene-controls';
 import ScenePickups from '../../components/ScenePickups.vue';
 import BossPassiveFields from '../../components/BossPassiveFields.vue';
 import { createScenePickupSounds } from '../../services/scene-pickup-sounds.js';
@@ -330,12 +335,18 @@ const controls = useSceneControls({
     }
     const [dx, dy] = direction || sceneDirections[action];
     if (isContinent.value) {
-      const resolved = resolveZoneStep(focusPoint.x, focusPoint.y, dx, dy, activeZone.value);
+      const resolved = resolveZoneStep(focusPoint.x, focusPoint.y, dx, dy, activeZone.value, 5.4);
       if (!resolved.blocked) lobby.move({ x: resolved.x, y: resolved.y });
       return true;
     }
     lobby.step(dx, dy);
     return true;
+  },
+});
+useSceneKeyMovement({
+  enabled: () => sceneEnabled.value && !props.arenaWarmup,
+  onMove: (action, direction) => {
+    void controls.run(action, direction);
   },
 });
 const summons = computed(() => visibleSummons(lobby.snapshot));
@@ -535,26 +546,13 @@ function hover(event: MouseEvent) {
     document.body.classList.toggle('lobby-self-hover', selfHover.value);
   });
 }
-function keyName(event: KeyboardEvent) {
-  return (
-    (
-      {
-        KeyW: 'w',
-        KeyQ: 'q',
-        KeyE: 'e',
-        KeyR: 'r',
-        KeyC: 'c',
-      } as Record<string, string>
-    )[event.code] || event.key.toLowerCase()
-  );
-}
 function key(event: KeyboardEvent) {
   if (
     !sceneEnabled.value ||
     event.ctrlKey ||
     event.metaKey ||
     event.altKey ||
-    (event.isComposing && !event.code.startsWith('Key')) ||
+    (event.isComposing && !event.code.startsWith('Key') && !event.code.startsWith('Digit')) ||
     document.hidden ||
     (event.target instanceof Element &&
       event.target.closest(
@@ -563,19 +561,24 @@ function key(event: KeyboardEvent) {
     document.querySelector('dialog[open]')
   )
     return;
-  const name = keyName(event);
-  const isBoss = !!lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId)
-    ?.controlledBoss;
-  if (isContinent.value && !isBoss && props.hasNearbyTarget && (name === 'e' || name === 'f')) {
+  if (
+    isContinent.value &&
+    props.hasNearbyTarget &&
+    (event.code === 'KeyE' ||
+      event.code === 'KeyF' ||
+      event.key.toLowerCase() === 'e' ||
+      event.key.toLowerCase() === 'f')
+  ) {
     if (event.repeat) return;
     event.preventDefault();
     emit('interact');
     return;
   }
-  if (name === 'q' || name === 'w' || name === 'e' || name === 'r' || name === 'c') {
+  const skill = sceneSkillKey(event);
+  if (skill) {
     if (event.repeat) return;
     event.preventDefault();
-    void controls.run(name);
+    void controls.run(skill);
   }
 }
 
@@ -721,13 +724,13 @@ defineExpose({
       tabindex="0"
       :aria-label="
         battlePlaying
-          ? '戰鬥競技場：點地面移動，C 瞬移'
-          : '好友大廳：點擊空白處或拖曳搖桿移動，點自己的角色發表情'
+          ? '戰鬥競技場：WASD 或點地面移動，1 2 3 4 施放招式，C 瞬移'
+          : '好友大廳：WASD、點擊空白處或拖曳搖桿移動，1 2 3 4 施放招式，點自己的角色發表情'
       "
       :aria-keyshortcuts="
         lobby.snapshot?.visitors.some((v) => v.id === lobby.snapshot?.selfId && v.controlledBoss)
-          ? 'Q W E R Alt Tab'
-          : 'Q W E R C Alt Tab'
+          ? 'W A S D 1 2 3 4 Alt Tab'
+          : 'W A S D 1 2 3 4 C Alt Tab'
       "
       data-ping-anchor="lobby-stage"
       :aria-busy="!lobby.connected"

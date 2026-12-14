@@ -3,7 +3,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import UiButton from './UiButton.vue';
 import UiPanel from './UiPanel.vue';
 import StatusSlot from './StatusSlot.vue';
-import { attackEffects, attackSlots, useAttackLoadoutStore } from '../stores/attack-loadout';
+import {
+  attackEffects,
+  attackSlotKey,
+  attackSlots,
+  useAttackLoadoutStore,
+} from '../stores/attack-loadout';
 import bossAbilities from '../../../public/shared/boss-abilities.json';
 import {
   sceneInputBlocked,
@@ -175,8 +180,8 @@ onBeforeUnmount(() => {
         <UiButton
           v-for="slot in disableTeleport ? attackSlots : (['c', ...attackSlots] as const)"
           :key="slot"
-          :label="slot === 'c' ? 'C 瞬移' : slot.toUpperCase() + ' ' + effect(slot)"
-          :caption="slot.toUpperCase()"
+          :label="slot === 'c' ? 'C 瞬移' : attackSlotKey(slot) + ' ' + effect(slot)"
+          :caption="slot === 'c' ? 'C' : attackSlotKey(slot)"
           :variant="slot === 'r' ? 'primary' : 'secondary'"
           :disabled="
             controls.disabled(slot) || (slot !== 'c' && (!loadoutReady || !activeLoadout[slot]))
@@ -201,8 +206,8 @@ onBeforeUnmount(() => {
           <UiButton
             v-for="slot in attackSlots"
             :key="slot"
-            :label="`${slot === 'r' ? '大招 R' : '普通攻擊 ' + slot.toUpperCase()}：${effect(slot)}`"
-            :caption="slot === 'r' ? '大招 R' : '普通 ' + slot.toUpperCase()"
+            :label="`${slot === 'r' ? '大招 4' : '普通攻擊 ' + attackSlotKey(slot)}：${effect(slot)}`"
+            :caption="slot === 'r' ? '大招 4' : '普通 ' + attackSlotKey(slot)"
             :disabled="!loadoutReady || !activeLoadout[slot] || controls.disabled(slot)"
             :pending="controls.pending[slot]"
             @click="controls.run(slot)"
@@ -221,7 +226,7 @@ onBeforeUnmount(() => {
             :key="action"
             class="mobile-scene-cooldown"
           >
-            {{ action.toUpperCase() }}：{{
+            {{ action === 'c' ? 'C' : attackSlotKey(action) }}：{{
               controls.pending[action]
                 ? '送出中'
                 : action === 'r' && controls.energy.value < controls.ultimateCost.value
@@ -231,7 +236,7 @@ onBeforeUnmount(() => {
           </span>
         </div>
         <p class="mobile-scene-loadout"
-          >Q：{{ effect('q') }}<br />W：{{ effect('w') }}<br />E：{{ effect('e') }}<br />R：{{
+          >1：{{ effect('q') }}<br />2：{{ effect('w') }}<br />3：{{ effect('e') }}<br />4：{{
             effect('r')
           }}</p
         >

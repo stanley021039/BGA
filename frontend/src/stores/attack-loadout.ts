@@ -6,6 +6,14 @@ import effects from '../../../public/shared/attack-effects.json';
 export const ordinaryAttackSlots = ['q', 'w', 'e'] as const;
 export const attackSlots = [...ordinaryAttackSlots, 'r'] as const;
 export type AttackSlot = (typeof attackSlots)[number];
+export const attackSlotKeys: Record<AttackSlot, string> = {
+  q: '1',
+  w: '2',
+  e: '3',
+  r: '4',
+};
+export const attackSlotKey = (slot: string) =>
+  attackSlotKeys[slot as AttackSlot] ?? slot.toUpperCase();
 export type AttackLoadout = Record<AttackSlot, string>;
 export const attackEffects = effects;
 const families = new Map(

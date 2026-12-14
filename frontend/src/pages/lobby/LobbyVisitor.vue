@@ -494,8 +494,8 @@ window.addEventListener('resize', positionBubble);
       self
         ? visitor.name +
           (visitor.controlledBoss
-            ? '（你），點一下發表情，Q、W、E、R 施放 Boss 招式'
-            : '（你），點一下發表情，C 鍵瞬移、R 鍵施放大招')
+            ? '（你），點一下發表情，WASD 移動，1、2、3、4 施放 Boss 招式'
+            : '（你），點一下發表情，WASD 移動，1～3 普通招式、4 鍵施放大招、C 鍵瞬移')
         : undefined
     "
     :aria-haspopup="self ? 'dialog' : undefined"

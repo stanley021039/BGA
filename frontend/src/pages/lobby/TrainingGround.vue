@@ -3,7 +3,12 @@ import RandomLoadoutField from '../../components/RandomLoadoutField.vue';
 import { useRandomLockStore } from '../../stores/random-locks';
 import { computed, ref, useId, onMounted, onBeforeUnmount } from 'vue';
 import { useLobbyStore } from '../../stores/lobby';
-import { attackAlreadyEquipped, attackSlots, fitsAttackSlot } from '../../stores/attack-loadout';
+import {
+  attackAlreadyEquipped,
+  attackSlotKey,
+  attackSlots,
+  fitsAttackSlot,
+} from '../../stores/attack-loadout';
 import { entranceEffectGroups, orderedAttackEffects } from '../../services/effect-variants';
 import { randomAttacks, randomEntrance } from '../../services/random-effects';
 import { requestJson } from '../../services/http';
@@ -168,7 +173,7 @@ function randomize() {
   </div>
   <UiDialog ref="dialog" title="訓練設定">
     <div class="training-settings">
-      <p>Q／W／E 普通招式、R 大招、C 瞬移。機器人設為「主動攻擊」可測試受擊效果。</p>
+      <p>WASD 移動、1／2／3 普通招式、4 大招、C 瞬移。機器人設為「主動攻擊」可測試受擊效果。</p>
       <div class="training-quick-actions" role="group" aria-label="訓練快捷操作">
         <UiButton
           label="隨機配招與進場"
@@ -193,7 +198,7 @@ function randomize() {
           v-for="slot in attackSlots"
           :key="slot"
           :class="{ 'training-wide-field': slot === 'r' }"
-          :label="slot === 'r' ? 'R 大招' : slot.toUpperCase() + ' 普通招式'"
+          :label="slot === 'r' ? '4 大招' : attackSlotKey(slot) + ' 普通招式'"
           v-model="settings[slot]"
           :disabled="pending || loadingSettings"
           :locked="locks.training.includes(slot)"
