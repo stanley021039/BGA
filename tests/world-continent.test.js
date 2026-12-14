@@ -111,7 +111,10 @@ test('world-continent.json enforces strictly orthogonal roads/bridges, open spaw
   }
 
   for (const [idx, road] of spec.roads.entries()) {
-    assert.ok(Array.isArray(road.points) && road.points.length >= 2, `Road #${idx} needs orthogonal points`);
+    assert.ok(
+      Array.isArray(road.points) && road.points.length >= 2,
+      `Road #${idx} needs orthogonal points`,
+    );
     for (let i = 0; i < road.points.length - 1; i++) {
       const [x1, y1] = road.points[i];
       const [x2, y2] = road.points[i + 1];
@@ -131,12 +134,19 @@ test('world-continent.json enforces strictly orthogonal roads/bridges, open spaw
 
   const byId = new Map(spec.portals.map((p) => [p.id, p]));
   assert.ok(
-    Math.hypot(byId.get('trpg').x - byId.get('coc').x, byId.get('trpg').y - byId.get('coc').y) <= 1800,
+    Math.hypot(byId.get('trpg').x - byId.get('coc').x, byId.get('trpg').y - byId.get('coc').y) <=
+      1800,
     'TRPG games (trpg & coc) should be grouped in the same macro-zone',
   );
   assert.ok(
-    Math.hypot(byId.get('draw').x - byId.get('minimal').x, byId.get('draw').y - byId.get('minimal').y) <= 1500 &&
-      Math.hypot(byId.get('draw').x - byId.get('telephone').x, byId.get('draw').y - byId.get('telephone').y) <= 1500,
+    Math.hypot(
+      byId.get('draw').x - byId.get('minimal').x,
+      byId.get('draw').y - byId.get('minimal').y,
+    ) <= 1500 &&
+      Math.hypot(
+        byId.get('draw').x - byId.get('telephone').x,
+        byId.get('draw').y - byId.get('telephone').y,
+      ) <= 1500,
     'Drawing games (draw, minimal, telephone) should be grouped in the same macro-zone',
   );
 });

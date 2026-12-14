@@ -1690,7 +1690,14 @@ function drawGameZoneStage(ctx, p, bounds) {
   ctx.translate(p.x, p.y + 10);
 
   // 1. Soft atmospheric ambient spotlight separating the playable zone from scenery
-  const halo = ctx.createRadialGradient(0, 0, Math.min(rx, ry) * 0.45, 0, 0, Math.max(rx, ry) * 1.24);
+  const halo = ctx.createRadialGradient(
+    0,
+    0,
+    Math.min(rx, ry) * 0.45,
+    0,
+    0,
+    Math.max(rx, ry) * 1.24,
+  );
   halo.addColorStop(0, isFacility ? 'rgba(245, 203, 92, 0.22)' : 'rgba(255, 244, 212, 0.16)');
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = halo;
@@ -2411,11 +2418,7 @@ function paintSoftBiome(ctx, b, bounds) {
 
   ctx.save();
   traceMiniIsland(ctx, b.x, b.y, b.rx * 0.98, b.ry * 0.98, seed, 14, 0.22);
-  ctx.fillStyle = isSketch
-    ? '#dfd5bc'
-    : isAlchemyForest
-      ? 'rgba(36, 74, 52, 0.88)'
-      : pal.outer;
+  ctx.fillStyle = isSketch ? '#dfd5bc' : isAlchemyForest ? 'rgba(36, 74, 52, 0.88)' : pal.outer;
   ctx.fill();
   if (isSketch) {
     strokeInk(ctx, 2.2, '#7c96a8');
@@ -2430,11 +2433,7 @@ function paintSoftBiome(ctx, b, bounds) {
     12,
     0.2,
   );
-  ctx.fillStyle = isSketch
-    ? '#ede4ce'
-    : isAlchemyForest
-      ? 'rgba(48, 96, 68, 0.84)'
-      : pal.inner;
+  ctx.fillStyle = isSketch ? '#ede4ce' : isAlchemyForest ? 'rgba(48, 96, 68, 0.84)' : pal.inner;
   ctx.fill();
   ctx.restore();
 }
@@ -2675,12 +2674,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   if (pixelPatterns?.grass) {
     ctx.fillStyle = pixelPatterns.grass;
     if (bounds) {
-      ctx.fillRect(
-        bounds.minX,
-        bounds.minY,
-        bounds.maxX - bounds.minX,
-        bounds.maxY - bounds.minY,
-      );
+      ctx.fillRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
     } else {
       ctx.fillRect(0, 0, W, H);
     }
