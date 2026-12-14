@@ -3,6 +3,8 @@
 // Features strictly vertical/horizontal orthogonal roads blended naturally into each biome,
 // an open Central Starlight Spawn Plaza, and 6 genre-grouped macro-zones.
 
+import { getContinentObstacles } from './world-continent-collision.js';
+
 export const DEFAULT_CHUNK_SIZE = 512;
 export const DEFAULT_MAX_CHUNKS = 48;
 
@@ -1853,9 +1855,29 @@ function drawGameZoneStage(ctx, p, bounds) {
 }
 
 // Grand 3/4-View RPG Landmarks seated atop their Signature Game Zone Stage
-function drawPortalLandmark(ctx, p, bounds) {
+function drawPortalLandmark(ctx, p, bounds, landmarkImages = null) {
   if (!inBounds(bounds, p.x, p.y, 380)) return;
   drawGameZoneStage(ctx, p, bounds);
+  const sprite = landmarkImages?.get(p.id);
+  if (sprite && sprite.complete && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
+    const isWide = p.bld === 'arena' || p.bld === 'track';
+    const isShrine = p.bld === 'shrine';
+    const maxW = isWide ? 330 : isShrine ? 300 : 268;
+    const maxH = isWide ? 280 : isShrine ? 268 : 244;
+    const scale = Math.min(maxW / sprite.naturalWidth, maxH / sprite.naturalHeight);
+    const dw = sprite.naturalWidth * scale;
+    const dh = sprite.naturalHeight * scale;
+    const anchorY = p.y + (isWide ? 48 : 38);
+    ctx.save();
+    ctx.fillStyle = 'rgba(12, 18, 16, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, anchorY - 6, dw * 0.4, Math.min(28, dh * 0.14), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sprite, p.x - dw / 2, anchorY - dh, dw, dh);
+    ctx.restore();
+    return;
+  }
   const { bld } = p;
   const x = 0;
   const y = 0;
@@ -2513,7 +2535,7 @@ function getStyleCPixelPatterns(ctx) {
   return cachedPixelPatterns;
 }
 
-function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
+function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null, landmarkImages = null) {
   const W = spec.world.width;
   const H = spec.world.height;
   const rand = mulberry32(3022026);
@@ -3116,7 +3138,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   for (const bridge of spec.bridges || []) drawBridge(ctx, bridge, bounds);
 
   for (const p of spec.portals || []) {
-    if (!stitchImages?.has(p.biome)) drawPortalLandmark(ctx, p, bounds);
+    if (!stitchImages?.has(p.biome)) drawPortalLandmark(ctx, p, bounds, landmarkImages);
   }
 
   // Tall Slender Dark-Iron Street Lantern Posts (~82px tall = ~1.4x char height, matching screenshot #3!)
@@ -3283,6 +3305,7 @@ export function createContinentRenderer(spec, options = {}) {
   const maxChunks = options.maxChunks || DEFAULT_MAX_CHUNKS;
   const cache = createChunkCache(maxChunks);
   const stitchImages = new Map();
+  const landmarkImages = new Map();
   let minimapCanvas = null;
   let destroyed = false;
 
@@ -3303,12 +3326,18 @@ export function createContinentRenderer(spec, options = {}) {
       const oy = cy * chunkSize;
       cctx.save();
       cctx.translate(-ox, -oy);
-      renderStaticWorldLayer(cctx, spec, stitchImages, {
-        minX: ox,
-        minY: oy,
-        maxX: ox + chunkSize,
-        maxY: oy + chunkSize,
-      });
+      renderStaticWorldLayer(
+        cctx,
+        spec,
+        stitchImages,
+        {
+          minX: ox,
+          minY: oy,
+          maxX: ox + chunkSize,
+          maxY: oy + chunkSize,
+        },
+        landmarkImages,
+      );
       cctx.restore();
     }
     return cache.set(key, chunk);
@@ -3324,21 +3353,44 @@ export function createContinentRenderer(spec, options = {}) {
     if (mctx) {
       mctx.save();
       mctx.scale(width / spec.world.width, height / spec.world.height);
-      renderStaticWorldLayer(mctx, spec, stitchImages, null);
+      renderStaticWorldLayer(mctx, spec, stitchImages, null, landmarkImages);
       mctx.restore();
     }
     return minimapCanvas;
+  }
+
+  function invalidateStaticCaches() {
+    cache.clear();
+    if (minimapCanvas) {
+      minimapCanvas.width = 0;
+      minimapCanvas.height = 0;
+      minimapCanvas = null;
+    }
   }
 
   function setStitchTile(biomeId, image) {
     if (!biomeId) return;
     if (image) stitchImages.set(biomeId, image);
     else stitchImages.delete(biomeId);
-    cache.clear();
-    if (minimapCanvas) {
-      minimapCanvas.width = 0;
-      minimapCanvas.height = 0;
-      minimapCanvas = null;
+    invalidateStaticCaches();
+  }
+
+  function setLandmarkSprite(landmarkId, image) {
+    if (!landmarkId) return;
+    if (image) landmarkImages.set(landmarkId, image);
+    else landmarkImages.delete(landmarkId);
+    invalidateStaticCaches();
+  }
+
+  // Auto-load any high-res transparent Style-C landmark WebP sprites declared in spec.spriteLandmarks
+  if (typeof Image !== 'undefined' && Array.isArray(spec?.spriteLandmarks)) {
+    for (const id of spec.spriteLandmarks) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (!destroyed) setLandmarkSprite(id, img);
+      };
+      img.src = `/assets/world/landmarks/${id}.webp`;
     }
   }
 
@@ -3761,6 +3813,29 @@ export function createContinentRenderer(spec, options = {}) {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    if (
+      typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('debugCollision') === '1'
+    ) {
+      const obstacles = getContinentObstacles(spec);
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+      ctx.lineWidth = 3;
+      for (const ob of obstacles) {
+        if (ob.kind === 'circle') {
+          ctx.beginPath();
+          ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillRect(ob.minX, ob.minY, ob.maxX - ob.minX, ob.maxY - ob.minY);
+          ctx.strokeRect(ob.minX, ob.minY, ob.maxX - ob.minX, ob.maxY - ob.minY);
+        }
+      }
+      ctx.restore();
+    }
+
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life -= dt;
@@ -3982,6 +4057,7 @@ export function createContinentRenderer(spec, options = {}) {
     getMinimapCanvas,
     renderMinimapFrame,
     setStitchTile,
+    setLandmarkSprite,
     spawnFireworks,
     spawnBeatWave,
     spawnGrassRustle,

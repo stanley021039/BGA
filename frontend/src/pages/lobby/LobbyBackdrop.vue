@@ -51,6 +51,11 @@ import SceneEdgeControls from '../../components/SceneEdgeControls.vue';
 import type { SceneEdge } from '../../engines/scene-path.js';
 import WorldContinentCanvas from './WorldContinentCanvas.vue';
 import rawContinentSpec from '../../../../public/shared/world-continent.json';
+import {
+  findNearestWalkablePercent,
+  resolveContinentMove,
+  resolveContinentStep,
+} from '../../services/world-continent-collision';
 import type { ContinentSpec } from '../../services/world-continent-renderer';
 const continentSpec = rawContinentSpec as unknown as ContinentSpec;
 import LobbyBarrage from './LobbyBarrage.vue';
@@ -294,6 +299,11 @@ const controls = useSceneControls({
       return lobby.teleport();
     }
     const [dx, dy] = direction || sceneDirections[action];
+    if (isContinent.value) {
+      const resolved = resolveContinentStep(focusPoint.x, focusPoint.y, dx, dy, continentSpec, 360);
+      if (!resolved.blocked) lobby.move({ x: resolved.x, y: resolved.y });
+      return true;
+    }
     lobby.step(dx, dy);
     return true;
   },
@@ -471,6 +481,17 @@ function click(event: MouseEvent) {
   if (!sceneEnabled.value || !point) return;
   focusFromPointer(stage.value);
   attackAim = point;
+  if (isContinent.value) {
+    const resolved = resolveContinentMove(
+      focusPoint.x,
+      focusPoint.y,
+      point.x,
+      point.y,
+      continentSpec,
+    );
+    if (!resolved.blocked) lobby.move({ x: resolved.x, y: resolved.y });
+    return;
+  }
   lobby.move(point);
 }
 function hover(event: MouseEvent) {
@@ -574,7 +595,12 @@ async function openChat() {
 }
 function walkToPercent(x: number, y: number) {
   if (!sceneEnabled.value) return;
-  lobby.move({ x: Math.max(2, Math.min(98, x)), y: Math.max(2, Math.min(98, y)) });
+  const clampedX = Math.max(2, Math.min(98, x));
+  const clampedY = Math.max(2, Math.min(98, y));
+  const target = isContinent.value
+    ? findNearestWalkablePercent(clampedX, clampedY, continentSpec)
+    : { x: clampedX, y: clampedY };
+  lobby.move({ x: target.x, y: target.y });
 }
 defineExpose({
   openChat,

@@ -773,7 +773,7 @@ function createLobby(
             ? 70
             : expanded
               ? 40 + (seed % 4) * 10
-              : Number((48.18 + ((Math.floor(seed / 5) % 3) - 1) * 1.1).toFixed(2));
+              : Number((50.2 + ((Math.floor(seed / 5) % 3) - 1) * 0.65).toFixed(2));
       visitor = {
         id: user.id,
         x,

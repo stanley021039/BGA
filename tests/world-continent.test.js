@@ -216,3 +216,63 @@ test('computeSceneCamera supports 9600x6600 continent mode across desktop, 4K, a
     assert.ok(Math.abs(cam.camY - expectedCenterY) <= 2, 'Character Y must stay centered');
   }
 });
+
+test('continent collision boxes block ocean, river, fountain, and buildings while keeping bridges, plaza, and portal entries walkable', async () => {
+  const spec = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'public', 'shared', 'world-continent.json'), 'utf8'),
+  );
+  const colUrl = pathToFileURL(
+    path.join(__dirname, '..', 'frontend', 'src', 'services', 'world-continent-collision.js'),
+  ).href;
+  const renUrl = pathToFileURL(
+    path.join(__dirname, '..', 'frontend', 'src', 'services', 'world-continent-renderer.js'),
+  ).href;
+  const col = await import(colUrl);
+  const ren = await import(renUrl);
+
+  const fountainHit = col.checkContinentPointWorld(spec.plaza.x, spec.plaza.y, spec);
+  assert.equal(fountainHit.walkable, false);
+  assert.equal(fountainHit.reason, 'fountain');
+  assert.equal(col.isWalkableWorld(spec.plaza.x, spec.plaza.y + 132, spec), true);
+
+  for (const p of spec.portals) {
+    const wall = col.checkContinentPointWorld(p.x, p.y - 12, spec);
+    assert.equal(wall.walkable, false, `portal ${p.id} building center must block`);
+    assert.equal(wall.reason, 'building');
+    const entryY = p.y + 100;
+    assert.equal(
+      col.isWalkableWorld(p.x, entryY, spec),
+      true,
+      `portal ${p.id} front entry must be walkable`,
+    );
+    const pct = ren.worldToPercent(p.x, entryY, spec);
+    const near = ren.findNearestPortal(pct.x, pct.y, spec);
+    assert.equal(near?.item?.id, p.id, `portal ${p.id} front entry must trigger [E] prompt`);
+  }
+
+  for (const br of spec.bridges) {
+    const mx = (br.from[0] + br.to[0]) / 2;
+    const my = (br.from[1] + br.to[1]) / 2;
+    assert.equal(col.isWalkableWorld(br.from[0], br.from[1], spec), true);
+    assert.equal(col.isWalkableWorld(mx, my, spec), true);
+    assert.equal(col.isWalkableWorld(br.to[0], br.to[1], spec), true);
+  }
+  assert.equal(col.checkContinentPointWorld(400, 3000, spec).reason, 'ocean');
+  assert.equal(col.checkContinentPointWorld(5490, 1320, spec).reason, 'river');
+
+  const codenames = spec.portals.find((p) => p.id === 'codenames');
+  const startPct = ren.worldToPercent(codenames.x, codenames.y + 115, spec);
+  const roofPct = ren.worldToPercent(codenames.x, codenames.y - 10, spec);
+  const stopRes = col.resolveContinentMove(startPct.x, startPct.y, roofPct.x, roofPct.y, spec);
+  assert.equal(stopRes.collided, true);
+  assert.equal(col.isWalkablePercent(stopRes.x, stopRes.y, spec), true);
+
+  const diagPct = ren.worldToPercent(codenames.x + 140, codenames.y - 10, spec);
+  const slideRes = col.resolveContinentMove(startPct.x, startPct.y, diagPct.x, diagPct.y, spec);
+  assert.equal(slideRes.blocked, false);
+  assert.ok(slideRes.x > startPct.x, 'expected smooth X wall-slide along building edge');
+  assert.equal(col.isWalkablePercent(slideRes.x, slideRes.y, spec), true);
+
+  const snapped = col.findNearestWalkablePercent(4, 50, spec);
+  assert.equal(col.isWalkablePercent(snapped.x, snapped.y, spec), true);
+});

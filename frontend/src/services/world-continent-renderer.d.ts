@@ -201,6 +201,7 @@ export interface ContinentRenderer {
     },
   ): void;
   setStitchTile(biomeId: string, image: HTMLImageElement | null): void;
+  setLandmarkSprite(landmarkId: string, image: HTMLImageElement | null): void;
   spawnFireworks(x: number, y: number): void;
   spawnBeatWave(x: number, y: number): void;
   spawnGrassRustle(x: number, y: number): void;
