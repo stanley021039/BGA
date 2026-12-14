@@ -1,15 +1,29 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, nextTick } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, nextTick } from 'vue';
 import { useAdminStore } from '../../stores/admin';
 import type { AdminUser, AdminSubmission } from '../../contracts/admin';
 import { adminSubmissionKinds, adminSubmissionLabels } from '../../contracts/admin';
 import UiButton from '../../components/UiButton.vue';
+import UiTabs from '../../components/UiTabs.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 const admin = useAdminStore(),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null),
-  secretHeading = ref<HTMLElement | null>(null);
+  secretHeading = ref<HTMLElement | null>(null),
+  activeTab = ref<'invites' | 'members' | 'submissions'>('invites');
+const adminTabs = computed(() => [
+  { id: 'invites', label: '邀請與連結' },
+  {
+    id: 'members',
+    label: admin.users.length ? `會員名單（${admin.users.length}）` : '會員名單',
+  },
+  {
+    id: 'submissions',
+    label: admin.submissions.length ? `待確認提交（${admin.submissions.length}）` : '待確認提交',
+  },
+]);
 async function showSecret() {
+  activeTab.value = 'invites';
   await nextTick();
   secretHeading.value?.focus({ preventScroll: true });
   secretHeading.value?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
@@ -75,15 +89,22 @@ onBeforeUnmount(() => {
   <div class="page-heading"
     ><h1>管理者工具</h1><p>管理會員與邀請，確認留言板的 GitHub 同步狀態。</p></div
   >
-  <div class="vue-admin-access"
-    ><a class="vue-admin-link-button" href="/market#admin">股市冥燈：建立交易日與結算 ↗</a
-    ><UiButton
-      icon="refresh"
-      label="重新確認管理權限與清單"
-      :pending="admin.usersLoading || admin.submissionsLoading"
-      :disabled="admin.pending"
-      @click="admin.refreshAccess()"
-  /></div>
+  <div class="vue-admin-access" :data-tab="activeTab"
+    ><UiTabs
+      v-model="activeTab"
+      :items="adminTabs"
+      label="管理工具分頁"
+      id-prefix="admin-tab"
+      panel-prefix="admin-panel" /><div class="vue-admin-access-tools"
+      ><a class="vue-admin-link-button" href="/market#admin">股市冥燈管理 ↗</a
+      ><UiButton
+        icon="refresh"
+        icon-only
+        label="重新確認管理權限與清單"
+        :pending="admin.usersLoading || admin.submissionsLoading"
+        :disabled="admin.pending"
+        @click="admin.refreshAccess()" /></div
+  ></div>
   <StatusSlot
     persistent
     v-if="admin.forbidden"

@@ -99,7 +99,7 @@ const { createFrontend } = require('./http/frontend');
 const { withEntryIntro } = require('./http/entry-intro');
 const { createRoomTransitions } = require('./rooms/transitions');
 const { returnToWaiting } = require('./rooms/rematch');
-const { roomGames, switchGame, assertGameContext } = require('./rooms/game-switch');
+const { listRoomGames, switchGame, assertGameContext } = require('./rooms/game-switch');
 const { spectatorView, observerAudioContext, games: spectatorGames } = require('./rooms/spectator');
 const { createStateStream, stateTag } = require('./rooms/state-stream');
 const roomPersistence = require('./rooms/persistence');
@@ -113,6 +113,7 @@ const { createRoomSpace } = require('./rooms/space');
 const { createRoomInvitations } = require('./rooms/invitations');
 const { createLobbyHandlers } = require('./http/lobby-routes');
 const { createLobbyWs } = require('./http/lobby-ws');
+const { createRoomWs } = require('./http/room-ws');
 const { HttpError, writeError } = require('./http/errors');
 const { clientAddress, setSecurityHeaders } = require('./http/security');
 const {
@@ -238,9 +239,11 @@ function initializeApp(config, dataLock, acquired) {
   const publishDraw = (code, kind, payload) => {
     for (const entry of drawStreams.get(code) || [])
       try {
-        entry.res.write('event: ' + kind + '\ndata: ' + JSON.stringify(payload) + '\n\n');
+        if (entry.sendDraw) entry.sendDraw(kind, payload);
+        else entry.res.write('event: ' + kind + '\ndata: ' + JSON.stringify(payload) + '\n\n');
       } catch {
-        entry.res.end();
+        if (entry.close) entry.close();
+        else entry.res.end();
       }
   };
   const youtubeTitles =
@@ -497,12 +500,15 @@ function initializeApp(config, dataLock, acquired) {
       ...(Object.hasOwn(spectatorGames, room.type || 'poker')
         ? { viewerNames: observerStream.viewerNames(room, canObserveRoom) }
         : {}),
-      roomGames: roomGames.filter((game) => {
-        if (game.type === 'decrypto')
-          return config.decryptoEnabled ?? config.frontendEnabled === true;
-        if (game.type === 'codenames')
-          return config.codenamesEnabled ?? config.frontendEnabled === true;
-        return game.type !== 'brainwave' || !!frontend;
+      roomGames: listRoomGames(roomClasses, (type) => {
+        if (type === 'decrypto') return config.decryptoEnabled ?? config.frontendEnabled === true;
+        if (type === 'codenames') return config.codenamesEnabled ?? config.frontendEnabled === true;
+        if (type === 'ceo') return config.ceoEnabled ?? config.frontendEnabled === true;
+        if (type === 'second-wind')
+          return config.secondWindEnabled ?? config.frontendEnabled === true;
+        if (type === 'coc') return config.cocAdventureEnabled !== false;
+        if (type === 'brainwave' || type === 'drama-bar') return !!frontend;
+        return true;
       }),
       ...savedDrawResults,
       roomSpace: roomSpace.view(room, view.me, view.players, expressions),
@@ -1084,6 +1090,8 @@ function initializeApp(config, dataLock, acquired) {
     lounge: LoungeRoom,
     brainwave: BrainwaveRoom,
     'drama-bar': DramaBarRoom,
+    ceo: CeoRoom,
+    'second-wind': SecondWindRoom,
   };
   const tutorials = require('./tutorials/runtime').createTutorials();
   acquired.push(() => tutorials.clear());
@@ -1392,6 +1400,16 @@ function initializeApp(config, dataLock, acquired) {
       } else if (msg.t === 'teleport') {
         limitAccount(user);
         scoped.teleport(user, { entrance: msg.entrance || entry.context?.entrance });
+      } else if (msg.t === 'emote') {
+        scoped.emote(user, { expression: msg.expression });
+      } else if (msg.t === 'barrage') {
+        limitRate(socialRate, 'lobby-barrage:' + user.id, 30);
+        scoped.barrage(user, {
+          text: msg.text,
+          message: msg.message,
+          frameId: msg.frameId,
+          barrage: msg.barrage,
+        });
       }
       lobbyStream.notify(LOBBY_CHANNEL);
     },
@@ -1403,6 +1421,234 @@ function initializeApp(config, dataLock, acquired) {
     lobbyWs.notify(scope);
     return view;
   };
+
+  function postRoomPing(room, user, playerId, data, pingLobby = false) {
+    let pingSound;
+    try {
+      const pref = getProfileSettings(db, user.id).pings?.[data?.type];
+      if (pref && Object.hasOwn(pref, 'sound')) {
+        if (pref.sound === null) pingSound = null;
+        else if (pref.sound?.effect) pingSound = { effect: pref.sound.effect };
+        else if (pref.sound?.url) {
+          const signedUrl = characterMedia.broadcastSound(pref.sound.url);
+          pingSound = { url: signedUrl, durationMs: pref.sound.durationMs };
+          const audienceId = pingLobby ? lobby.mediaAudience(user.id)?.id : 'room:' + room.code;
+          if (audienceId)
+            characterMedia.rememberPingSound(
+              audienceId,
+              user.id,
+              signedUrl,
+              Date.now(),
+              pref.sound.durationMs,
+            );
+        }
+      }
+    } catch {
+      // Fall back to receiver default sound if sender custom sound was removed.
+    }
+    return runtime.pings.post(room, playerId, user.display_name, data, pingSound);
+  }
+
+  function runRoomSpace(room, user, playerId, data) {
+    limitRate(roomRate, 'room-space:' + user.id, 360);
+    const entrance = entranceAllowed(user, data.entrance) ? data.entrance : 'classic';
+    roomSpace.move(
+      room,
+      playerId,
+      data,
+      require('./profiles/settings').getAttackSettings(db, user.id)[data.slot || 'q'],
+      entrance,
+    );
+    return withSocial(room, room.view(playerId));
+  }
+
+  function runRoomSocial(room, user, playerId, data) {
+    if (data.kind === 'message' || data.kind === 'barrage') {
+      sendRoomMessage({
+        assertFrame: (u, id) => achievementStore.assertFrame(u.id, id),
+        chat,
+        barrageEvents,
+        room,
+        user,
+        playerId,
+        data,
+      });
+      stateStream.hint(room.code, 'chat');
+      return withSocial(room, room.view(playerId));
+    }
+    const now = Date.now(),
+      rateKey = user.id + ':' + String(data.kind),
+      last = socialRate.get(rateKey) || 0;
+    if (now - last < 1500) throw new HttpError(429, 'SOCIAL_RATE_LIMIT', '請稍後再傳送');
+    let event;
+    if (data.kind === 'emoji') {
+      if (typeof data.emoji !== 'string' || !ROOM_EMOJIS.includes(data.emoji))
+        throw new HttpError(400, 'INVALID_EMOJI', '請選擇選單中的 emoji');
+      event = {
+        id: randomBytes(8).toString('hex'),
+        kind: 'emoji',
+        playerId,
+        name: user.display_name,
+        emoji: data.emoji,
+        at: now,
+      };
+    } else if (data.kind === 'expression') {
+      const saved = user.appearance ? JSON.parse(user.appearance) : defaults;
+      const selected = selectedImage(db, user.id, {
+        ...normalizeAppearance(saved),
+        expression: data.expression,
+      });
+      if (selected.appearance.expression !== data.expression)
+        throw new HttpError(400, 'INVALID_EXPRESSION', '這個角色沒有此表情');
+      event = {
+        id: randomBytes(8).toString('hex'),
+        kind: 'expression',
+        playerId,
+        name: user.display_name,
+        expression: data.expression,
+        label: selected.label,
+        image: characterMedia.broadcastImage(selected.url),
+        at: now,
+        ...(selected.sound
+          ? {
+              sound: {
+                ...selected.sound,
+                url: characterMedia.broadcastSound(selected.sound.url),
+              },
+            }
+          : {}),
+      };
+    } else throw new HttpError(400, 'INVALID_SOCIAL_KIND', '不支援的互動');
+    socialRate.set(rateKey, now);
+    const events = data.kind === 'expression' ? expressionEvents : barrageEvents;
+    const roomEvents = events.get(room.code) || [];
+    roomEvents.push(event);
+    if (roomEvents.length > 50) roomEvents.shift();
+    events.set(room.code, roomEvents);
+    return withSocial(room, room.view(playerId));
+  }
+
+  function runDrawStroke(room, playerId, data) {
+    if (room.type !== 'draw') throw new HttpError(400, 'WRONG_GAME', '這不是你畫我猜房間');
+    const result = room.gachaMatch.humanAction(playerId, 'stroke', () =>
+      room.addStroke(playerId, data),
+    );
+    if (!result.duplicate) publishDraw(room.code, 'stroke', result);
+    return result;
+  }
+
+  function runDrawCommand(room, playerId, data) {
+    if (room.type !== 'draw') throw new HttpError(400, 'WRONG_GAME', '這不是你畫我猜房間');
+    const result = room.canvasCommand(playerId, data);
+    publishDraw(room.code, 'reset', result);
+    return result;
+  }
+
+  function runRoomAction(room, user, playerId, data) {
+    limitRate(roomRate, 'mutation:' + user.id, 120);
+    transitions.transact(
+      room,
+      { action: 'action', source: 'player', actor: playerId, input: data },
+      () => {
+        if (room.type === 'musicquiz' && data.action === 'card-frame')
+          achievementStore.assertFrame(user.id, data.frameId);
+        room.gachaMatch.humanAction(playerId, data.action, () => {
+          if (room.type === 'thunder' || !room.type)
+            room.humanAct(playerId, data.action, room.type === 'thunder' ? data : data.amount);
+          else room.act(playerId, data.action, data);
+        });
+      },
+    );
+    return withSocial(room, room.view(playerId));
+  }
+
+  const roomWs = createRoomWs({
+    publicUrl: config.publicUrl,
+    authenticate: (req) => auth.sessionFrom(req),
+    rateLimitUpgrade: (user) => limitRate(roomRate, 'room-ws:' + user.id, 60),
+    resolvePingTarget: (_req, user, code) => {
+      if (code === '__LOBBY__') {
+        if (!lobby.mediaAudience(user.id))
+          throw new HttpError(403, 'LOBBY_PRESENCE_REQUIRED', '請先進入大廳');
+        lobbyPingRoom.players = lobby.view(user).visitors;
+        return { code, room: lobbyPingRoom, playerId: user.id, pingLobby: true };
+      }
+      const room = rooms.get(code);
+      if (!room) return null;
+      const seat = resumeSeat(room, user);
+      return { code, room, playerId: seat.id, pingLobby: false };
+    },
+    subscribePing: (room, client) => runtime.pings.subscribe(room, client),
+    pingContext: (room) => runtime.pings.context(room),
+    postPing: ({ user, room, playerId, pingLobby, data }) =>
+      postRoomPing(room, user, playerId, data, pingLobby),
+    resolveRoomTarget: (_req, user, code) => {
+      if (code === '__LOBBY__') return null;
+      const room = rooms.get(code);
+      if (!room) return null;
+      const seat = resumeSeat(room, user);
+      return { code, room, playerId: seat.id };
+    },
+    subscribeRoom: (room, opts) => stateStream.subscribeSocket(room, opts),
+    subscribeDraw: (code, entry) => {
+      const subscribers = drawStreams.get(code) || new Set();
+      if (
+        subscribers.size >= 64 ||
+        [...subscribers].filter((item) => item.userId === entry.userId).length >= 3
+      )
+        return () => {};
+      subscribers.add(entry);
+      drawStreams.set(code, subscribers);
+      return () => {
+        subscribers.delete(entry);
+        if (!subscribers.size && drawStreams.get(code) === subscribers) drawStreams.delete(code);
+      };
+    },
+    handleRoomRequest: ({ user, code, route, data }) => {
+      expireRooms();
+      const room = rooms.get(code);
+      if (!room) throw new HttpError(404, 'ROOM_NOT_FOUND', '找不到房間，請確認房號');
+      reconcileWatch(room);
+      const seat = resumeSeat(room, user);
+      if (
+        ['action', 'draw/stroke', 'draw/command', 'telephone/draft', 'bluff/caption'].includes(
+          route,
+        )
+      ) {
+        assertGameContext(room, data, (room.gameRevision || 0) > 0);
+      }
+      let result;
+      if (route === 'room-space') {
+        result = runRoomSpace(room, user, seat.id, data);
+      } else if (route === 'social') {
+        result = runRoomSocial(room, user, seat.id, data);
+      } else if (route === 'pings') {
+        result = postRoomPing(room, user, seat.id, data, false);
+        return result;
+      } else if (route === 'draw/stroke') {
+        result = runDrawStroke(room, seat.id, data);
+      } else if (route === 'draw/command') {
+        result = runDrawCommand(room, seat.id, data);
+      } else if (route === 'telephone/draft') {
+        if (room.type !== 'telephone') throw new HttpError(400, 'WRONG_GAME', '這不是傳情畫意房間');
+        limitRate(roomRate, 'telephone-draft:' + user.id, 120);
+        room.saveDraft(seat.id, data);
+        result = withSocial(room, room.view(seat.id));
+      } else if (route === 'bluff/caption') {
+        if (room.type !== 'bluff') throw new HttpError(400, 'WRONG_GAME', '這不是瞎掰王房間');
+        limitRate(roomRate, 'bluff-caption:' + user.id, 150);
+        room.caption(seat.id, data);
+        result = withSocial(room, room.view(seat.id));
+      } else if (route === 'action') {
+        result = runRoomAction(room, user, seat.id, data);
+      } else {
+        throw new HttpError(404, 'WS_ROUTE_UNSUPPORTED', '不支援的即時操作');
+      }
+      stateStream.notify(room);
+      return result;
+    },
+  });
+  acquired.push(() => roomWs.close());
   const gachaAnnouncements = require('./gacha/announcements').createGachaAnnouncements(
     (entry) => !!auth.sessionFrom(entry.req),
   );
@@ -2489,29 +2735,7 @@ function initializeApp(config, dataLock, acquired) {
           limitRate(roomRate, 'create:' + user.id, 20);
           limitRate(roomRate, 'create-ip:' + clientKey(req), 60);
           if (rooms.size >= maxRooms) throw Error('房間數已達上限');
-          if (
-            ![
-              'poker',
-              'thunder',
-              'majority',
-              'gift',
-              'draw',
-              'trpg',
-              'coc',
-              'telephone',
-              'musicquiz',
-              'minimal',
-              'bluff',
-              'decrypto',
-              'codenames',
-              'quacks',
-              'ceo',
-              'second-wind',
-              'lounge',
-              'brainwave',
-              'drama-bar',
-            ].includes(data.type)
-          )
+          if (!Object.hasOwn(roomClasses, data.type))
             throw new HttpError(400, 'INVALID_GAME', '不支援的遊戲');
           const draw = data.type === 'draw';
           if (draw && data.topic !== undefined && !validTopic(data.topic))
@@ -2842,8 +3066,17 @@ function initializeApp(config, dataLock, acquired) {
           )
             throw new HttpError(400, 'GAME_NOT_ENABLED', '機密代號需要啟用新版前端');
           limitRate(roomRate, 'mutation:' + user.id, 120);
-          if (data.targetType === 'brainwave' && !frontend)
+          if ((data.targetType === 'brainwave' || data.targetType === 'drama-bar') && !frontend)
             throw new HttpError(400, 'GAME_NOT_ENABLED', '此遊戲需要新版遊戲介面');
+          if (data.targetType === 'ceo' && !(config.ceoEnabled ?? config.frontendEnabled === true))
+            throw new HttpError(400, 'GAME_NOT_ENABLED', 'CEO 仍在開發，尚未開放切換');
+          if (
+            data.targetType === 'second-wind' &&
+            !(config.secondWindEnabled ?? config.frontendEnabled === true)
+          )
+            throw new HttpError(400, 'GAME_NOT_ENABLED', '運動員尚未啟用');
+          if (data.targetType === 'coc' && config.cocAdventureEnabled === false)
+            throw new HttpError(400, 'GAME_NOT_ENABLED', '克蘇魯的呼喚尚未啟用');
           const next = switchGame(room, p.id, data.targetType, roomClasses, data.targetDrawMode);
           if (next !== room) {
             equipRoomProviders(next);
@@ -2876,20 +3109,11 @@ function initializeApp(config, dataLock, acquired) {
         }
         if (url.pathname === '/api/room-space') {
           if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '不支援的請求');
-          limitRate(roomRate, 'room-space:' + user.id, 360);
-          const entrance = entranceAllowed(user, data.entrance) ? data.entrance : 'classic';
-          roomSpace.move(
-            room,
-            p.id,
-            data,
-            require('./profiles/settings').getAttackSettings(db, user.id)[data.slot || 'q'],
-            entrance,
-          );
-          return send(withSocial(room, room.view(p.id)));
+          return send(runRoomSpace(room, user, p.id, data));
         }
         if (url.pathname === '/api/pings') {
           if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '不支援的請求');
-          return send(runtime.pings.post(room, p.id, user.display_name, data));
+          return send(postRoomPing(room, user, p.id, data, pingLobby));
         }
         if (url.pathname === '/api/pings/events' && req.method === 'GET') {
           const valid = () => {
@@ -3350,7 +3574,6 @@ function initializeApp(config, dataLock, acquired) {
             };
           } else throw new HttpError(400, 'INVALID_SOCIAL_KIND', '不支援的互動');
           socialRate.set(rateKey, now);
-          if (event.kind === 'emoji') chat.record(room.code, event);
           const events = data.kind === 'expression' ? expressionEvents : barrageEvents;
           const roomEvents = events.get(room.code) || [];
           roomEvents.push(event);
@@ -4024,7 +4247,8 @@ function initializeApp(config, dataLock, acquired) {
     res.end(JSON.stringify({ code: 'RESTARTING', error: '伺服器更新中，請稍候再試' }));
   });
   server.on('upgrade', (req, socket, head) => {
-    if (!lobbyWs.handleUpgrade(req, socket, head)) socket.destroy();
+    if (!lobbyWs.handleUpgrade(req, socket, head) && !roomWs.handleUpgrade(req, socket, head))
+      socket.destroy();
   });
   server.headersTimeout = 10000;
   server.requestTimeout = 30000;

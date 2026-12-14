@@ -50,7 +50,45 @@ body.scene-ui-hidden {
 .lobby-scene-npc-tools {
   display: flex;
   align-items: center;
-  gap: var(--stitch-space-8);
+  gap: 0;
+}
+.lobby-scene-npc-tools .vue-button {
+  flex: 0 0 auto;
+  min-block-size: 2.25rem;
+  block-size: 2.25rem;
+  white-space: nowrap;
+}
+.lobby-scene-npc-tray {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--stitch-space-4);
+  max-inline-size: 0;
+  margin-inline-end: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    max-inline-size 0.22s ease,
+    margin-inline-end 0.22s ease,
+    opacity 0.18s ease;
+}
+.lobby-scene-npc:focus-within .lobby-scene-npc-tray,
+.lobby-scene-npc.is-open .lobby-scene-npc-tray {
+  max-inline-size: 32rem;
+  margin-inline-end: var(--stitch-space-8);
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lobby-scene-npc:hover .lobby-scene-npc-tray {
+    max-inline-size: 32rem;
+    margin-inline-end: var(--stitch-space-8);
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 body.scene-ui-hidden .lobby-scene-stats,
 body.scene-ui-hidden .lobby-scene-npc {

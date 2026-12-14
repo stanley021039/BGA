@@ -323,7 +323,6 @@ class GiftRoom {
       recipients.map((recipient) => [recipient, assignments[recipient]]),
     );
     this.achievementUnits.current?.gave.add(id);
-    this.event('give', `${this.player(id).name} 已選好禮物`);
     if (this.readyToReveal()) this.reveal();
   }
   wish(id, ranking) {
@@ -342,7 +341,6 @@ class GiftRoom {
       throw Error('請為四件不同禮物標記最想要、想要、還可以與不想要');
     this.rankings[id] = Object.fromEntries(keys.map((key) => [key, ranking[key]]));
     this.achievementUnits.current?.wished.add(id);
-    this.event('wish', `${this.player(id).name} 已標記喜好`);
     if (this.readyToReveal()) this.reveal();
   }
   reveal() {
@@ -376,7 +374,6 @@ class GiftRoom {
     const current = this.delivery.order[this.delivery.index];
     if (id !== current) throw Error('只有目前的收禮者可以確認');
     if (recipientId !== current) throw Error('這份禮物已確認，請重新整理');
-    this.event('accept', `${this.player(id).name} 已收到禮物`);
     this.delivery.index++;
     if (this.delivery.index < this.delivery.order.length) return;
     this.finishDelivery();

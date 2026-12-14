@@ -2,7 +2,6 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useRoomStore } from './room';
 import { usePreferencesStore } from './preferences';
-import { mergeChatTimeline, readActionFeedback } from '../services/action-feedback';
 import { readChatReceipt } from '../contracts/social';
 import type { ChatMessage, ChatReceipt } from '../contracts/social';
 
@@ -28,27 +27,7 @@ export const useChatStore = defineStore('chat', () => {
     return `${room.scope}:${room.code}:${room.snapshot.me}:${instance}`;
   });
   const enabled = computed(() => !!context.value && !identityChanged.value);
-  const messages = computed(() =>
-    mergeChatTimeline(received.value, enabled.value ? room.snapshot?.actionFeedback : undefined),
-  );
-  let feedbackContext = '',
-    feedbackSeen = new Set<string>();
-  watch(
-    () => [context.value, room.snapshot?.actionFeedback] as const,
-    () => {
-      const key = context.value || '',
-        events = readActionFeedback(room.snapshot?.actionFeedback);
-      if (key === feedbackContext && key && !visible.value) {
-        unread.value = Math.min(
-          50,
-          unread.value + events.filter((event) => !feedbackSeen.has(event.id)).length,
-        );
-      }
-      feedbackContext = key;
-      feedbackSeen = new Set(events.map((event) => event.id));
-    },
-    { immediate: true, flush: 'sync' },
-  );
+  const messages = computed(() => received.value);
   let generation = 0,
     pollEpoch = 0,
     disposed = false,

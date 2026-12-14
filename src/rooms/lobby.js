@@ -759,14 +759,21 @@ function createLobby(
       )
         throw new HttpError(503, 'LOBBY_FULL', '大廳目前已滿');
       const seed = [...user.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      // Arrive in the open gutters beside the three-card game carousel.
+      // Arrive at the central Style-C Spawn Plaza (45%, 48.18%) with subtle scatter.
       const x =
           arenaOptions.training && !sceneBots.has(user.id)
             ? 72
-            : seed % 2
-              ? 67 + (seed % 3) * 2
-              : 4 + (seed % 3) * 3,
-        y = arenaOptions.training && !sceneBots.has(user.id) ? 70 : 40 + (seed % 4) * 10;
+            : expanded
+              ? seed % 2
+                ? 67 + (seed % 3) * 2
+                : 12 + (seed % 3) * 3
+              : Number((45 + ((seed % 5) - 2) * 1.1).toFixed(2)),
+        y =
+          arenaOptions.training && !sceneBots.has(user.id)
+            ? 70
+            : expanded
+              ? 40 + (seed % 4) * 10
+              : Number((48.18 + ((Math.floor(seed / 5) % 3) - 1) * 1.1).toFixed(2));
       visitor = {
         id: user.id,
         x,

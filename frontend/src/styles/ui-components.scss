@@ -243,3 +243,25 @@
     white-space: nowrap;
   }
 }
+
+.ui-control-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  max-inline-size: min(22.5rem, calc(100vw - var(--stitch-space-16)));
+  padding: var(--stitch-space-8) var(--stitch-space-12);
+  border: var(--stitch-border);
+  border-radius: var(--stitch-radius-control);
+  background: var(--stitch-ink);
+  color: var(--stitch-surface);
+  box-shadow: var(--stitch-shadow-panel);
+  font-size: var(--stitch-text-hint);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 1000;
+}
+.ui-control-tooltip[hidden] {
+  display: none;
+}

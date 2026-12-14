@@ -323,3 +323,15 @@
     }
   }
 }
+
+.vue-page.vue-studio-page {
+  .resource-compose-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--stitch-space-12);
+  }
+  .resource-compose-bar[data-open='false'] + .studio-sidebar {
+    display: none;
+  }
+}

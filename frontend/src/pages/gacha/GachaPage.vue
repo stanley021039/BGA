@@ -649,7 +649,6 @@ const newCount = computed(() =>
           ><RewardCurrencyIcon kind="fragment" :size="20" /> 共用碎片
           {{ number(store.state?.wallet.fragments || 0) }}</UiBadge
         >
-        <UiLink href="/" label="返回大廳" icon="previous" />
       </div>
     </div>
     <UiTabs
@@ -709,38 +708,41 @@ const newCount = computed(() =>
             </UiField>
           </div>
         </UiPanel>
-        <UiPanel title="聖潔石來源" density="compact">
-          <UiList>
-            <UiListRow
-              ><span class="gacha-income"
-                ><span>每日登入</span><strong>{{ number(economy.dailyCoins) }} 石</strong></span
-              ></UiListRow
-            >
-            <UiListRow
-              ><span class="gacha-income"
-                ><span>有效對局</span><strong>{{ number(economy.matchCoins) }} 石</strong></span
-              ></UiListRow
-            >
-            <UiListRow
-              ><span class="gacha-income"
-                ><span>勝者額外</span>
-                <strong>{{ number(economy.winnerCoins) }} 石</strong>
-                <span class="gacha-income-streak"
-                  >連勝每次 +{{ number(economy.streakCoins) }} 石</span
-                ></span
-              ></UiListRow
-            >
-          </UiList>
-          <div class="gacha-income-notes gacha-note">
-            <div>
-              <p>每 {{ economy.dailyLoginBonuses.length }} 次登入一輪</p>
-              <ul>
-                <li v-for="bonus in loginBonuses" :key="bonus">{{ bonus }} 石</li>
-              </ul>
+        <details class="gacha-income-details">
+          <summary>聖潔石來源與獎勵規則</summary>
+          <div class="gacha-income-body">
+            <UiList>
+              <UiListRow
+                ><span class="gacha-income"
+                  ><span>每日登入</span><strong>{{ number(economy.dailyCoins) }} 石</strong></span
+                ></UiListRow
+              >
+              <UiListRow
+                ><span class="gacha-income"
+                  ><span>有效對局</span><strong>{{ number(economy.matchCoins) }} 石</strong></span
+                ></UiListRow
+              >
+              <UiListRow
+                ><span class="gacha-income"
+                  ><span>勝者額外</span>
+                  <strong>{{ number(economy.winnerCoins) }} 石</strong>
+                  <span class="gacha-income-streak"
+                    >連勝每次 +{{ number(economy.streakCoins) }} 石</span
+                  ></span
+                ></UiListRow
+              >
+            </UiList>
+            <div class="gacha-income-notes gacha-note">
+              <div>
+                <p>每 {{ economy.dailyLoginBonuses.length }} 次登入一輪</p>
+                <ul>
+                  <li v-for="bonus in loginBonuses" :key="bonus">{{ bonus }} 石</li>
+                </ul>
+              </div>
+              <p>有效對局須至少兩位真人完賽，並有實際操作。</p>
             </div>
-            <p>有效對局須至少兩位真人完賽，並有實際操作。</p>
           </div>
-        </UiPanel>
+        </details>
       </aside>
       <section
         :id="'gacha-panel-' + tab"
@@ -765,20 +767,6 @@ const newCount = computed(() =>
             <div class="gacha-draw-controls">
               <UiCheckbox v-model="skip" variant="prominent" label="略過抽卡演出" />
               <UiCheckbox v-model="openSpectate" variant="prominent" label="開放觀看" />
-              <div class="gacha-mobile-rules gacha-income-notes gacha-note">
-                <p
-                  >每日登入 +{{ number(economy.dailyCoins) }} 聖潔石。每
-                  {{ economy.dailyLoginBonuses.length }} 次登入一輪，{{
-                    loginBonuses.join('、')
-                  }}。</p
-                >
-                <p
-                  >有效對局 +{{ economy.matchCoins }} 石，勝者再 +{{
-                    economy.winnerCoins
-                  }}
-                  石。須至少兩位真人完賽，並有實際操作。</p
-                >
-              </div>
               <p>距下次加成 {{ untilBonus }} 抽</p>
               <GachaNextBonusNotice :pool="poolInfo" />
               <div class="gacha-buttons">
@@ -836,9 +824,6 @@ const newCount = computed(() =>
                   @click="draw(1, pool, true)"
                 />
               </div>
-              <div class="gacha-buttons"
-                ><UiButton label="查看本池機率" icon="help" @click="tab = 'odds'"
-              /></div>
               <p v-if="(store.state.rewardTickets ?? 0) > 0" class="gacha-note"
                 >抽卡券 {{ store.state.rewardTickets }} 張 · 每抽使用 1 張</p
               >
@@ -849,13 +834,6 @@ const newCount = computed(() =>
               >
             </div>
           </UiPanel>
-          <UiPanel title="收藏與兌換"
-            ><div class="gacha-buttons"
-              ><UiButton label="碎片指定兌換" icon="gift" @click="tab = 'exchange'" /><UiLink
-                href="/profile"
-                label="形象設定"
-                icon="emoji" /><UiLink href="/collection" label="收藏庫" icon="cards" /></div
-          ></UiPanel>
         </template>
         <template v-else-if="tab === 'exchange'">
           <UiPanel title="碎片指定兌換" description="可兌換尚未持有的獎品。">
@@ -905,8 +883,8 @@ const newCount = computed(() =>
           <div class="gacha-buttons"
             ><UiBadge v-for="r in rarityOdds" :key="r.id" :tone="rarityTone[r.id]"
               >{{ r.label }} {{ r.chance }}</UiBadge
-            ><UiButton label="更新機率" icon="refresh" :pending="store.loading" @click="store.load"
-          /></div>
+            ></div
+          >
           <template v-if="bonusTotal && poolInfo?.bonusWeights">
             <p>加成抽取・距下次加成 {{ untilBonus }} 抽</p>
             <div class="gacha-buttons">
@@ -915,53 +893,59 @@ const newCount = computed(() =>
               </UiBadge>
             </div>
           </template>
-          <UiPanel v-if="session.user?.role === 'admin' && pool !== 'all'" title="管理員權重設定">
-            <UiNotice :message="store.oddsMessage" :notice-key="store.oddsNotice" persistent />
-            <template v-if="store.adminOdds">
-              <form
-                class="gacha-odds-form"
-                @submit.prevent="weightsValid && store.saveOdds({ ...weights })"
-              >
-                <div class="gacha-odds-fields"
-                  ><UiField
-                    v-for="r in rarities"
-                    :key="r.id"
-                    v-model.number="weights[r.id]"
-                    :label="r.label + '總權重'"
-                    type="number"
-                    min="1"
-                    max="1000000"
-                    step="1"
-                    required
-                    :disabled="store.oddsPending"
-                    hint="1～1,000,000 整數"
-                /></div>
-                <p
-                  >此卡池儲存後：{{
-                    proposedOdds.map((r) => r.label + ' ' + r.chance).join('／')
-                  }}</p
+          <details
+            v-if="session.user?.role === 'admin' && pool !== 'all'"
+            class="gacha-admin-details"
+          >
+            <summary>管理員權重設定</summary>
+            <div class="gacha-admin-body">
+              <UiNotice :message="store.oddsMessage" :notice-key="store.oddsNotice" persistent />
+              <template v-if="store.adminOdds">
+                <form
+                  class="gacha-odds-form"
+                  @submit.prevent="weightsValid && store.saveOdds({ ...weights })"
                 >
-                <div class="gacha-buttons"
-                  ><UiButton
-                    label="重新讀取權重"
-                    icon="refresh"
-                    :disabled="store.oddsPending"
-                    @click="store.loadOdds" /><UiButton
-                    label="儲存權重"
-                    type="submit"
-                    variant="primary"
-                    :pending="store.oddsPending"
-                    :disabled="!weightsValid || store.pending"
-                /></div>
-              </form>
-            </template>
-            <UiButton
-              v-else
-              label="讀取管理設定"
-              :pending="store.oddsPending"
-              @click="store.loadOdds"
-            />
-          </UiPanel>
+                  <div class="gacha-odds-fields"
+                    ><UiField
+                      v-for="r in rarities"
+                      :key="r.id"
+                      v-model.number="weights[r.id]"
+                      :label="r.label + '總權重'"
+                      type="number"
+                      min="1"
+                      max="1000000"
+                      step="1"
+                      required
+                      :disabled="store.oddsPending"
+                      hint="1～1,000,000 整數"
+                  /></div>
+                  <p
+                    >此卡池儲存後：{{
+                      proposedOdds.map((r) => r.label + ' ' + r.chance).join('／')
+                    }}</p
+                  >
+                  <div class="gacha-buttons"
+                    ><UiButton
+                      label="重新讀取權重"
+                      icon="refresh"
+                      :disabled="store.oddsPending"
+                      @click="store.loadOdds" /><UiButton
+                      label="儲存權重"
+                      type="submit"
+                      variant="primary"
+                      :pending="store.oddsPending"
+                      :disabled="!weightsValid || store.pending"
+                  /></div>
+                </form>
+              </template>
+              <UiButton
+                v-else
+                label="讀取管理設定"
+                :pending="store.oddsPending"
+                @click="store.loadOdds"
+              />
+            </div>
+          </details>
           <UiList>
             <UiListRow v-for="group in oddsGroups" :key="group.key">
               <div class="gacha-item-versions">
@@ -1544,9 +1528,6 @@ const newCount = computed(() =>
   .gacha-pool-mobile {
     display: grid;
   }
-  .gacha-pools > .ui-panel:nth-child(2) {
-    display: none;
-  }
   .gacha-wallet {
     gap: var(--stitch-space-8);
   }
@@ -1554,14 +1535,29 @@ const newCount = computed(() =>
     flex: 1 1 auto;
   }
 }
+.gacha-income-details,
+.gacha-admin-details {
+  border: var(--stitch-border);
+  border-radius: var(--stitch-radius-panel);
+  background: var(--stitch-surface);
+  padding: var(--stitch-space-12) var(--stitch-space-16);
+}
+.gacha-income-details > summary,
+.gacha-admin-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--stitch-ink);
+  font-size: var(--stitch-text-hint);
+}
+.gacha-income-body,
+.gacha-admin-body {
+  display: grid;
+  gap: var(--stitch-gap-controls);
+  margin-block-start: var(--stitch-space-12);
+}
 @media (prefers-reduced-motion: reduce) {
   .gacha-animation :deep(svg) {
     animation: none;
-  }
-}
-@media (max-width: 800px) {
-  .gacha-mobile-rules {
-    display: grid;
   }
 }
 </style>

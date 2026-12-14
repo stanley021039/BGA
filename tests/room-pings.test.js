@@ -533,3 +533,152 @@ test('all ten native ping symbols have distinct colors independent of their whee
   assert.equal(new Set(Object.values(model.colors)).size, 10);
   for (const type of Object.keys(model.types)) assert.match(model.colors[type], /^#[a-f0-9]{6}$/i);
 });
+
+test('shared custom ping sound reaches all room members and grants playback access', async (t) => {
+  const { appFixture } = require('./helpers/app-fixture.cjs');
+  const { createAuth } = require('../src/auth');
+  const { openDatabase } = require('../src/db');
+  const { setExpressionSound } = require('../src/profiles/sounds');
+  const { randomUUID } = require('node:crypto');
+
+  const f = await appFixture(t, {
+    seed: (db) => createAuth(db).bootstrap('ping_host', 'synthetic-password'),
+  });
+  const call = async (cookie, route, body, expected = 200) => {
+    const res = await fetch(f.base + '/api/' + route, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cookie ? { Cookie: cookie } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = await res.json();
+    assert.equal(res.status, expected, route + ' ' + JSON.stringify(data));
+    return { data, cookie: res.headers.get('set-cookie')?.split(';')[0] || cookie };
+  };
+
+  const hostLogin = await call(null, 'auth/login', {
+    username: 'ping_host',
+    password: 'synthetic-password',
+  });
+  const invite = (await call(hostLogin.cookie, 'admin/invites', {})).data.code;
+  const peerReg = await call(null, 'auth/register', {
+    username: 'ping_peer',
+    password: 'synthetic-password',
+    confirmPassword: 'synthetic-password',
+    invite,
+  });
+
+  // Create a private custom character sound owned by ping_host
+  const db = openDatabase(f.config.dbFile);
+  let soundUrl;
+  try {
+    const hostRow = db.prepare('SELECT id FROM users WHERE username=?').get('ping_host');
+    const charId = randomUUID();
+    db.prepare(
+      'INSERT INTO player_characters(id,owner_id,name,shared,created_at) VALUES(?,?,?,0,?)',
+    ).run(charId, hostRow.id, 'PingVoice', new Date().toISOString());
+    for (const expr of ['neutral', 'happy'])
+      db.prepare(
+        'INSERT INTO character_images(character_id,expression,mime,bytes) VALUES(?,?,?,?)',
+      ).run(charId, expr, 'image/png', Buffer.from('synthetic-image'));
+    const samples = 240;
+    const wav = Buffer.alloc(44 + samples * 2);
+    wav.write('RIFF', 0);
+    wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write('WAVEfmt ', 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(24000, 24);
+    wav.writeUInt32LE(48000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write('data', 36);
+    wav.writeUInt32LE(samples * 2, 40);
+    soundUrl = setExpressionSound(db, hostRow.id, charId, 'happy', {
+      base64: wav.toString('base64'),
+    }).url;
+  } finally {
+    db.close();
+  }
+
+  // Assign custom sound to ping type "ping"
+  const currentSettings = (await call(hostLogin.cookie, 'profile/settings')).data;
+  await call(hostLogin.cookie, 'profile/settings', {
+    ...currentSettings,
+    pings: { ...(currentSettings.pings || {}), ping: { sound: { url: soundUrl } } },
+  });
+
+  // Create room and have peer join
+  const { code } = (await call(hostLogin.cookie, 'create', { type: 'poker' })).data;
+  await call(peerReg.cookie, 'join', { code });
+
+  // Open SSE stream for peer
+  const abort = new AbortController();
+  t.after(() => abort.abort());
+  const sseRes = await fetch(f.base + '/api/pings/events?code=' + code, {
+    headers: { Cookie: peerReg.cookie },
+    signal: abort.signal,
+  });
+  assert.equal(sseRes.status, 200);
+  const reader = sseRes.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  const readEvent = async () => {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const idx = buf.indexOf('\n\n');
+      if (idx !== -1) {
+        const frame = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        const eventLine = frame.split('\n').find((l) => l.startsWith('event:'));
+        const dataLine = frame.split('\n').find((l) => l.startsWith('data:'));
+        if (dataLine)
+          return {
+            kind: eventLine ? eventLine.slice(6).trim() : '',
+            payload: JSON.parse(dataLine.slice(5).trim()),
+          };
+      }
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+    }
+    throw new Error('Timed out waiting for ping SSE event');
+  };
+
+  // Wait for initial ready event
+  const ready = await readEvent();
+  assert.equal(ready.kind, 'ready');
+
+  const state = (await call(hostLogin.cookie, 'state?code=' + code)).data;
+  // Host posts a ping
+  const posted = (
+    await call(hostLogin.cookie, 'pings', {
+      code,
+      ...state.pingContext,
+      requestId: randomUUID(),
+      type: 'ping',
+      target: { kind: 'element', key: 'player:' + state.me, x: 0.5, y: 0.5 },
+    })
+  ).data;
+  assert.ok(posted.event.sound?.url?.startsWith(soundUrl), 'receipt includes signed custom sound');
+
+  // Peer receives the event over SSE with sender custom sound
+  const received = await readEvent();
+  assert.equal(received.kind, 'ping');
+  const pingEvent = received.payload.event || received.payload;
+  assert.ok(
+    pingEvent.sound?.url?.startsWith(soundUrl),
+    'peer receives sender custom sound URL over SSE: ' + JSON.stringify(received.payload),
+  );
+
+  // Peer can actually fetch the private custom sound audio bytes (HTTP 200)
+  const audioRes = await fetch(f.base + pingEvent.sound.url, {
+    headers: { Cookie: peerReg.cookie },
+  });
+  assert.equal(audioRes.status, 200, 'peer granted playback access to sender private custom sound');
+  assert.ok((await audioRes.arrayBuffer()).byteLength > 44);
+  abort.abort();
+});

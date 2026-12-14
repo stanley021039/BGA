@@ -134,7 +134,6 @@ class VoicePartyRoom extends PartyRoom {
     if (mine.length >= this.guessLimit || mine.some((entry) => entry.option === option))
       fail('GUESS_UNAVAILABLE', '已選過此選項，或已達出牌上限');
     this.guesses.push({ id: player.id, option });
-    this.event('guess', player.name + ' 已提交');
     this.afterGuess();
   }
   afterGuess() {}

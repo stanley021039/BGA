@@ -26,7 +26,7 @@ function status(player: RoomPlayer) {
           >{{ [...player.name][0] || '？' }}</span
         >
       </template>
-      <template #identity><span class="vue-race-lesson-local">本機教學</span></template>
+      <template #identity><span class="vue-race-lesson-local">練習模式</span></template>
       <template #metric="{ player }"
         ><RaceCrewDice
           v-if="crew(player)"

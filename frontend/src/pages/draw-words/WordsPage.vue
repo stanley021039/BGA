@@ -8,6 +8,7 @@ import StatusSlot from '../../components/StatusSlot.vue';
 import UiButton from '../../components/UiButton.vue';
 const store = useWordsStore();
 const { pending, message, failed, run } = useMutation();
+const composeOpen = ref(false);
 const query = ref(''),
   topic = ref(''),
   source = ref('all'),
@@ -47,6 +48,20 @@ onMounted(() => void store.load());
 </script>
 
 <template>
+  <div class="library-intro"
+    ><span class="eyebrow">THE WORD BANK</span><h1>你畫我猜題庫</h1
+    ><p>投稿會加入好友題庫；揭曉前，只有畫者看得到題目與別名。</p></div
+  >
+  <div class="resource-compose-bar" :data-open="composeOpen">
+    <UiButton
+      :variant="composeOpen ? 'ghost' : 'primary'"
+      :icon="composeOpen ? 'close' : 'add'"
+      :label="composeOpen ? '收起投稿表單' : '投稿新題目'"
+      :aria-expanded="composeOpen"
+      @click="composeOpen = !composeOpen"
+    />
+    <StatusSlot v-if="!composeOpen" class="resource-status" :message="message" :error="failed" />
+  </div>
   <section class="card resource-compose vue-stitch-panel"
     ><span class="eyebrow">ADD A WORD</span><h1>留一個畫得出來的題目。</h1
     ><p>投稿會加入題庫。揭曉前，只有畫者看得到題目與別名。</p>

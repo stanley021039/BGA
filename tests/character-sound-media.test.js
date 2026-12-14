@@ -60,6 +60,7 @@ function setup(t) {
     members = new Set([owner, viewer, outsider, wearer]),
     audience = { id: 'room:a', userIds: members, expressions: events };
   const audiences = new Map([
+    [owner, [audience]],
     [viewer, [audience]],
     [outsider, [audience]],
   ]);
@@ -267,4 +268,17 @@ test('private lobby sound fetches do not enter or extend presence and require ac
     present.map((user) => user.id),
     [owner],
   );
+});
+
+test('rememberPingSound grants room viewers temporary read access to sender custom ping sound', (t) => {
+  const { access, clip, setTime } = setup(t);
+  const url = access.broadcastSound(clip.url);
+  assert.ok(url && USER_SOUND_PATH.test(url.split('?')[0]));
+  assert.equal(access.sound(viewer, url), null, 'private sound denied before ping broadcast');
+  access.rememberPingSound('room:a', owner, url, 1000, 15000);
+  const granted = access.sound(viewer, url);
+  assert.ok(granted && granted.bytes.length > 44, 'room viewer can read sender custom ping sound');
+  assert.equal(access.sound(wearer, url), null, 'user outside audience still denied');
+  setTime(17000);
+  assert.equal(access.sound(viewer, url), null, 'ping sound grant expires after TTL');
 });

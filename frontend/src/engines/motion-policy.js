@@ -171,7 +171,7 @@ let MotionPolicy;
         // Event timestamps and snapshot time share the server clock, unlike the client clock.
         const eventNow = Number.isFinite(state.serverNow) ? state.serverNow : Date.now();
         for (const item of state.barrages || []) {
-          if (!gate.take(item.id, live) || !prefs.barrages || eventNow - item.at >= 8000) continue;
+          if (!gate.take(item.id, live) || !prefs.barrages || eventNow - item.at >= 13000) continue;
           // Do not queue overflow: older messages should not cover a later decision.
           let lane = 0;
           while (lanes.has(lane) && lane < 4) lane++;
@@ -205,7 +205,7 @@ let MotionPolicy;
             continue;
           }
           entry.remove = typeof remove === 'function' ? remove : null;
-          entry.timer = setTimeout(finish, moving ? 8000 : 5000);
+          entry.timer = setTimeout(finish, moving ? 13000 : 5000);
         }
       },
       disconnect() {

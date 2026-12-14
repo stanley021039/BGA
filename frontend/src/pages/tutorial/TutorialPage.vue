@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
     />
     <UiNotice
       v-if="type === 'coc'"
-      message="單人教學沿用正式規則。主持文字是範例，不使用 AI 或 API 額度。"
+      message="單人練習模式，主持文字為示範範例，不消耗 AI 額度。"
       persistent
     />
     <UiNotice

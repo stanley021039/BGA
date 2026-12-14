@@ -211,17 +211,29 @@ watch(
     }
   },
 );
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleAutoSave() {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  if (!dirty.value) {
+    saveMessage.value = '已自動套用，遊戲座位會同步更新。';
+    saveFailed.value = false;
+    return;
+  }
+  saveMessage.value = '正在自動套用…';
+  saveFailed.value = false;
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    if (dirty.value) void save();
+    else saveMessage.value = '已自動套用，遊戲座位會同步更新。';
+  }, 240);
+}
 function chooseCharacter(id: string) {
   appearance.value = { version: 5, characterId: id, expression: 'neutral' };
-  saveMessage.value = '已選擇角色，按「保存角色」才會套用。';
-  saveFailed.value = false;
-  noticeKeys.save++;
+  scheduleAutoSave();
 }
 function chooseExpression(expression: string) {
   if (appearance.value) appearance.value = { ...appearance.value, expression };
-  saveMessage.value = '已選擇表情，按「保存角色」才會套用。';
-  saveFailed.value = false;
-  noticeKeys.save++;
+  scheduleAutoSave();
 }
 async function save(): Promise<boolean> {
   return saveAction.run(async (request) => {
@@ -235,8 +247,11 @@ async function save(): Promise<boolean> {
     if (profile.data) profile.data = { ...profile.data, appearance: result };
     if (epoch === selectionVersion) {
       appearance.value = result;
-      saveMessage.value = '角色已保存，遊戲座位會更新。';
-    } else saveMessage.value = '角色已保存，已保留目前的選擇。';
+      saveMessage.value = '已自動套用，遊戲座位會同步更新。';
+    } else {
+      saveMessage.value = '正在套用最新選擇…';
+      scheduleAutoSave();
+    }
     window.dispatchEvent(new Event('profile-updated'));
   });
 }
@@ -269,14 +284,15 @@ async function createCharacter(): Promise<boolean> {
       await request('/api/profile/characters', { name: createName.value, ...image }),
     );
     const id = text(result.id);
-    if (!id) throw Error('伺服器未回傳新角色資料，請重新載入圖庫確認。');
+    if (!id) throw Error('建立角色失敗，請重試。');
     createName.value = '';
     createSource.value?.clear();
     ready = await profile.load();
-    if (ready && epoch === selectionVersion)
+    if (ready && epoch === selectionVersion) {
       appearance.value = { version: 5, characterId: id, expression: 'neutral' };
+      scheduleAutoSave();
+    }
     createMessage.value = '主角色已建立' + (ready ? '' : '；圖庫暫時無法更新，請重新載入後選取。');
-    saveMessage.value = '主角色已建立。可繼續新增表情；按「保存角色」後會顯示在遊戲座位。';
   });
   return completed && ready;
 }
@@ -294,7 +310,7 @@ async function addExpression(): Promise<boolean> {
       }),
     );
     const expression = text(result.expression);
-    if (!expression) throw Error('伺服器未回傳新表情資料，請重新載入圖庫確認。');
+    if (!expression) throw Error('新增表情失敗，請重試。');
     expressionName.value = '';
     expressionSource.value?.clear();
     ready = await profile.load();
@@ -453,6 +469,7 @@ onMounted(() => {
   window.addEventListener('pageshow', pageShow);
 });
 onBeforeUnmount(() => {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
   document.removeEventListener('click', interceptLink);
   window.removeEventListener('beforeunload', beforeUnload);
   window.removeEventListener('pageshow', pageShow);
@@ -512,10 +529,11 @@ onBeforeUnmount(() => {
       </section>
       <footer class="profile-preview-actions">
         <UiButton
+          v-if="saveFailed || dirty"
           id="save"
           variant="primary"
           icon="save"
-          label="保存角色"
+          :label="saveFailed ? '重試套用' : '立即套用'"
           :pending="savePending"
           :disabled="!appearance"
           @click="save"
@@ -529,7 +547,7 @@ onBeforeUnmount(() => {
         />
         <StatusSlot
           id="message"
-          :message="saveMessage"
+          :message="saveMessage || (appearance && !dirty ? '點選角色或表情即自動套用' : '')"
           :error="saveFailed"
           :notice-key="noticeKeys.save"
         />
@@ -579,30 +597,33 @@ onBeforeUnmount(() => {
                 label="移除音效"
                 :pending="soundPending"
                 @click="removeSound" /></div
-            ><form
-              id="upload-expression-sound"
-              class="expression-sound-upload"
-              :aria-busy="soundPending"
-              @submit.prevent="uploadSound"
-              ><UiFilePick
-                :ref="bindSoundField"
-                input-id="expression-sound-file"
-                label="選擇音檔"
-                accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm,.opus"
-                :current="
-                  sound
-                    ? `目前：${(sound.durationMs / 1000).toFixed(2).replace(/0$/, '')} 秒音效`
-                    : '目前：尚未設定音效'
-                "
-                :disabled="soundPending"
-                @change="chooseSound"
-              /><UiButton
-                id="save-expression-sound"
-                type="submit"
-                icon="upload"
-                label="上傳音效"
-                :pending="soundPending"
-              /><p>上限 10 秒、10 MB。可用格式依瀏覽器而定。</p></form
+            ><details class="expression-sound-drawer">
+              <summary>{{ sound ? '更換表情音效' : '上傳表情音效' }}</summary>
+              <form
+                id="upload-expression-sound"
+                class="expression-sound-upload"
+                :aria-busy="soundPending"
+                @submit.prevent="uploadSound"
+                ><UiFilePick
+                  :ref="bindSoundField"
+                  input-id="expression-sound-file"
+                  label="選擇音檔"
+                  accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm,.opus"
+                  :current="
+                    sound
+                      ? `目前：${(sound.durationMs / 1000).toFixed(2).replace(/0$/, '')} 秒音效`
+                      : '目前：尚未設定音效'
+                  "
+                  :disabled="soundPending"
+                  @change="chooseSound"
+                /><UiButton
+                  id="save-expression-sound"
+                  type="submit"
+                  icon="upload"
+                  label="上傳音效"
+                  :pending="soundPending"
+                /><p>上限 10 秒、10 MB。可用格式依瀏覽器而定。</p></form
+              > </details
             ><StatusSlot
               id="expression-sound-status"
               :message="soundMessage"

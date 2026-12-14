@@ -50,7 +50,7 @@ function selectChapter(event: Event, lesson: ReturnType<typeof useRaceLesson>) {
           lesson.feedback.value ||
           (lesson.practice.value
             ? '請依目標完成這一關。'
-            : '本機教學不會影響線上房間，計時已暫停。')
+            : '單人練習模式，不限時且不影響正式戰績。')
         "
         :error="lesson.failed.value || lesson.result.value?.ok === false"
       /><p v-if="lesson.moving.value">等待車輛移動完成…</p></div

@@ -138,9 +138,7 @@ async function clear() {
   if (blocked.value) return;
   const scope = room.scope,
     step = state.value.stepId;
-  if (
-    await confirm.value?.ask('清除這一頁的本地畫布並同步空白草稿？這個動作無法復原。', '清除畫布')
-  )
+  if (await confirm.value?.ask('要清空這張畫布嗎？這個動作無法復原。', '清除畫布'))
     if (scope === room.scope && step === state.value.stepId && !blocked.value) telephone.clear();
 }
 function input(event: Event) {
@@ -336,6 +334,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
                 composing = false;
                 input($event);
               "
+              @blur="composing = false"
             />
             <span id="telephoneGuessCount" class="vue-telephone-guess-count"
               >{{ [...telephone.text].length }}／80 字 · 已接受
@@ -360,12 +359,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
               ? '等待其他玩家出題；全員送出就開始作畫，最多等到倒數結束。'
               : '已收到你的提交。時間到才傳下一頁，現在可以看看朋友的傳遞狀態，或在聊天室聊聊天。'
           }}</p>
-          <small>其他頁面與朋友的私人草稿仍然保密。</small>
         </div>
       </section>
       <section v-else-if="state.phase === 'finished'" class="vue-telephone-review">
         <p v-if="state.interrupted" class="vue-telephone-review-notice"
-          >有人離席，本場中止；只保留已送出的頁面，不包含尚未送出的私人草稿。</p
+          >有人離席，本場中止；以下為已完成的頁面。</p
         >
         <template v-if="selected">
           <h2>{{ selected.ownerName }} 的故事</h2>
@@ -383,7 +381,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
               ><span>{{ page.kind === 'drawing' ? '畫圖' : '猜詞／情境' }}</span></header
             >
             <p v-if="page.skipped" class="vue-telephone-skipped"
-              >本頁略過{{ page.timedOut ? ' · 時間到時沒有已同步的內容' : '' }}</p
+              >本頁略過{{ page.timedOut ? ' · 逾時未作答' : '' }}</p
             >
             <template v-else>
               <TelephoneCanvas
@@ -394,7 +392,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
               />
               <p v-else class="vue-telephone-book-text">{{ page.text }}</p
               ><small v-if="page.timedOut">{{
-                page.topicFallback ? '時間到，由情境題庫補上主題。' : '時間到，採用已同步的私人草稿'
+                page.topicFallback ? '時間到，由情境題庫補上主題。' : '時間到，採用最後內容'
               }}</small>
             </template>
           </article>

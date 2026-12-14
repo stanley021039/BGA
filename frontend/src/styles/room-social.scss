@@ -451,9 +451,9 @@ body > .vue-social-popover {
 }
 
 .vue-room-barrage-layer {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 140;
   overflow: hidden;
   pointer-events: none;
 }
@@ -472,7 +472,7 @@ body > .vue-social-popover {
   font-size: 1rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
-  animation: vue-room-barrage-travel 8s linear forwards;
+  animation: vue-room-barrage-travel 13s linear forwards;
 }
 .vue-room-barrage strong {
   margin-inline-end: tokens.space(1);

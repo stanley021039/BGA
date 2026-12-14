@@ -51,21 +51,15 @@ const tool = ref<'line' | 'circle'>('line'),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null),
   input = ref<HTMLInputElement | null>(null),
   composing = ref(false);
+const guessDraft = computed({
+  get: () => editor.guess,
+  set: (v: string) => editor.saveGuess(v),
+});
 let disposed = false;
 const latest = computed(() => state.value.results.at(-1)),
   blocked = computed(() => !room.connected || room.busy || actions.pending),
   syncMessage = computed(() =>
-    editor.expired
-      ? '倒數已結束，以伺服器接受的圖形為準。'
-      : state.value.submitted
-        ? '作畫已完成，本輪不能修改。'
-        : editor.saving
-          ? '正在同步私人草稿…'
-          : editor.dirty
-            ? '有本地圖形尚未同步。'
-            : state.value.phase === 'drawing'
-              ? '目前圖形已與伺服器同步。'
-              : '',
+    editor.expired ? '時間到！' : state.value.submitted ? '已完成作畫。' : '',
   );
 watch(
   [
@@ -81,10 +75,7 @@ async function clear() {
   if (!editor.editable || editor.activeStroke) return;
   const scope = room.scope,
     id = state.value.roundId;
-  if (
-    !(await confirm.value?.ask('清除本地畫布並同步空白草稿，這個動作無法復原。', '清除幾何畫布？'))
-  )
-    return;
+  if (!(await confirm.value?.ask('要清空這張畫布嗎？這個動作無法復原。', '清除畫布？'))) return;
   if (scope === room.scope && id === state.value.roundId && editor.editable) editor.clear();
 }
 async function submit() {
@@ -101,7 +92,10 @@ async function submit() {
   await editor.submit();
 }
 async function answer() {
-  if (composing.value || blocked.value) return;
+  if (blocked.value) return;
+  if (input.value && input.value.value !== editor.guess) editor.saveGuess(input.value.value);
+  composing.value = false;
+  if (!editor.guess.trim()) return;
   const scope = room.scope,
     trigger = document.activeElement;
   await editor.answer();
@@ -114,8 +108,8 @@ async function answer() {
   )
     input.value?.focus({ preventScroll: true });
 }
-function value(event: Event) {
-  if (!composing.value) editor.saveGuess((event.target as HTMLInputElement).value);
+function syncGuess(event: Event) {
+  editor.saveGuess((event.target as HTMLInputElement).value);
 }
 function visibility() {
   if (document.hidden) confirm.value?.cancel();
@@ -160,7 +154,7 @@ onBeforeUnmount(() => {
         <p>{{
           state.phase === 'drawing'
             ? guesser || observer
-              ? '等待畫家完成，題目與私人草稿不會公開。'
+              ? '等待畫家作畫中…'
               : '僅畫家看見'
             : state.phase === 'guessing'
               ? '從少筆畫到多筆畫依序展示'
@@ -225,19 +219,18 @@ onBeforeUnmount(() => {
           @active="editor.activeStroke = $event"
       /></div>
       <p class="vue-minimal-drawing-note"
-        >直線與封閉圓，每個圖形算一筆，最多 40 筆。放開後同步私人草稿；只剩一位未完成時倒數 10
-        秒，時間到保留已同步圖形。</p
+        >只能畫直線與圓，最多 40 筆；最後一人未完成時倒數 10 秒。</p
       >
       <footer class="vue-minimal-footer vue-minimal-sync"
         ><div class="vue-minimal-sync-counts"
-          ><strong>本地 {{ editor.shapes.length }}／40 筆</strong
-          ><strong>已同步 {{ state.myShapes.length }} 筆</strong
-          ><span>完成後不可修改；空畫布視為本輪略過。</span></div
+          ><strong>{{ editor.shapes.length }}／40 筆</strong
+          ><span>完成後不可修改；空畫布視為略過。</span></div
         ><div class="vue-minimal-submit-actions"
           ><UiButton
+            v-if="editor.dirty && !editor.saving"
             variant="secondary"
             icon="refresh"
-            label="同步草稿"
+            label="重試"
             :pending="editor.saving"
             :disabled="
               !editor.drawingAllowed || editor.finishing || editor.activeStroke || !editor.dirty
@@ -270,17 +263,17 @@ onBeforeUnmount(() => {
             ><input
               id="minimalAnswer"
               ref="input"
-              :value="editor.guess"
+              v-model="guessDraft"
               maxlength="80"
               placeholder="輸入你的猜測"
               autocomplete="off"
               :disabled="blocked"
-              @input="value"
               @compositionstart="composing = true"
               @compositionend="
                 composing = false;
-                value($event);
+                syncGuess($event);
               "
+              @blur="composing = false"
               @keydown.enter="
                 (composing || $event.isComposing || $event.keyCode === 229) &&
                 $event.preventDefault()
@@ -289,7 +282,7 @@ onBeforeUnmount(() => {
               type="submit"
               icon="send"
               label="送出猜測"
-              :disabled="blocked || composing || !editor.guess.trim()" /></div
+              :disabled="blocked || !editor.guess.trim()" /></div
           ><small>每張作品猜一次。猜中畫家 +2 分、猜題者 +1 分。</small></form
         ><p v-else>等待本輪猜題者作答。</p
         ><details class="vue-minimal-order"

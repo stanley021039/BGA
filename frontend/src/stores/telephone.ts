@@ -222,7 +222,6 @@ export const useTelephoneStore = defineStore('telephone', () => {
     } catch {
       storageNotice.value = '本地草稿無法讀取，已恢復伺服器接受的內容。';
     }
-    if (dirty.value) notice.value = '已恢復本地草稿，尚未全部同步；可按同步草稿。';
   }
   function schedule() {
     if (timer || job || disposed || !automatic || !dirty.value || !allowed.value || finishing.value)
@@ -293,7 +292,7 @@ export const useTelephoneStore = defineStore('telephone', () => {
         ) {
           retry = attempt;
           if (attempt.revision === revision) automatic = false;
-          notice.value = cause instanceof Error ? cause.message : '私人草稿同步失敗，可手動重試。';
+          notice.value = cause instanceof Error ? cause.message : '草稿儲存失敗，請重試。';
         }
         return false;
       } finally {

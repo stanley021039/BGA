@@ -208,7 +208,7 @@ body .vue-room-navigation-menu {
     .vue-room-code-button {
       min-width: 112px;
     }
-    :is(.vue-room-invite-trigger, .vue-room-manage-trigger, .vue-room-nav-more) {
+    :is(.vue-room-invite-trigger, .vue-room-manage-trigger) {
       width: 44px;
       height: 44px;
       padding: 8px;
@@ -307,4 +307,17 @@ body .vue-room-navigation-menu {
     grid-template-columns: 220px minmax(0, 1fr) 280px;
     column-gap: 16px;
   }
+}
+
+.vue-room-more-actions {
+  display: grid;
+  gap: var(--stitch-space-8);
+  padding-block-end: var(--stitch-space-12);
+  margin-block-end: var(--stitch-space-8);
+  border-block-end: var(--stitch-border);
+}
+.vue-room-more-toggles {
+  display: flex;
+  align-items: center;
+  gap: var(--stitch-space-8);
 }

@@ -75,6 +75,7 @@ function open() {
     title="個人化／機器人／Boss"
     :outline-color="outlineColor"
     wide
+    teleport
     @closed="opened = false"
   >
     <template #before-content>

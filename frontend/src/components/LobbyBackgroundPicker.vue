@@ -13,7 +13,13 @@ import UiButton from './UiButton.vue';
 import UiChoiceCard from './UiChoiceCard.vue';
 import UiNotice from './UiNotice.vue';
 import UiLink from './UiLink.vue';
-defineProps<{ compact?: boolean }>();
+withDefaults(
+  defineProps<{
+    compact?: boolean;
+    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'contrast';
+  }>(),
+  { variant: 'secondary' },
+);
 const background = useLobbyBackgroundStore();
 const gacha = useGachaStore();
 const rewards = computed(
@@ -85,8 +91,8 @@ onBeforeUnmount(cancelLoad);
     />
     <p :id="visibilityNoteId" role="status">{{
       background.visibilityPersisted
-        ? '只影響此瀏覽器；關閉後保留角色與操作，不更改其他玩家的背景。'
-        : '瀏覽器無法保存此設定；本頁仍可切換，重新進入後可能恢復預設。'
+        ? '僅隱藏自己的背景顯示，不影響其他玩家。'
+        : '暫時無法保存偏好設定，重新進入後可能恢復預設。'
     }}</p>
     <UiButton
       class="background-picker-trigger"
@@ -104,13 +110,14 @@ onBeforeUnmount(cancelLoad);
   </section>
   <UiButton
     v-else
+    :variant="variant"
     label="更換大廳背景"
     caption="更換背景"
     icon="frame"
     aria-haspopup="dialog"
     @click="open"
   />
-  <UiDialog ref="dialog" title="選擇大廳共用背景" @closing="cancelLoad">
+  <UiDialog ref="dialog" title="選擇大廳共用背景" teleport @closing="cancelLoad">
     <p v-if="loading" role="status">讀取持有背景中…</p>
     <UiNotice v-if="error" :message="error" error persistent />
     <UiButton v-if="error" label="重新讀取持有背景" @click="loadOwned" />

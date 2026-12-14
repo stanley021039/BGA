@@ -17,6 +17,7 @@ import type { RoomSeat } from '../contracts/room';
 import { createDrawingInput } from '../services/drawing-input';
 import DrawingToolbar from './DrawingToolbar.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
+import { useRoomStore } from '../stores/room';
 import StatusSlot from './StatusSlot.vue';
 import '../styles/drawing-surface.scss';
 
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   stream: [connected: boolean];
   rendered: [];
 }>();
+const roomStore = useRoomStore();
 const canvas = ref<HTMLCanvasElement | null>(null),
   view = shallowRef<DrawingView | null>(null);
 const notice = ref(''),
@@ -66,7 +68,7 @@ function refresh() {
   view.value = session?.view() || null;
 }
 function feedback(message: string, kind = 'info', options?: { onlyRecovering?: boolean }) {
-  if (options?.onlyRecovering && notice.value !== '正在回復畫布，仍可猜題與查看玩家。') return;
+  if (options?.onlyRecovering && !notice.value) return;
   notice.value = message;
   noticeFailed.value = kind === 'error';
 }
@@ -147,7 +149,7 @@ function start() {
       if (current()) emit('tick');
     },
     onSyncError: (cause) => {
-      network.value = '畫布正在重新同步：' + cause.message;
+      network.value = cause.message;
     },
     onSyncSuccess: () => {
       network.value = '';
@@ -170,7 +172,12 @@ function start() {
     cancelWork: () => {
       activeSession.suspend();
     },
-    createStream: () => new EventSource('/api/draw/events?code=' + encodeURIComponent(props.code)),
+    createStream: () => {
+      const ws = roomStore.getTransport();
+      if (ws?.isOpen() && roomStore.code === props.code)
+        return ws.createDrawStreamShim() as unknown as EventSource;
+      return new EventSource('/api/draw/events?code=' + encodeURIComponent(props.code));
+    },
   });
   ready.value = true;
   notice.value = network.value = '';
@@ -256,6 +263,8 @@ defineExpose({
       :editable="artist"
       :disabled="!canDraw"
       :fill-disabled="(view?.quota.usedFills || 0) >= 48"
+      :undo-disabled="!(view?.strokeCount || view?.draftCount)"
+      :clear-disabled="!(view?.strokeCount || view?.draftCount)"
       :epoch="scope + ':' + snapshot?.canvasEpoch"
       @undo="command('undo')"
       @clear="command('clear')"
@@ -291,7 +300,7 @@ defineExpose({
         !!view?.error ||
         !!view?.commandBusy
       "
-      :message="network || (streamLost ? '即時連線中斷，正在重試；房間狀態持續更新。' : notice)"
+      :message="network || (streamLost ? '連線中斷，正在重試…' : notice)"
       :error="!!network || noticeFailed"
     />
   </section>

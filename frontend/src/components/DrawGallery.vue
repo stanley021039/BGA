@@ -142,6 +142,7 @@ defineExpose({ open });
     class="vue-draw-gallery-dialog"
     title="最近畫作 · 往期檢視"
     @closing="close"
+    teleport
   >
     <p class="vue-gallery-introduction">已公開作品及自己的收藏紀錄；保留最近八幅畫作。</p>
     <UiTabs

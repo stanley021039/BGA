@@ -105,6 +105,7 @@ watch(
 );
 onBeforeUnmount(() => pickupSounds.destroy());
 const prefs = usePreferencesStore();
+const background = useLobbyBackgroundStore();
 const expanded = computed(() => battlePlaying.value && !!lobby.snapshot?.arena?.expanded);
 const isContinent = computed(() => !props.arenaPage && !!props.continentMode);
 const world = ref<HTMLElement | null>(null);
@@ -224,7 +225,7 @@ function moveCamera(x: number, y: number) {
   if (isContinent.value) emit('player-position', { x, y });
 }
 watch(
-  [stage, world, expanded, isContinent, () => prefs.sceneFov],
+  [stage, world, expanded, isContinent, () => prefs.sceneFov, () => lobby.snapshot?.selfId],
   () => {
     const me = lobby.snapshot?.visitors.find((visitor) => visitor.id === lobby.snapshot?.selfId);
     if (me) {
@@ -297,7 +298,6 @@ const controls = useSceneControls({
     return true;
   },
 });
-const background = useLobbyBackgroundStore();
 const summons = computed(() => visibleSummons(lobby.snapshot));
 const sounds = ExpressionSounds?.create();
 let attackAim: { x: number; y: number } | undefined;

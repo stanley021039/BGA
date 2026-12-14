@@ -130,6 +130,7 @@ onBeforeUnmount(close);
     :title="arenaMode ? '邀請競技場玩家' : '邀請朋友'"
     compact
     @closing="close"
+    teleport
   >
     <UiTabs
       v-model="tab"

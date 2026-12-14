@@ -57,7 +57,7 @@ export const useMinimalStore = defineStore('minimal', () => {
   );
   const target = computed(() =>
     state.value?.phase === 'guessing'
-      ? `${state.value.roundId}:${state.value.attempts.length}:${state.value.currentDrawing?.name}:${state.value.currentDrawing?.count}`
+      ? `${state.value.roundId}:${state.value.attempts.length}:${state.value.currentDrawing?.count}`
       : '',
   );
   let disposed = false,

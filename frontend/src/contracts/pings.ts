@@ -32,6 +32,7 @@ export interface PingContext {
   scene: string;
   serverNow: number;
 }
+export type PingSound = { effect: string } | { url: string; durationMs: number } | null;
 export interface PingEvent {
   id: string;
   roomInstanceId: string;
@@ -40,6 +41,7 @@ export interface PingEvent {
   name: string;
   type: PingType;
   target: PingTarget;
+  sound?: PingSound;
   at: number;
   expiresAt: number;
 }
@@ -96,6 +98,23 @@ export function readPingTarget(value: unknown): PingTarget {
     return { kind: 'surface', key, epoch: text(row.epoch), ...point };
   return invalid();
 }
+function readPingEventSound(value: unknown): PingSound | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const s = value as Record<string, unknown>;
+  if (typeof s.effect === 'string' && /^ping-(?:voice-)?[a-z0-9_-]{1,64}$/i.test(s.effect))
+    return { effect: s.effect };
+  if (
+    typeof s.url === 'string' &&
+    s.url.startsWith('/assets/characters/sounds/') &&
+    finite(s.durationMs) &&
+    s.durationMs >= 1 &&
+    s.durationMs <= 10000
+  )
+    return { url: s.url, durationMs: s.durationMs };
+  return undefined;
+}
 export function readPingReceipt(value: unknown): PingReceipt {
   const row = record(value),
     item = record(row.event);
@@ -123,6 +142,7 @@ export function readPingReceipt(value: unknown): PingReceipt {
       name: text(item.name),
       type: item.type as PingType,
       target: readPingTarget(item.target),
+      ...(item.sound !== undefined ? { sound: readPingEventSound(item.sound) } : {}),
       at: item.at,
       expiresAt: item.expiresAt,
     },

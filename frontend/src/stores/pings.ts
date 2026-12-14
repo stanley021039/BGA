@@ -9,6 +9,8 @@ import { readSettings } from '../contracts/profile';
 import { readPingContext, readPingReceipt } from '../contracts/pings';
 import type { PingEvent, PingTarget, PingType } from '../contracts/pings';
 import { record } from '../services/validation';
+import { ApiError } from '../services/http';
+import { wsUrl } from '../services/room-ws';
 
 export const usePingsStore = defineStore('room-pings', () => {
   const room = useInteractionSource(),
@@ -36,12 +38,20 @@ export const usePingsStore = defineStore('room-pings', () => {
   const seen = new Set<string>(),
     requests = new Set<AbortController>();
   let source: EventSource | null = null,
+    socket: WebSocket | null = null,
+    wsFailedAt = 0,
+    wsSeq = 0,
+    wsReconnect: ReturnType<typeof setTimeout> | null = null,
     generation = 0,
     preferenceGeneration = 0,
     offset = 0,
     disposed = false,
     expiry: ReturnType<typeof setTimeout> | null = null,
     noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  const wsPending = new Map<
+    number,
+    { resolve: (value: unknown) => void; reject: (reason: unknown) => void; cleanup: () => void }
+  >();
   function feedback(value: string, error = false) {
     notice.value = value;
     failed.value = error;
@@ -91,13 +101,24 @@ export const usePingsStore = defineStore('room-pings', () => {
     offset = Date.now() - receipt.serverNow;
     marks.value = [...marks.value, event].slice(-8);
     expire();
-    feedback(event.name + '：' + model!.types[event.type].label);
-    const sound = preferences.value[event.type].sound;
+    const sound = event.sound !== undefined ? event.sound : preferences.value[event.type].sound;
     if (sound && 'effect' in sound) AudioSettings?.playEffect?.(sound.effect);
     else if (sound) AudioSettings?.playExpression(sound);
   }
+  function rejectWsPending(cause: Error) {
+    for (const entry of wsPending.values()) {
+      entry.cleanup();
+      entry.reject(cause);
+    }
+    wsPending.clear();
+  }
   function disconnect() {
     generation++;
+    if (wsReconnect) clearTimeout(wsReconnect);
+    wsReconnect = null;
+    socket?.close(1000, 'Disconnect');
+    socket = null;
+    rejectWsPending(new DOMException('Ping disconnected', 'AbortError'));
     source?.close();
     source = null;
     connected.value = false;
@@ -105,29 +126,33 @@ export const usePingsStore = defineStore('room-pings', () => {
     requests.clear();
     clear();
   }
-  function connect() {
-    if (disposed || !identity.value || !context.value || source || document.hidden) return;
+  function handleReady(raw: unknown, epoch: number, id: string) {
+    if (epoch !== generation) return;
+    try {
+      const data = record(raw);
+      if (data.roomInstanceId !== id) {
+        disconnect();
+        return;
+      }
+      if (typeof data.serverNow !== 'number' || !Number.isFinite(data.serverNow))
+        throw Error('標記時間資料不正確。');
+      offset = Date.now() - data.serverNow;
+      connected.value = true;
+    } catch {
+      connected.value = false;
+      feedback('標記連線資料暫時無法讀取。', true);
+    }
+  }
+  function connectSse() {
+    if (disposed || !identity.value || !context.value || source || socket || document.hidden)
+      return;
     const epoch = generation,
       id = context.value.roomInstanceId,
       stream = new EventSource('/api/pings/events?code=' + encodeURIComponent(room.code.value));
     source = stream;
     stream.addEventListener('ready', (event) => {
-      if (source !== stream || epoch !== generation) return;
-      try {
-        const data = record(JSON.parse((event as MessageEvent).data));
-        if (data.roomInstanceId !== id) {
-          disconnect();
-          feedback('標記房間已更新，等待房間重新同步。', true);
-          return;
-        }
-        if (typeof data.serverNow !== 'number' || !Number.isFinite(data.serverNow))
-          throw Error('標記時間資料不正確。');
-        offset = Date.now() - data.serverNow;
-        connected.value = true;
-      } catch {
-        connected.value = false;
-        feedback('標記連線資料暫時無法讀取。', true);
-      }
+      if (source !== stream) return;
+      handleReady(JSON.parse((event as MessageEvent).data), epoch, id);
     });
     stream.addEventListener('ping', (event) => {
       if (source === stream && epoch === generation && connected.value)
@@ -144,6 +169,98 @@ export const usePingsStore = defineStore('room-pings', () => {
       }
     };
   }
+  function connect() {
+    if (disposed || !identity.value || !context.value || source || socket || document.hidden)
+      return;
+    const canWs = typeof WebSocket === 'function' && Date.now() - wsFailedAt > 30000;
+    if (!canWs) {
+      connectSse();
+      return;
+    }
+    const epoch = generation,
+      id = context.value.roomInstanceId;
+    let wasReady = false;
+    const ws = new WebSocket(wsUrl('/api/pings/ws?code=' + encodeURIComponent(room.code.value)));
+    socket = ws;
+    ws.addEventListener('message', (event) => {
+      if (socket !== ws || epoch !== generation || typeof event.data !== 'string') return;
+      let msg: Record<string, unknown>;
+      try {
+        msg = JSON.parse(event.data) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (msg.t === 'ready') {
+        wasReady = true;
+        handleReady(msg, epoch, id);
+      } else if (msg.t === 'ping' && connected.value) {
+        try {
+          receive(msg);
+        } catch {
+          feedback('這筆標記暫時無法顯示。', true);
+        }
+      } else if (msg.t === 'ack' && typeof msg.reqId === 'number') {
+        const entry = wsPending.get(msg.reqId);
+        if (!entry) return;
+        wsPending.delete(msg.reqId);
+        entry.cleanup();
+        if (msg.ok === true) entry.resolve(msg.data);
+        else
+          entry.reject(
+            new ApiError(
+              typeof msg.error === 'string' ? msg.error : '標記傳送失敗。',
+              typeof msg.status === 'number' ? msg.status : 400,
+              typeof msg.code === 'string' ? msg.code : 'PING_FAILED',
+            ),
+          );
+      }
+    });
+    const onEnd = () => {
+      if (socket !== ws) return;
+      socket = null;
+      connected.value = false;
+      rejectWsPending(new Error('標記即時連線中斷。'));
+      clear();
+      if (disposed || epoch !== generation || document.hidden || !identity.value) return;
+      if (!wasReady) {
+        wsFailedAt = Date.now();
+        connectSse();
+      } else if (!wsReconnect) {
+        wsReconnect = setTimeout(() => {
+          wsReconnect = null;
+          connect();
+        }, 1500);
+      }
+    };
+    ws.addEventListener('close', onEnd);
+    ws.addEventListener('error', onEnd);
+  }
+  function sendOverWs(payload: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+    const ws = socket;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error('WS_CLOSED'));
+    const reqId = ++wsSeq;
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        if (!wsPending.delete(reqId)) return;
+        cleanup();
+        reject(
+          signal.reason instanceof Error
+            ? signal.reason
+            : new DOMException('Aborted', 'AbortError'),
+        );
+      };
+      const cleanup = () => signal.removeEventListener('abort', onAbort);
+      signal.addEventListener('abort', onAbort, { once: true });
+      wsPending.set(reqId, { resolve, reject, cleanup });
+      try {
+        ws.send(JSON.stringify({ t: 'ping', reqId, data: payload }));
+      } catch {
+        wsPending.delete(reqId);
+        cleanup();
+        reject(new Error('WS_CLOSED'));
+      }
+    });
+  }
   async function send(type: PingType, target: PingTarget) {
     const current = context.value,
       epoch = generation,
@@ -156,17 +273,20 @@ export const usePingsStore = defineStore('room-pings', () => {
       10000,
     );
     try {
-      const value = await room.request(
-        'pings',
-        {
-          type,
-          target,
-          requestId: crypto.randomUUID(),
-          roomInstanceId: current.roomInstanceId,
-          scene: current.scene,
-        },
-        { signal: controller.signal, affectsConnection: false },
-      );
+      const payload = {
+        type,
+        target,
+        requestId: crypto.randomUUID(),
+        roomInstanceId: current.roomInstanceId,
+        scene: current.scene,
+      };
+      const value =
+        socket?.readyState === WebSocket.OPEN && connected.value
+          ? await sendOverWs(payload, controller.signal)
+          : await room.request('pings', payload, {
+              signal: controller.signal,
+              affectsConnection: false,
+            });
       if (
         disposed ||
         epoch !== generation ||

@@ -265,7 +265,7 @@ const eventText = eventBody;
       density="action"
     >
       <template #actions
-        ><UiButton v-if="actions.canRetry" label="重試同一操作" @click="actions.retrySame()"
+        ><UiButton v-if="actions.canRetry" label="重試" @click="actions.retrySame()"
       /></template>
     </UiNotice>
     <UiNotice v-if="phaseNotice" :message="phaseNotice" persistent />

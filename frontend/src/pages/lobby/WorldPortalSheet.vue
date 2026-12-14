@@ -77,6 +77,7 @@ defineExpose({ close });
 <template>
   <UiDialog
     ref="dialog"
+    teleport
     class="world-portal-dialog"
     :title="portal ? `${portal.icon || '🏰'} ${portal.label}` : '探索地標'"
     :dismissible="!entryPending"

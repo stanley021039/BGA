@@ -85,9 +85,15 @@ function createStateStream({
     }
     const tag = stateTag(view);
     if (tag === entry.tag) return;
-    if (write(entry, event('state', JSON.stringify({ ...view, stateTag: tag })))) {
+    const payload = { ...view, stateTag: tag };
+    const ok = entry.sendJson
+      ? entry.sendJson('state', payload)
+      : write(entry, event('state', JSON.stringify(payload)));
+    if (ok) {
       entry.tag = tag;
       entry.sentAt = Date.now();
+    } else if (entry.sendJson) {
+      entry.close();
     }
   }
   function flush() {
@@ -168,7 +174,11 @@ function createStateStream({
     for (const set of [...rooms.values()])
       for (const entry of [...set]) {
         if (!valid(entry)) entry.close();
-        else if (write(entry, heartbeatEvents ? event('heartbeat', '{}') : ': heartbeat\n\n'))
+        else if (
+          entry.sendJson
+            ? entry.sendJson('heartbeat', {})
+            : write(entry, heartbeatEvents ? event('heartbeat', '{}') : ': heartbeat\n\n')
+        )
           onHeartbeat(entry);
       }
   }
@@ -229,18 +239,83 @@ function createStateStream({
   }
   // Small signals (new chat message, new invitation) that tell a page to read
   // that resource now instead of on its next slow poll.
+  function subscribeSocket(
+    room,
+    { req, user, playerId, sendJson, closeSocket = () => {}, context = null },
+  ) {
+    if (closed) return null;
+    const set = rooms.get(room.code) || new Set();
+    if (set.size >= roomLimit || [...set].filter((e) => e.userId === user.id).length >= userLimit)
+      return null;
+    const entry = {
+      room,
+      req,
+      res: null,
+      sendJson,
+      user,
+      userId: user.id,
+      playerId,
+      context,
+      tag: null,
+      sentAt: 0,
+      trailing: null,
+      closed: false,
+      close() {
+        if (entry.closed) return;
+        entry.closed = true;
+        if (entry.trailing) {
+          clearTimeout(entry.trailing);
+          entry.trailing = null;
+        }
+        set.delete(entry);
+        if (!set.size && rooms.get(room.code) === set) rooms.delete(room.code);
+        if (!rooms.size) stopTimers();
+        onConnectionsChanged(entry.room);
+        try {
+          closeSocket();
+        } catch {
+          /* Already closed. */
+        }
+      },
+    };
+    set.add(entry);
+    rooms.set(room.code, set);
+    startTimers();
+    send(entry);
+    if (!entry.closed) onConnectionsChanged(room);
+    return entry;
+  }
   function hint(code, kind) {
-    for (const entry of [...(rooms.get(code) || [])]) write(entry, event(kind, '{}'));
+    for (const entry of [...(rooms.get(code) || [])]) {
+      if (entry.sendJson) {
+        if (!entry.sendJson('hint', { kind })) entry.close();
+      } else {
+        write(entry, event(kind, '{}'));
+      }
+    }
   }
   function hintUser(userId, kind) {
     for (const set of [...rooms.values()])
-      for (const entry of [...set]) if (entry.userId === userId) write(entry, event(kind, '{}'));
+      for (const entry of [...set])
+        if (entry.userId === userId) {
+          if (entry.sendJson) {
+            if (!entry.sendJson('hint', { kind })) entry.close();
+          } else {
+            write(entry, event(kind, '{}'));
+          }
+        }
   }
   function publish(code, kind, data, { excludeUserId } = {}) {
     const text = event(kind, JSON.stringify(data));
     for (const entry of [...(rooms.get(code) || [])]) {
       if (!valid(entry)) entry.close();
-      else if (entry.userId !== excludeUserId) write(entry, text);
+      else if (entry.userId !== excludeUserId) {
+        if (entry.sendJson) {
+          if (!entry.sendJson(kind, data)) entry.close();
+        } else {
+          write(entry, text);
+        }
+      }
     }
   }
   const watched = (code) => !!rooms.get(code)?.size;
@@ -272,6 +347,7 @@ function createStateStream({
   }
   return {
     subscribe,
+    subscribeSocket,
     notify,
     hint,
     hintUser,

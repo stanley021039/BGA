@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { focusFromPointer } from '../services/pointer-focus';
 import { sceneInputBlocked } from '../services/scene-controls';
 import UiDialog from './UiDialog.vue';
 import UiList from './UiList.vue';
@@ -14,6 +15,7 @@ const props = defineProps<{
 }>();
 const dialog = ref<InstanceType<typeof UiDialog> | null>(null);
 let holdingTab = false;
+let restoreStage = false;
 
 function openRoster(event: KeyboardEvent) {
   if (event.key !== 'Tab') return;
@@ -38,13 +40,21 @@ function openRoster(event: KeyboardEvent) {
     return;
   if (!dialog.value) return;
   event.preventDefault();
+  window.getSelection()?.removeAllRanges();
+  restoreStage = focus === props.stage;
   holdingTab = true;
-  void dialog.value.open(props.stage || undefined);
+  void dialog.value.open();
 }
 function closeRoster() {
   if (!holdingTab) return;
   holdingTab = false;
   dialog.value?.close();
+}
+function onDialogClosed() {
+  holdingTab = false;
+  const shouldRestoreStage = restoreStage;
+  restoreStage = false;
+  if (shouldRestoreStage && props.stage?.isConnected) focusFromPointer(props.stage);
 }
 function releaseTab(event: KeyboardEvent) {
   if (event.key === 'Tab') closeRoster();
@@ -73,7 +83,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <UiDialog ref="dialog" title="線上玩家" compact>
+  <UiDialog ref="dialog" title="線上玩家" compact :restore-focus="false" @closed="onDialogClosed">
     <UiList v-if="players.length" as="ul">
       <UiListRow v-for="player in players" :key="player.id" as="li" :active="player.id === selfId">
         {{ player.name }}{{ player.id === selfId ? '（你）' : '' }}

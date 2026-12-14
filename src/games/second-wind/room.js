@@ -34,7 +34,7 @@ class SecondWindRoom extends PartyRoom {
     this.phase = 'playing';
     this.round = 1;
     this.roundLimit = 4;
-    this.event('start', '運動員 Second Wind 開始選秀；名次獎分使用已核准測試值。');
+    this.event('start', '運動員 Second Wind 開始選秀！');
   }
   act(id, action, data = {}) {
     return this.command(id, action, data, () => {

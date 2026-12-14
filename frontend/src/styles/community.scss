@@ -9,9 +9,13 @@
     min-block-size: 3em;
     margin-block: 0 tokens.space(4);
   }
+  .community-compose label[for='nickname'],
+  .community-compose #nickname {
+    display: none;
+  }
   .community-compose {
     padding: tokens.space(6);
-    block-size: 42rem;
+    block-size: auto;
   }
   .community-compose fieldset {
     border: 0;
@@ -31,7 +35,6 @@
     min-inline-size: 0;
   }
   .community-options {
-    min-block-size: 18rem;
     align-content: start;
   }
   .issue-meta {
@@ -58,7 +61,7 @@
 }
 @media (max-width: 760px) {
   .vue-page.community-main .community-compose {
-    block-size: 42rem;
+    block-size: auto;
   }
   .vue-page.community-main .community-compose form {
     overflow: auto;

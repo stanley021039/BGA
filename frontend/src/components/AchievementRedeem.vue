@@ -160,6 +160,7 @@ async function redeem() {
     :dismissible="!mutation.pending.value"
     @closing="stopPreviews"
     @closed="stopPreviews"
+    teleport
   >
     <template v-if="!resultReady">
       <form

@@ -49,7 +49,6 @@ async function submit() {
     epoch = props.snapshot.canvasEpoch,
     scope = room.scope;
   if (!answer) return;
-  notice.value = '正在送出猜測…';
   failed.value = false;
   const result = await room.command('action', { action: 'guess', answer });
   if (scope !== room.scope || epoch !== props.snapshot.canvasEpoch) return;
@@ -101,6 +100,7 @@ async function submit() {
           :disabled="!eligible"
           @compositionstart="composing = true"
           @compositionend="composing = false"
+          @blur="composing = false"
           @keydown.enter="($event.isComposing || composing) && $event.preventDefault()" /><UiButton
           variant="primary"
           type="submit"

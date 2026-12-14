@@ -11,6 +11,7 @@ import UiIcon from '../../components/UiIcon.vue';
 const studio = useStudioStore(),
   editor = shallowRef<StudioEditor>(),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null);
+const uploadOpen = ref(false);
 const file = shallowRef<File>(),
   fileInput = ref<HTMLInputElement | null>(null),
   localMessage = ref(''),
@@ -135,6 +136,15 @@ onBeforeUnmount(() => {
           :error="studio.imageFailed"
         /> </template
     ></StudioCanvas>
+    <div class="resource-compose-bar" :data-open="uploadOpen">
+      <UiButton
+        :variant="uploadOpen ? 'ghost' : 'secondary'"
+        :icon="uploadOpen ? 'close' : 'upload'"
+        :label="uploadOpen ? '收起上傳圖片' : '上傳已有圖片（存入圖庫或去背）'"
+        :aria-expanded="uploadOpen"
+        @click="uploadOpen = !uploadOpen"
+      />
+    </div>
     <section
       class="page-panel studio-sidebar studio-upload-approved"
       aria-labelledby="studio-upload-heading"
@@ -189,14 +199,7 @@ onBeforeUnmount(() => {
       ><div
         ><div class="studio-section-kicker">MY GALLERY</div
         ><h2 id="studio-gallery-heading">我的作品</h2></div
-      ><span id="artwork-count">{{ studio.artworks?.length || 0 }} / 100 件作品</span
-      ><UiButton
-        variant="ghost"
-        icon="refresh"
-        label="重新載入圖庫"
-        :pending="studio.loading"
-        :disabled="studio.pending"
-        @click="studio.load" /></div
+      ><span id="artwork-count">{{ studio.artworks?.length || 0 }} / 100 件作品</span></div
     ><p>選一張作品就能用於角色或自訂禮物。刪除圖庫原圖不會移除已加入角色或禮物的圖片。</p>
     <StatusSlot
       :message="studio.error || (studio.loading ? '正在載入我的圖庫…' : '')"

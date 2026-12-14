@@ -38,6 +38,7 @@ function open(source: HTMLElement) {
     title="收到的房間邀請"
     compact
     :dismissible="!invites.responding"
+    teleport
   >
     <div>
       <p class="vue-inbox-intro">好友的遊戲邀請通知</p>

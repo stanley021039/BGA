@@ -40,8 +40,12 @@ function createRoomTransitions({
     }
     onMembershipChanged(room);
     for (const streams of [runtime.drawStreams, runtime.musicStreams])
-      for (const entry of streams.get(room.code) || [])
-        if (entry.userId === userId) entry.res.end();
+      for (const entry of [...(streams.get(room.code) || [])])
+        if (entry.userId === userId) {
+          entry.dispose?.();
+          if (entry.res) entry.res.end();
+          else entry.close?.();
+        }
   }
   function leave(room, userId, playerId) {
     const result = transact(room, { action: 'leave', source: 'player', actor: playerId }, () =>

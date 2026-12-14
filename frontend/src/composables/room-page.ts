@@ -1,6 +1,7 @@
 import { rememberRoomEntryFeedback } from '../services/action-sounds';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoomStore } from '../stores/room';
+import { createRoomSocket, type RoomSocket } from '../services/room-ws';
 import { useSessionStore } from '../stores/session';
 import { useRequests } from './requests';
 import { gamePath, readSeat, type GameType, type RoomSnapshot } from '../contracts/room';
@@ -32,6 +33,8 @@ export function useRoomPage(
     timer: ReturnType<typeof setTimeout> | null = null,
     job: { controller: AbortController; promise: Promise<boolean> | null } | null = null;
   let stream: EventSource | null = null,
+    socket: RoomSocket | null = null,
+    wsFailedAt = 0,
     streamLive = false,
     streamTried = 0,
     stateTag = '';
@@ -73,6 +76,9 @@ export function useRoomPage(
     window.dispatchEvent(new CustomEvent('bga:room-stream', { detail: { live } }));
   }
   function closeStream() {
+    socket?.close();
+    socket = null;
+    room.setTransport(null);
     stream?.close();
     stream = null;
     announce(false);
@@ -84,10 +90,9 @@ export function useRoomPage(
     if (accepted) stateTag = typeof row?.stateTag === 'string' ? row.stateTag : '';
     return accepted;
   }
-  function openStream() {
-    if (stream || disposed || !room.seat || room.terminal || document.hidden) return;
-    if (typeof EventSource !== 'function' || Date.now() - streamTried < STREAM_RETRY_MS) return;
-    streamTried = Date.now();
+  function openSseStream() {
+    if (stream || socket || disposed || !room.seat || room.terminal || document.hidden) return;
+    if (typeof EventSource !== 'function') return;
     const scope = room.scope,
       source = new EventSource('/api/room-events?code=' + encodeURIComponent(room.seat.code));
     stream = source;
@@ -116,6 +121,50 @@ export function useRoomPage(
       source.addEventListener(kind, () =>
         window.dispatchEvent(new CustomEvent('bga:room-event', { detail: { kind } })),
       );
+  }
+  function openStream() {
+    if (stream || socket || disposed || !room.seat || room.terminal || document.hidden) return;
+    if (Date.now() - streamTried < STREAM_RETRY_MS) return;
+    streamTried = Date.now();
+    const scope = room.scope;
+    const canWs = typeof WebSocket === 'function' && Date.now() - wsFailedAt > 30000;
+    if (!canWs) {
+      openSseStream();
+      return;
+    }
+    const ws = createRoomSocket(room.seat.code, {
+      onOpen() {
+        if (socket !== ws || scope !== room.scope || disposed) return;
+        room.setTransport(ws);
+        announce(true);
+        schedule();
+      },
+      onState(data) {
+        if (socket !== ws || scope !== room.scope || disposed) return;
+        try {
+          accept(data);
+        } catch (cause) {
+          room.lostConnection(cause);
+        }
+      },
+      onHint(kind) {
+        if (socket !== ws || scope !== room.scope || disposed) return;
+        window.dispatchEvent(new CustomEvent('bga:room-event', { detail: { kind } }));
+      },
+      onClose(wasOpened) {
+        if (socket !== ws) return;
+        socket = null;
+        room.setTransport(null);
+        announce(false);
+        if (!wasOpened && !disposed && room.seat && !room.terminal) {
+          wsFailedAt = Date.now();
+          openSseStream();
+        } else {
+          void refresh();
+        }
+      },
+    });
+    socket = ws;
   }
   function stop() {
     if (timer) clearTimeout(timer);

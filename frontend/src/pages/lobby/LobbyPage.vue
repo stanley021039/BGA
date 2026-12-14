@@ -248,6 +248,7 @@ function handlePortalJoin(code: string) {
   void lobby.enter({ code });
 }
 const self = computed(() => lobby.snapshot?.visitors.find((v) => v.id === lobby.snapshot?.selfId));
+const sceneDockOpen = ref(false);
 const pickupTime = ref(0);
 const pageVisible = ref(!document.hidden);
 let pickupReceivedAt = 0;
@@ -280,7 +281,7 @@ watch(
   { immediate: true },
 );
 const entryNoticeKey = ref(0);
-const npcMinimized = ref(false);
+const npcMinimized = ref(true);
 watch(
   () => lobby.entryPending,
   (pending, previous) => {
@@ -439,31 +440,47 @@ onBeforeUnmount(() => {
     <div v-if="!continentMode" class="library-heading"
       ><div><h1>今晚，玩哪一桌？</h1><p>選個遊戲，開好房間，等朋友入座。</p></div></div
     >
-    <GameCarousel v-if="!continentMode" v-model="selected" @create="open" @join="openJoin()"
-      ><template #lobby-action
-        ><UiButton
+    <GameCarousel
+      v-if="!continentMode"
+      v-model="selected"
+      :room-count="lobby.rooms.length"
+      @create="open"
+      @join="openJoin()"
+    />
+    <aside
+      v-if="!continentMode"
+      class="vue-lobby-scene-dock"
+      :class="{ 'is-open': sceneDockOpen }"
+      aria-label="大廳場景互動"
+    >
+      <UiButton
+        variant="ghost"
+        icon="chat"
+        class="vue-lobby-scene-dock-trigger"
+        label="大廳互動"
+        :aria-expanded="sceneDockOpen"
+        @click="sceneDockOpen = !sceneDockOpen"
+      />
+      <div class="vue-lobby-scene-dock-tray">
+        <UiButton
+          variant="ghost"
           icon="chat"
           caption="對話"
           label="對話"
           aria-haspopup="dialog"
           :disabled="!lobby.connected"
-          @click="backdrop?.openChat()" /><UiLink
-          href="/gacha"
-          @pointerenter="warmGamePage('gacha')"
-          @focus="warmGamePage('gacha')"
-          label="獎勵抽卡機"
-          icon="gift" /><SceneNpcControls /><UiLink
-          href="/arena"
-          label="戰鬥競技場"
-          icon="shield" /><LobbyBackgroundPicker compact /><UiLink
-          href="/rules"
-          label="遊戲規則"
-          icon="book" /><UiButton
+          @click="backdrop?.openChat()"
+        />
+        <LobbyBackgroundPicker compact variant="ghost" />
+        <SceneNpcControls variant="ghost" />
+        <UiButton
+          variant="ghost"
           caption="🗺️ RPG 大陸"
           label="切換為 RPG 大陸大廳"
           @click="prefs.setLobbyMode('continent')"
-      /></template>
-    </GameCarousel>
+        />
+      </div>
+    </aside>
     <LobbyBackdrop
       ref="backdrop"
       :continent-mode="continentMode"
@@ -486,7 +503,7 @@ onBeforeUnmount(() => {
       @join-room="handlePortalJoin"
       @closed="activePortal = null"
     /><StatusSlot :message="lobby.attackStatus" :error="!!lobby.attackStatus" />
-    <UiDialog ref="join" class="vue-lobby-join-dialog" title="正在進行的遊戲"
+    <UiDialog ref="join" teleport class="vue-lobby-join-dialog" title="正在進行的遊戲"
       ><div class="vue-lobby-join"
         ><section class="vue-lobby-room-browser" data-ping-anchor="room-list" aria-label="目前房間"
           ><header
@@ -601,7 +618,7 @@ onBeforeUnmount(() => {
                   focusCode();
                 " /></div></form></section></div
     ></UiDialog>
-    <UiDialog ref="lounge" class="vue-lobby-lounge-dialog" :title="loungeCard.title"
+    <UiDialog ref="lounge" teleport class="vue-lobby-lounge-dialog" :title="loungeCard.title"
       ><div class="vue-lobby-lounge"
         ><p>{{ loungeCard.description }}</p
         ><UiButton
@@ -670,6 +687,7 @@ onBeforeUnmount(() => {
     ></UiDialog>
     <UiDialog
       ref="create"
+      teleport
       :compact="drawingCreate || pairCreate"
       :class="{
         'vue-lobby-create-d06': drawingCreate || pairCreate,
@@ -853,11 +871,14 @@ onBeforeUnmount(() => {
         :pickup-time="pickupTime"
       />
     </aside>
-    <aside class="lobby-scene-npc" aria-label="場景夥伴管理">
+    <aside class="lobby-scene-npc" :class="{ 'is-open': !npcMinimized }" aria-label="場景夥伴管理">
       <UiPanel density="hud" tone="translucent">
         <div class="lobby-scene-npc-tools">
-          <div v-show="!npcMinimized"><SceneNpcControls background-frame /></div>
+          <div class="lobby-scene-npc-tray"
+            ><SceneNpcControls background-frame variant="ghost"
+          /></div>
           <UiButton
+            variant="ghost"
             :icon="npcMinimized ? 'users' : 'minimize'"
             icon-only
             :label="npcMinimized ? '展開個人化與陪練' : '最小化個人化與陪練'"

@@ -112,7 +112,7 @@ let DrawTransport;
       const merge =
         tail?.key === signature && tail.token === token && ['brush', 'erase'].includes(data.tool);
       if (pending() + points.length > maxPoints || (!merge && queue.length >= maxEntries))
-        throw Error('畫布同步中的資料已達上限；尚未同步的筆畫已取消，正在回復已確認畫布。');
+        throw Error('畫筆傳送過快，請稍候再畫。');
       if (merge) {
         tail.points.push(...points);
         if (pointTimes) tail.pointTimes.push(...pointTimes);

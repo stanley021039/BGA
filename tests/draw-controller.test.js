@@ -21,6 +21,7 @@ function fixture() {
     busy: false,
     epoch: 'epoch-a',
     round: 1,
+    canvasEpoch: 'ep1',
     version: 0,
   };
   const context = vm.createContext({
@@ -326,4 +327,103 @@ test('a reconnect result cannot replace a seat established while recovery was pe
   assert.deepEqual(f.accepted, []);
   assert.equal(f.requests.length, 0);
   c.dispose();
+});
+
+test('applyCanvasSnapshot deduplicates identical same-version undo snapshots without cancelling draft stroke', () => {
+  const DrawCanvasSession = require('../frontend/src/engines/draw-canvas-session.js').default;
+  const noopCtx = {
+    save() {},
+    restore() {},
+    clearRect() {},
+    fillRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    arc() {},
+    closePath() {},
+    drawImage() {},
+    setTransform() {},
+    scale() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
+    putImageData() {},
+  };
+  const fakeCanvas = { width: 100, height: 100, getContext: () => noopCtx };
+  const origDoc = globalThis.document,
+    origRaf = globalThis.requestAnimationFrame,
+    origCaf = globalThis.cancelAnimationFrame;
+  globalThis.document = {
+    createElement: () => ({ width: 100, height: 100, getContext: () => noopCtx }),
+  };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  let rendered = 0;
+  try {
+    const session = DrawCanvasSession.create({
+      canvas: fakeCanvas,
+      request: async () => ({}),
+      syncCanvas: async () => {},
+      cancelInput: () => {},
+      cancelNetwork: () => {},
+      feedback: () => {},
+      notify: () => {},
+      onRendered: () => {
+        rendered += 1;
+      },
+    });
+    session.transition({
+      round: 1,
+      canvasEpoch: 'ep1',
+      canvasEpoch: 'ep1',
+      phase: 'drawing',
+      me: 'p1',
+      drawer: 'p1',
+    });
+    assert.equal(
+      session.applySnapshot({
+        round: 1,
+        canvasEpoch: 'ep1',
+        version: 2,
+        strokes: [
+          {
+            strokeId: '11111111-1111-1111-1111-111111111111',
+            version: 2,
+            tool: 'brush',
+            color: '#111111',
+            size: 4,
+            points: [
+              [1, 1],
+              [5, 5],
+            ],
+          },
+        ],
+      }),
+      true,
+    );
+    // HTTP undo reply arrives with version 3
+    assert.equal(
+      session.applySnapshot({ round: 1, canvasEpoch: 'ep1', version: 3, strokes: [] }, true),
+      true,
+    );
+    const rendersAfterUndo = rendered;
+    // Duplicate SSE reset echo arrives with the exact same version 3 and stroke count 0
+    assert.equal(
+      session.applySnapshot({ round: 1, canvasEpoch: 'ep1', version: 3, strokes: [] }, true),
+      false,
+    );
+    assert.equal(
+      rendered,
+      rendersAfterUndo,
+      'duplicate same-version undo snapshot must not re-render',
+    );
+    session.dispose();
+  } finally {
+    if (origDoc === undefined) delete globalThis.document;
+    else globalThis.document = origDoc;
+    if (origRaf === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = origRaf;
+    if (origCaf === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = origCaf;
+  }
 });

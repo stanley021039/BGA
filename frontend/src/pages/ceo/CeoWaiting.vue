@@ -15,9 +15,9 @@ const room = useRoomStore();
     :facts="[
       { label: '人數', value: '3–6 人' },
       { label: '起始現金', value: '30 元' },
-      { label: '牌庫', value: '48 張本站替代公司' },
+      { label: '牌庫', value: '48 張公司卡' },
       { label: '終局', value: '公開資產 100 後再兩輪' },
     ]"
-    notice="替代牌庫的卡片與原版不同；可加入電腦玩家試玩。"
+    notice="可加入電腦玩家一起開局。"
   />
 </template>

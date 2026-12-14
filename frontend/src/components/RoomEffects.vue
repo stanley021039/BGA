@@ -26,8 +26,9 @@ function positionBand() {
     height = viewport?.height || window.innerHeight;
   const headerBottom =
     document.querySelector('[data-site-header]')?.getBoundingClientRect().bottom || 0;
-  const top = Math.max(offset + height * 0.25, headerBottom + 16);
-  const available = Math.max(0, offset + height * 0.75 - top);
+  const top = Math.max(offset + 12, headerBottom + 8);
+  const bottomLimit = offset + Math.max(height * 0.88, height - 64);
+  const available = Math.max(180, bottomLimit - top);
   if (band.value.top !== top || band.value.height !== available)
     band.value = { top, height: available };
 }
@@ -95,14 +96,19 @@ function start() {
       }
       if (!moving) bubble.classList.add('game-barrage-static', 'vue-room-barrage-static');
       if (BarrageFrames) {
-        if (!BarrageFrames.place(host, bubble)) return false;
+        if (!BarrageFrames.place(host, bubble)) {
+          // Graceful fallback when viewport is short or multiple tall ornate frames overlap:
+          // always display the barrage in a clamped vertical lane rather than dropping it silently.
+          host.append(bubble);
+          const maxTop = Math.max(8, host.clientHeight - (bubble.offsetHeight || 56) - 8);
+          const step = Math.max(40, Math.floor(maxTop / 4));
+          bubble.style.top = Math.min(maxTop, 8 + (lane % 4) * step) + 'px';
+          bubble.style.visibility = '';
+        }
       } else {
         host.append(bubble);
-        const top = 12 + lane * (bubble.offsetHeight + 8);
-        if (top + bubble.offsetHeight + 12 > host.clientHeight) {
-          bubble.remove();
-          return false;
-        }
+        const maxTop = Math.max(8, host.clientHeight - (bubble.offsetHeight || 48) - 8);
+        const top = Math.min(maxTop, 12 + lane * (bubble.offsetHeight + 8));
         bubble.style.top = top + 'px';
       }
       if (moving)
@@ -115,11 +121,11 @@ function start() {
     }) || null;
   sounds = ExpressionSounds?.create() || null;
   if (typeof ResizeObserver === 'function') {
-    let size: string | null = null;
+    let lastWidth: number | null = null;
     resize = new ResizeObserver(() => {
-      const next = host.clientWidth + ':' + host.clientHeight;
-      if (size !== null && size !== next) barrages?.clear();
-      size = next;
+      const nextWidth = host.clientWidth;
+      if (lastWidth !== null && Math.abs(nextWidth - lastWidth) > 80) barrages?.clear();
+      lastWidth = nextWidth;
     });
     resize.observe(host);
   }
@@ -152,21 +158,26 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div
-    class="vue-room-barrage-layer"
-    :style="{ top: band.top + 'px', height: band.height + 'px' }"
-    aria-hidden="true"
-  >
-    <div ref="layer" class="vue-room-barrage-stage" />
-  </div>
+  <Teleport to="body">
+    <div
+      class="vue-room-barrage-layer"
+      :style="{ top: band.top + 'px', height: band.height + 'px' }"
+      aria-hidden="true"
+    >
+      <div ref="layer" class="vue-room-barrage-stage" />
+    </div>
+  </Teleport>
 </template>
 <style scoped>
 .vue-room-barrage-layer {
   position: fixed;
+  left: 0;
+  right: 0;
   bottom: auto;
+  z-index: 140;
 }
 .vue-room-barrage-stage {
   position: absolute;
-  inset: 32px 0;
+  inset: 8px 0;
 }
 </style>

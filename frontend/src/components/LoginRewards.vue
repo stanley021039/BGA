@@ -92,7 +92,7 @@ const number = new Intl.NumberFormat('zh-TW');
 
 <template>
   <UiButton variant="ghost" label="登入獎勵" @click="open" />
-  <UiDialog ref="dialog" class="login-reward-dialog" title="登入獎勵">
+  <UiDialog ref="dialog" class="login-reward-dialog" title="登入獎勵" teleport>
     <div class="login-reward-content" :aria-busy="busy">
       <template v-if="rewards">
         <UiPanel title="五次登入獎勵" density="compact">

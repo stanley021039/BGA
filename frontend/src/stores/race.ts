@@ -114,7 +114,6 @@ export const useRaceStore = defineStore('race', () => {
     controller = request;
     pending.value = true;
     room.busy = true;
-    notice.value = '正在送出…';
     failed.value = false;
     const timer = setTimeout(
       () =>

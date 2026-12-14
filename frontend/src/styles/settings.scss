@@ -407,7 +407,7 @@
     }
   }
 }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (min-height: 820px) {
   :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-actions {
     position: sticky;
     inset-block-end: 0;
@@ -415,6 +415,13 @@
   }
 }
 @media (min-width: 901px) {
+  :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-nav {
+    max-block-size: calc(100dvh - 6rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (min-width: 901px) and (min-height: 820px) {
   :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-panels {
     // One fixed viewport and gutter serves all categories; long content stays inside it.
     block-size: max(28rem, calc(100dvh - 22rem));
@@ -422,6 +429,9 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
     overscroll-behavior: contain;
+  }
+  :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-nav {
+    max-block-size: calc(100dvh - 12rem);
   }
 }
 @media (min-width: 901px) {
@@ -549,4 +559,46 @@
 }
 .settings-entrance-preview-slot .entrance-preview-actor {
   bottom: var(--stitch-space-8);
+}
+
+:root body[data-visual-theme] main#settings-app.vue-page.settings-page {
+  .settings-heading-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--stitch-space-12);
+  }
+  .settings-autosave-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--stitch-space-4) var(--stitch-space-12);
+    border: var(--stitch-border);
+    border-radius: var(--stitch-radius-pill);
+    background: var(--stitch-surface-subtle);
+    color: var(--stitch-muted);
+    font-size: var(--stitch-text-hint);
+    font-weight: var(--stitch-weight-title);
+    &[data-error] {
+      border-color: var(--stitch-danger-line);
+      color: var(--stitch-danger-ink);
+    }
+  }
+  .settings-nav-group {
+    padding: var(--stitch-space-12) var(--stitch-space-12) var(--stitch-space-4);
+    color: var(--stitch-muted);
+    font-size: var(--stitch-text-hint);
+    font-weight: var(--stitch-weight-title);
+    letter-spacing: 0.03em;
+    &:first-child {
+      padding-block-start: var(--stitch-space-4);
+    }
+  }
+  #nickname-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  :root body[data-visual-theme] main#settings-app.vue-page.settings-page .settings-nav-group {
+    display: none;
+  }
 }

@@ -20,7 +20,7 @@ async function send() {
   const payload = { ...pending };
   if (
     await mutation.run(async (request) => {
-      await request('/api/lobby/barrage', payload);
+      await lobby.sendBarrage(payload);
     }, '訊息已送出')
   ) {
     draft.value = '';

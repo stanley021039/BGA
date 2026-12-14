@@ -69,7 +69,7 @@ const turnHint = computed(() =>
           ? '本手已派彩，等待房主發下一手。'
           : '邀請朋友，或加入腳本夥伴開始練習。'
         : poker.value.expired
-          ? '行動時間已到，等待伺服器更新。'
+          ? '行動時間已到，結算中…'
           : poker.value.myTurn
             ? '輪到你，請在倒數結束前行動。'
             : `${poker.value.actor?.name || '牌手'} 正在思考${poker.value.actor?.kicked ? '（離席席位，電腦接手）' : ''}。`,
@@ -196,8 +196,7 @@ const turnHint = computed(() =>
         >
         <details class="vue-poker-pots"
           ><summary>查看投入分層 · {{ poker.tiers.length }} 層</summary
-          ><p v-if="!poker.tiers.length">本手尚無投入。</p
-          ><p>依本手總投入計算各層金額；實際派彩以上方伺服器結果為準。</p
+          ><p v-if="!poker.tiers.length">本手尚無投入。</p><p>依本手總投入計算各層彩池金額。</p
           ><article v-for="(tier, index) in poker.tiers" :key="tier.to"
             ><h3>{{ index ? '邊池 ' + index : '主池' }} · {{ tier.amount.toLocaleString() }}</h3
             ><p

@@ -10,6 +10,7 @@ import type { DrawSnapshot } from '../../contracts/drawing';
 import { gamePath, readSeat } from '../../contracts/room';
 import { record, text } from '../../services/validation';
 import { requestJson } from '../../services/http';
+import { createRoomSocket, type RoomSocket } from '../../services/room-ws';
 import { drawPhases, drawPlayerStatus, drawWaitingSummary } from './presentation';
 import { useDrawMotion } from './useDrawMotion';
 import DrawingSurface from '../../components/DrawingSurface.vue';
@@ -322,8 +323,69 @@ function hintClosed() {
   )
     chat.value?.compose('🤔 求提示，請再加一筆！');
 }
+let roomWs: RoomSocket | null = null,
+  roomWsTimer: ReturnType<typeof setTimeout> | null = null;
+function closeRoomWs() {
+  if (roomWsTimer) clearTimeout(roomWsTimer);
+  roomWsTimer = null;
+  roomWs?.close();
+  roomWs = null;
+  room.setTransport(null);
+}
+function openRoomWs() {
+  if (disposed || roomWs || !room.seat || room.terminal || document.hidden) return;
+  if (typeof WebSocket !== 'function') return;
+  const scope = room.scope;
+  const ws = createRoomSocket(room.seat.code, {
+    onOpen() {
+      if (roomWs !== ws || scope !== room.scope || disposed) return;
+      room.setTransport(ws);
+    },
+    onState(data) {
+      if (roomWs !== ws || scope !== room.scope || disposed) return;
+      try {
+        room.accept(data);
+      } catch (cause) {
+        room.lostConnection(cause);
+      }
+    },
+    onHint(kind) {
+      if (roomWs !== ws || scope !== room.scope || disposed) return;
+      window.dispatchEvent(new CustomEvent('bga:room-event', { detail: { kind } }));
+    },
+    onClose(wasOpened) {
+      if (roomWs !== ws) return;
+      roomWs = null;
+      room.setTransport(null);
+      if (
+        wasOpened &&
+        !disposed &&
+        room.seat &&
+        !room.terminal &&
+        !document.hidden &&
+        !roomWsTimer
+      ) {
+        roomWsTimer = setTimeout(() => {
+          roomWsTimer = null;
+          openRoomWs();
+        }, 1500);
+      }
+    },
+  });
+  roomWs = ws;
+}
+watch(
+  () => (room.seat && !room.terminal ? `${room.scope}:${room.seat.code}` : ''),
+  (active) => {
+    closeRoomWs();
+    if (active) openRoomWs();
+  },
+  { immediate: true },
+);
 function visibility() {
   soundBaseline = true;
+  if (document.hidden) closeRoomWs();
+  else openRoomWs();
   tick();
 }
 onMounted(() => {
@@ -342,6 +404,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   disposed = true;
+  closeRoomWs();
   sounds?.destroy();
   document.removeEventListener('visibilitychange', visibility);
   delete document.body.dataset.drawPhase;
@@ -390,14 +453,15 @@ onBeforeUnmount(() => {
       :focused="focus"
       @integrated="headerIntegrated = $event"
       ><template #navigation><DrawGallery ref="gallery" /></template
-      ><UiButton
-        variant="ghost"
-        icon="help"
-        icon-only
-        label="遊戲說明"
-        @click="help?.open()" /><RoomFullscreenToggle
-        focus-class="vue-draw-focus"
-        @update:focused="focus = $event" /><RoomManager /><RoomLeaveButton
+      ><template #more
+        ><UiButton
+          variant="ghost"
+          icon="help"
+          label="遊戲說明"
+          @click="help?.open()" /><RoomFullscreenToggle
+          focus-class="vue-draw-focus"
+          @update:focused="focus = $event" /><RoomManager /></template
+      ><RoomLeaveButton
     /></RoomHeader>
     <div class="vue-draw-room-feedback vue-room-status-row"
       ><div class="vue-room-phase-slot"

@@ -429,6 +429,10 @@ $c03: 'body[data-visual-theme] [data-site-header].site-header.vue-site-header:ha
     gap: t.space(2);
     justify-content: flex-end;
   }
+  .vue-site-navigation-link[aria-current='page'] {
+    background: var(--stitch-selected-bg);
+    color: var(--stitch-selected-ink);
+  }
   .vue-site-navigation-link {
     display: inline-flex;
     align-items: center;

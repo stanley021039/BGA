@@ -17,9 +17,10 @@ import LoginRewards from './LoginRewards.vue';
 import AchievementRedeem from './AchievementRedeem.vue';
 import '../styles/site-header.scss';
 import { useFloatingPanel } from '../composables/floating-panel';
-defineProps<{ roomObserver?: boolean }>();
+const props = defineProps<{ roomObserver?: boolean }>();
 // Rooms place the background toggle beside fullscreen in RoomFullscreenToggle.
 const sceneAvailable = computed(() => location.pathname === '/');
+const pathname = computed(() => (typeof location === 'object' ? location.pathname : '/'));
 const session = useSessionStore(),
   prefs = usePreferencesStore(),
   root = ref<HTMLElement | null>(null),
@@ -37,6 +38,7 @@ const accountOpen = ref(false),
   loading = ref(true);
 const loggingOut = ref(false);
 const room = useRoomStore();
+const inRoom = computed(() => !!room.seat || !!props.roomObserver);
 const dark = computed(() => prefs.color?.scheme === 'dark'),
   accountTitle = computed(() =>
     session.user ? `${session.user.displayName}（${session.user.username}）` : '帳號選單',
@@ -221,13 +223,39 @@ onBeforeUnmount(() => {
         alt=""
       />302捉猶團</a
     >
-    <nav class="vue-site-nav" aria-label="主要導覽">
+    <nav v-if="!inRoom" class="vue-site-nav" aria-label="主要導覽">
       <template v-if="session.user">
-        <a class="vue-site-navigation-link" href="/community?tab=issues">留言板</a>
+        <a
+          class="vue-site-navigation-link"
+          :aria-current="pathname === '/' ? 'page' : undefined"
+          href="/"
+          >桌遊大廳</a
+        >
+        <a
+          class="vue-site-navigation-link"
+          :aria-current="pathname.startsWith('/arena') ? 'page' : undefined"
+          href="/arena"
+          >競技場</a
+        >
+        <a
+          class="vue-site-navigation-link"
+          :aria-current="pathname.startsWith('/gacha') ? 'page' : undefined"
+          href="/gacha"
+          @pointerenter="warmGamePage('gacha')"
+          @focus="warmGamePage('gacha')"
+          >抽卡機</a
+        >
+        <a
+          class="vue-site-navigation-link"
+          :aria-current="pathname.startsWith('/community') ? 'page' : undefined"
+          href="/community?tab=issues"
+          >留言板</a
+        >
         <div ref="moreButton" class="vue-site-more">
           <UiButton
             variant="ghost"
             label="導覽選單"
+            caption="更多"
             :aria-expanded="moreOpen"
             aria-controls="vue-site-library-menu"
             @click="toggleMore"
@@ -239,8 +267,10 @@ onBeforeUnmount(() => {
             class="vue-site-popup"
             :style="morePosition.style.value"
           >
-            <a href="/community?tab=questions">同頻俱樂部</a><a href="/gifts">送禮達人</a
-            ><a href="/draw-words">你畫我猜</a><a href="/credits">素材來源與授權</a>
+            <a href="/market">股市冥燈</a><a href="/collection">收藏庫</a
+            ><a href="/profile">個人主頁</a><a href="/rules">遊戲規則</a
+            ><a href="/community?tab=questions">同頻俱樂部題庫</a><a href="/gifts">送禮達人題庫</a
+            ><a href="/draw-words">你畫我猜題庫</a><a href="/credits">素材來源與授權</a>
           </div>
         </div>
         <LoginRewards v-if="sceneAvailable" :user-id="session.user.id" />
@@ -263,7 +293,7 @@ onBeforeUnmount(() => {
         @click="theme"
       />
       <template v-if="session.user">
-        <InvitationInbox />
+        <InvitationInbox v-if="!inRoom" />
         <button
           id="site-account-button"
           ref="accountButton"

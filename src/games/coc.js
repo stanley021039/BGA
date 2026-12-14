@@ -2,6 +2,7 @@
 const { PartyRoom } = require('./party-base');
 const { fail } = require('../coc/util');
 class CocRoom extends PartyRoom {
+  static humansOnly = true;
   constructor(code, name = '克蘇魯的呼喚', rng, now) {
     super('coc', code, name, 4, 1, rng, now);
     this.options = {};
@@ -30,7 +31,7 @@ class CocRoom extends PartyRoom {
   }
   view(id) {
     const base = this.baseView(id),
-      state = this.cocView(id);
+      state = typeof this.cocView === 'function' ? this.cocView(id) : {};
     return { ...base, ...state };
   }
 }

@@ -355,6 +355,9 @@ body.scene-ui-hidden .world-hud-layer {
 }
 
 @media (max-width: 760px) {
+  .vue-lobby.is-continent-mode .vue-lobby-stats {
+    display: none;
+  }
   body.is-continent-mode .vue-lobby-presence {
     max-width: calc(100vw - 24px);
   }
@@ -366,11 +369,11 @@ body.scene-ui-hidden .world-hud-layer {
   .world-hud-minimap-dock {
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
     left: max(10px, env(safe-area-inset-left));
-    width: 152px;
+    width: 176px;
   }
   .world-minimap-canvas {
-    width: 136px;
-    height: 90px;
+    width: 160px;
+    height: 106px;
   }
   .world-secret-dialog {
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);

@@ -287,13 +287,11 @@ class TelephoneRoom {
       delete this.drafts[id];
       this.receipts.set(key, fingerprint);
       this.topicReceipts.set(key, { stepId: data.stepId, fingerprint });
-      this.event('topic', p.name + ' 已送出主題');
       if (this.roster.every((seat) => this.submissions[seat])) this.beginDrawing(this.now());
       return;
     }
     this.submissions[id] = makePage(p, this.round, data, action === 'skip');
     delete this.drafts[id];
-    this.event('submit', p.name + ' 已送出');
     this.receipts.set(key, fingerprint);
     if (this.receipts.size > 128) this.receipts.delete(this.receipts.keys().next().value);
   }
@@ -388,7 +386,7 @@ class TelephoneRoom {
       this.interrupted = true;
       this.phase = 'finished';
       this.deadline = null;
-      this.event('interrupted', '有人離席，傳遞中止；只揭曉已送出的頁面，不冒充正常完局。');
+      this.event('interrupted', '有人離席，本場中止。');
     }
     this.event('leave', p.name + ' 離席');
   }

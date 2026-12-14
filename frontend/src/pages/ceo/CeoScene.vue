@@ -50,12 +50,6 @@ function held(playerId: string, groupId: string) {
 </script>
 <template>
   <div class="ceo-scene">
-    <UiNotice
-      v-if="!game?.results"
-      persistent
-      tone="warning"
-      message="本站暫用替代牌庫：公司與增減牌數值非原版，平衡仍待試玩。"
-    />
     <UiPanel v-if="!game" title="本局已結束">
       <p>{{
         ceo.state?.interrupted
@@ -79,7 +73,7 @@ function held(playerId: string, groupId: string) {
           <span v-else>公開資產達 100 啟動倒數</span>
         </div>
         <p v-if="game.endingReason === 'provisional-market-exhausted'"
-          >替代牌庫市場已耗盡，依暫行規則啟動倒數。</p
+          >市場牌庫已耗盡，進入最後倒數。</p
         >
         <div v-if="ceo.canAct" class="ceo-actions" aria-label="本輪可用操作">
           <UiLink v-if="game.market.length" href="#ceo-company-market" label="收購公司" />
@@ -154,7 +148,7 @@ function held(playerId: string, groupId: string) {
         <UiNotice
           persistent
           tone="success"
-          :message="game.results.winners.map(name).join('、') + ' 獲勝｜本站替代卡，非原版。'"
+          :message="game.results.winners.map(name).join('、') + ' 獲勝！'"
         />
         <UiPanel title="個人結算">
           <div class="ceo-groups">
@@ -200,7 +194,6 @@ function held(playerId: string, groupId: string) {
             ><p v-else>本局沒有收購公司。</p></UiPanel
           >
         </template>
-        <p>本站暫用替代牌庫：公司與增減牌數值非原版，平衡仍待試玩。</p>
       </template>
       <UiHeading v-if="!game.results" id="ceo-group-stocks" tabindex="-1">六大集團與持股</UiHeading>
       <div v-if="!game.results" class="ceo-groups">

@@ -182,7 +182,7 @@ let DrawCanvasSession;
       onError: (error, draft) => {
         draft.failed = true;
         cancelStrokeInput(true);
-        drawFeedback(error.message + '；尚未同步的筆畫已取消，正在回復已確認畫布。', 'error');
+        drawFeedback(error.message, 'error');
         toast(error.message);
         syncCanvas();
       },
@@ -250,7 +250,6 @@ let DrawCanvasSession;
         return canvasRenderPromise;
       }
       if (result && typeof result.then === 'function') {
-        if (!canvasRecovering) drawFeedback('正在回復畫布，仍可猜題與查看玩家。');
         canvasRecovering = true;
         updateCanvasBusy();
         canvasRenderPromise = result
@@ -272,7 +271,7 @@ let DrawCanvasSession;
             if (token === canvasRenderEpoch) {
               canvasRecovering = false;
               updateCanvasBusy();
-              drawFeedback('畫布已同步。', 'success', { onlyRecovering: true });
+              drawFeedback('', 'info', { onlyRecovering: true });
             }
           });
       } else {
@@ -318,6 +317,19 @@ let DrawCanvasSession;
     function applyCanvasSnapshot(snapshot, reset = false) {
       if (!sameCanvas(snapshot) || snapshot.version < canvasVersion) return false;
       if (!validCanvasSnapshot(snapshot)) throw Error('畫布資料超過同步上限');
+      // Deduplicate identical same-version snapshot/reset arrivals (e.g. HTTP undo reply + SSE reset echo)
+      // so the second arrival never cancels a fresh stroke or causes a redundant redraw flicker.
+      if (
+        snapshot.version === canvasVersion &&
+        canvasVersion >= 0 &&
+        !canvasRecovering &&
+        !canvasRenderError &&
+        strokes.length === snapshot.strokes.length &&
+        (strokes.length === 0 || strokes.at(-1)?.version === snapshot.strokes.at(-1)?.version)
+      ) {
+        updateCanvasQuota(snapshot);
+        return false;
+      }
       drawingPlayback.reset();
       strokes = snapshot.strokes;
       canvasVersion = snapshot.version;
@@ -386,7 +398,7 @@ let DrawCanvasSession;
       cancelStrokeInput(true);
       drawingTransport.cancel({ retainInFlight: true });
       sendQueue = drawingTransport.whenIdle();
-      drawFeedback(message + '；尚未同步的筆畫已取消，正在回復已確認畫布。', 'error');
+      drawFeedback(message, 'error');
       syncCanvas();
       settleLocalStrokes();
       return sendQueue;
@@ -401,13 +413,13 @@ let DrawCanvasSession;
         mode === 'fill' &&
         [...localStrokes.values()].some((draft) => draft.tool === 'fill' && !draft.failed)
       ) {
-        drawFeedback('填色正在同步，請稍候再填下一區。');
+        drawFeedback('請稍候再填下一區。');
         return sendQueue;
       }
       let draft = localStrokes.get(strokeId);
       if (!draft) {
         if (!localCanvasCapacity(points.length)) {
-          drawFeedback('畫布同步中的筆畫已達上限，請稍候。', 'error');
+          drawFeedback('畫筆傳送過快，請稍候再畫。', 'error');
           return sendQueue;
         }
         draft = {

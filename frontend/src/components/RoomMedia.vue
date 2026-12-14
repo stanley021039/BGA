@@ -103,7 +103,7 @@ const view = ref<MediaPlayerView>({
   nativeVideo: false,
   videoFallback: false,
   loading: false,
-  publishReason: '目前沒有可同步的媒體。',
+  publishReason: '目前沒有播放中的媒體。',
 });
 watch(
   () => [
@@ -181,26 +181,22 @@ const tabs = computed(() => [
 const syncLabel = computed(() =>
   !props.connected || !media.connected
     ? '連線恢復中'
-    : media.loading || publishing.value
-      ? '同步中…'
-      : view.value.nativeVideo
-        ? '原生播放（本機）'
-        : !item.value
-          ? '尚未播放'
-          : playing.value
-            ? '全桌播放中'
-            : '全桌暫停',
+    : view.value.nativeVideo
+      ? '原生播放'
+      : !item.value
+        ? '尚未播放'
+        : playing.value
+          ? '播放中'
+          : '已暫停',
 );
 const feedback = computed(() =>
-  media.loading
-    ? '正在同步媒體…'
-    : activeTab.value === 'request' && media.libraryLoading
-      ? '正在讀取曲庫…'
-      : activeTab.value === 'request' && media.libraryError
-        ? media.libraryError
-        : media.failed
-          ? media.message
-          : '',
+  activeTab.value === 'request' && media.libraryLoading
+    ? '正在讀取曲庫…'
+    : activeTab.value === 'request' && media.libraryError
+      ? media.libraryError
+      : media.failed
+        ? media.message
+        : '',
 );
 const musicEnabled = computed(() => prefs.audio?.music.enabled === true),
   volume = computed(() => Math.round((prefs.audio?.music.volume || 0) * 100));
@@ -219,18 +215,78 @@ let player: MediaPlayer | null = null,
   timer: ReturnType<typeof setInterval> | null = null,
   observer: MutationObserver | null = null,
   modeObserver: MutationObserver | null = null;
-// Only consecutive, connected snapshots can start a new automatic opening.
-// Initial load and reconnect establish a baseline, rather than replaying old music.
+// Persist media window open state per room code across in-room game switches so
+// switching games keeps playing media open instead of closing it on navigation.
+const mediaPersistPrefix = 'bga.media.open.v1:';
+const roomCode = computed(() => media.context.split(':')[1] || '');
+function persistKey(code = roomCode.value) {
+  return code ? mediaPersistPrefix + code : '';
+}
+function saveMediaSession(isOpen: boolean) {
+  const key = persistKey();
+  if (!key) return;
+  try {
+    if (!isOpen) sessionStorage.removeItem(key);
+    else
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          opened: true,
+          mode: mode.value,
+          wantsVideo,
+          at: Date.now(),
+        }),
+      );
+  } catch {
+    /* Private browsing must not break media playback. */
+  }
+}
+function readMediaSession(): { mode: 'full' | 'compact' | 'bar'; wantsVideo: boolean } | null {
+  const key = persistKey();
+  if (!key) return null;
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (!raw?.opened || Date.now() - Number(raw.at || 0) > 2 * 60 * 60 * 1000) return null;
+    const savedMode = ['full', 'compact', 'bar'].includes(raw.mode) ? raw.mode : 'compact';
+    return { mode: savedMode, wantsVideo: raw.wantsVideo === true };
+  } catch {
+    return null;
+  }
+}
+
+// Only consecutive, connected snapshots can start a new automatic opening,
+// EXCEPT when restoring a media window that was already open before a game switch.
 let previousMedia: { revision: number; empty: boolean } | null = null,
-  pendingOpen = '';
+  pendingOpen = '',
+  restoredForCode = '';
 function observePlayback() {
   const state = media.snapshot;
   if (!state) return;
   const empty = !state.current && !state.queue?.length;
+  const isInitial = previousMedia === null;
   if (previousMedia?.revision === state.revision) return;
   const first = previousMedia?.empty && state.current && state.playback.state === 'playing';
   previousMedia = { revision: state.revision, empty };
   if (pendingOpen !== mediaCurrentKey(state)) pendingOpen = '';
+  if (
+    isInitial &&
+    !opened.value &&
+    !props.stage &&
+    state.current &&
+    roomCode.value &&
+    restoredForCode !== roomCode.value
+  ) {
+    const saved = readMediaSession();
+    if (saved) {
+      restoredForCode = roomCode.value;
+      mode.value = saved.mode;
+      wantsVideo = saved.wantsVideo;
+      void show(false).then(() => {
+        if (opened.value && !disposed && props.connected && media.connected) player?.align();
+      });
+      return;
+    }
+  }
   if (first && !opened.value && !props.stage) pendingOpen = mediaCurrentKey(state);
   void maybeAutoOpen();
 }
@@ -294,6 +350,7 @@ function cancelQueue() {
 function closed() {
   if (dialog.value?.open || !opened.value) return;
   opened.value = false;
+  if (!disposed) saveMediaSession(false);
   pendingOpen = '';
   recentOpen.value = false;
   geometry.cancel();
@@ -316,6 +373,7 @@ async function show(load = true) {
   if (!media.enabled || disposed) return;
   const fresh = !opened.value;
   opened.value = true;
+  saveMediaSession(true);
   geometry.layout();
   await nextTick();
   if (disposed || !opened.value) return;
@@ -350,6 +408,7 @@ async function minimize(value: 'compact' | 'bar' | 'full') {
   mode.value = value;
   if (value === 'compact') activeTab.value = 'player';
   await show(false);
+  saveMediaSession(true);
   updatePresentation();
 }
 function updatePresentation() {
@@ -1216,9 +1275,7 @@ onBeforeUnmount(() => {
         ><p
           >接受後，房間點播的 YouTube
           影片會在你的媒體視窗顯示。瀏覽器仍可能需要你按播放器才能開始播放。</p
-        ><p
-          >這個分頁進其他房間沿用本次選擇，重新整理後會再詢問。略過就不載入 Google
-          播放器；之後可從「媒體」重新接受。</p
+        ><p>同意後才會載入 YouTube 影片播放器；略過則只保留音訊，之後可隨時於「媒體」開啟。</p
         ><p
           ><a href="https://policies.google.com/privacy" target="_blank" rel="noopener"
             >Google 隱私權政策</a
@@ -1227,9 +1284,7 @@ onBeforeUnmount(() => {
           ><UiButton
             variant="primary"
             label="同意播放（載入影片）"
-            @click="chooseVideo(true)" /><UiButton
-            label="略過（本機不載入）"
-            @click="chooseVideo(false)" /></div
+            @click="chooseVideo(true)" /><UiButton label="略過" @click="chooseVideo(false)" /></div
       ></UiDialog> </div
   ></Teleport>
 </template>

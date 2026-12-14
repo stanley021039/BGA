@@ -11,6 +11,7 @@
     "test:fast": "node tools/run-tests.cjs --tier=fast",
     "test:integration": "node tools/run-tests.cjs --tier=integration",
     "test:full": "node tools/run-tests.cjs --tier=all",
+    "test:e2e": "node --test tests/e2e/*.test.js",
     "data:transfer": "node tools/server-data.cjs",
     "data:transfer:ui": "node tools/server-data-ui.cjs",
     "test:affected": "node tools/test-affected.cjs",

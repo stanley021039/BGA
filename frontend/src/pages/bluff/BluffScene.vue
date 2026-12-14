@@ -310,7 +310,7 @@ function rank(index: number) {
                 ><span>{{
                   bluff.secretVisible
                     ? '秘密卡預設收起，請勿讓其他人看螢幕。'
-                    : '看身分時間已結束，秘密卡已收起。正在同步口說階段…'
+                    : '看身分時間結束，準備開始發言…'
                 }}</span></button
               ><article
                 v-else
@@ -595,7 +595,7 @@ function rank(index: number) {
           variant="secondary"
           icon="refresh"
           icon-only
-          label="重試同一操作"
+          label="重試"
           :disabled="blocked"
           @click="actions.retrySame()" /></div></div
   ></section>

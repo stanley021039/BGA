@@ -1,22 +1,10 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  useId,
-  watch,
-  defineAsyncComponent,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useChatStore } from '../stores/chat';
 import { useReactionsStore } from '../stores/reactions';
 import { useRoomStore } from '../stores/room';
 import ReactionPicker from './ReactionPicker.vue';
 import UiButton from './UiButton.vue';
-import UiBadge from './UiBadge.vue';
-import type { IngredientColor } from '../contracts/quacks';
-const QuacksGlyph = defineAsyncComponent(() => import('../pages/quacks/QuacksGlyph.vue'));
 import StatusSlot from './StatusSlot.vue';
 import '../styles/room-social.scss';
 const props = withDefaults(
@@ -47,23 +35,11 @@ const quick = computed(
         : ['👏', '🤣', '🔥']
       : []),
 );
-const notice = computed(
-  () =>
-    props.notice ||
-    (room.type === 'draw'
-      ? room.snapshot?.phase === 'finished'
-        ? '本局已結束，聊聊剛才的精彩畫作。'
-        : '閒聊與答案分流；猜題請使用作答區。'
-      : ''),
-);
+const notice = computed(() => props.notice);
 const blocked = computed(
   () => !chat.enabled || !chat.viewerId || chat.pending || reactions.pending,
 );
-const feedback = computed(() =>
-  chat.pending || reactions.pending
-    ? '傳送中…'
-    : chat.status || reactions.message || (chat.loading ? '正在載入聊天訊息…' : ''),
-);
+const feedback = computed(() => chat.status || reactions.message || '');
 function time(value: number) {
   const seconds = Math.max(0, Math.floor((clock.value - room.clockOffset - value) / 1000));
   if (seconds < 5) return '剛剛';
@@ -182,33 +158,20 @@ defineExpose({ compose, focus: focusInput });
         ><li v-if="!chat.messages.length && (chat.loading || chat.status)" class="vue-chat-empty">{{
           chat.loading ? '正在載入…' : '聊天訊息暫時無法更新。'
         }}</li
-        ><li
-          v-for="message in chat.messages"
-          :key="message.id"
-          class="vue-chat-message"
-          :data-chat-action="message.feedback?.id"
+        ><li v-for="message in chat.messages" :key="message.id" class="vue-chat-message"
           ><div class="vue-chat-message-copy"
             ><div class="vue-chat-message-meta"
-              ><UiBadge v-if="message.feedback" label="遊戲互動" /><strong>{{
-                message.name
-              }}</strong
+              ><strong>{{ message.name }}</strong
               ><span aria-hidden="true">•</span
               ><time
                 :datetime="new Date(message.at).toISOString()"
                 :title="new Date(message.at).toLocaleString()"
                 >{{ time(message.at) }}</time
               ></div
-            ><p
-              >{{ message.message
-              }}<QuacksGlyph
-                v-if="message.feedback?.item"
-                class="vue-chat-action-item"
-                :chip="{
-                  color: message.feedback.item.color as IngredientColor,
-                  value: message.feedback.item.value,
-                }"
-                :size="28" /></p></div></li
-      ></ol>
+            ><p>{{ message.message }}</p></div
+          ></li
+        ></ol
+      >
       <div :id="prefix + '-status'" class="vue-chat-feedback"
         ><StatusSlot
           :persistent="chat.pending || chat.loading || reactions.pending || !!chat.status"
@@ -247,6 +210,7 @@ defineExpose({ compose, focus: focusInput });
             @input="limitInput"
             @compositionstart="composing = true"
             @compositionend="compositionEnd"
+            @blur="composing = false"
             @keydown.enter="
               ($event.isComposing || composing) && $event.preventDefault()
             " /><UiButton

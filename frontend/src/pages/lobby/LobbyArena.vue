@@ -86,6 +86,40 @@ const pickupGuide: { kind: PickupKind; effect: string }[] = [
   { kind: 'energy', effect: '大招能量 +25' },
 ];
 const duration = ref(60);
+const selectedMode = ref<'pk' | 'team' | 'brawl'>('team');
+const arenaModes = [
+  { id: 'pk' as const, label: '個人 PK' },
+  { id: 'team' as const, label: '團隊戰' },
+  { id: 'brawl' as const, label: '大亂鬥' },
+];
+const selectedModeLabel = computed(
+  () => arenaModes.find((m) => m.id === selectedMode.value)?.label || '團隊戰',
+);
+const canStartSelectedMode = computed(() => {
+  if (
+    !lobby.connected ||
+    !ownTeam.value ||
+    !allReady.value ||
+    match.value?.phase === 'running' ||
+    lobby.arenaPending
+  )
+    return false;
+  if (selectedMode.value === 'pk') return roster.value.length === 2;
+  if (selectedMode.value === 'brawl') return roster.value.length >= 2;
+  return true;
+});
+const arenaStartHint = computed(() => {
+  if (!ownTeam.value)
+    return selectedMode.value === 'team'
+      ? '請先選擇綠隊或藍隊加入對戰。'
+      : '請先按「加入對戰」報名。';
+  if (!allReady.value) return '等待所有參戰玩家按下「準備」。';
+  if (selectedMode.value === 'pk' && roster.value.length !== 2)
+    return '個人 PK 限剛好 2 位參戰者。';
+  if (selectedMode.value === 'brawl' && roster.value.length < 2)
+    return '大亂鬥至少需要 2 位參戰者。';
+  return '全員就緒，隨時可開始' + selectedModeLabel.value + '。';
+});
 const selectedMap = ref(1);
 watch(duration, (seconds) => {
   if (seconds === 60 && selectedMap.value > 2) selectedMap.value = 1;
@@ -493,131 +527,76 @@ function start(mode: string) {
         tone="raised"
         tabindex="-1"
         title="開戰設定"
-        description="設定角色類型、選隊與配裝。每招命中同一對手最多得 1 分。"
       >
-        <SceneNpcControls />
-        <UiField
-          label="角色類型"
-          control="select"
-          :model-value="profileValue"
-          :options="archetypeOptions"
-          :disabled="!lobby.connected || playing || lobby.arenaPending"
-          @update:model-value="(value) => command('archetype', { archetype: value })"
-        />
+        <div class="arena-mode-picker" role="group" aria-label="對戰模式">
+          <UiButton
+            v-for="mode in arenaModes"
+            :key="mode.id"
+            :label="mode.label"
+            :variant="selectedMode === mode.id ? 'primary' : 'ghost'"
+            :aria-pressed="selectedMode === mode.id"
+            :disabled="playing"
+            @click="selectedMode = mode.id"
+          />
+        </div>
         <div class="lobby-arena-actions">
+          <template v-if="selectedMode === 'team'">
+            <UiButton
+              label="加入綠隊"
+              :variant="ownTeam === 'red' ? 'primary' : 'secondary'"
+              :icon="ownTeam === 'red' ? 'check' : undefined"
+              :aria-pressed="ownTeam === 'red'"
+              :disabled="!lobby.connected || playing || lobby.arenaPending"
+              @click="command('team', { team: 'red' })"
+            />
+            <UiButton
+              label="加入藍隊"
+              :variant="ownTeam === 'blue' ? 'primary' : 'secondary'"
+              :icon="ownTeam === 'blue' ? 'check' : undefined"
+              :aria-pressed="ownTeam === 'blue'"
+              :disabled="!lobby.connected || playing || lobby.arenaPending"
+              @click="command('team', { team: 'blue' })"
+            />
+            <UiButton
+              variant="ghost"
+              label="隨機選隊"
+              :disabled="!lobby.connected || playing || lobby.arenaPending"
+              @click="command('team', { team: 'random' })"
+            />
+          </template>
           <UiButton
-            label="加入綠隊"
-            :variant="ownTeam === 'red' ? 'primary' : 'secondary'"
-            :icon="ownTeam === 'red' ? 'check' : undefined"
-            :aria-pressed="ownTeam === 'red'"
+            v-else
+            :label="ownTeam ? '已報名參戰' : '加入對戰'"
+            :variant="ownTeam ? 'secondary' : 'primary'"
+            :icon="ownTeam ? 'check' : 'add'"
             :disabled="!lobby.connected || playing || lobby.arenaPending"
-            @click="command('team', { team: 'red' })"
+            @click="command('team', { team: ownTeam ? null : 'random' })"
           />
           <UiButton
-            label="加入藍隊"
-            :variant="ownTeam === 'blue' ? 'primary' : 'secondary'"
-            :icon="ownTeam === 'blue' ? 'check' : undefined"
-            :aria-pressed="ownTeam === 'blue'"
-            :disabled="!lobby.connected || playing || lobby.arenaPending"
-            @click="command('team', { team: 'blue' })"
-          />
-          <UiButton
-            label="隨機選隊"
-            :disabled="!lobby.connected || playing || lobby.arenaPending"
-            @click="command('team', { team: 'random' })"
-          />
-          <UiButton
+            v-if="selectedMode === 'team' && ownTeam"
+            variant="ghost"
             label="取消報名"
-            :disabled="!lobby.connected || playing || !ownTeam || lobby.arenaPending"
+            :disabled="!lobby.connected || playing || lobby.arenaPending"
             @click="command('team', { team: null })"
           />
         </div>
-        <UiField
-          label="對戰時間"
-          control="select"
-          v-model.number="duration"
-          :disabled="lobby.arenaPending"
-        >
-          <option v-for="seconds in [60, 120, 180]" :key="seconds" :value="seconds"
-            >{{ seconds }} 秒</option
-          >
-        </UiField>
-        <UiField
-          v-if="arena?.maps?.length"
-          label="地圖"
-          control="select"
-          v-model.number="selectedMap"
-          :disabled="lobby.arenaPending"
-        >
-          <option
-            v-for="map in arena.maps.filter((map) => duration !== 60 || !map.wide)"
-            :key="map.id"
-            :value="map.id"
-            >{{ map.name || '地圖 ' + map.id }} · {{ map.wide ? '大圖' : '小圖' }}</option
-          >
-        </UiField>
-        <figure v-if="mapPreview" class="arena-map-preview">
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            role="img"
-            aria-label="所選地圖的俯視預覽"
-          >
-            <rect
-              v-for="wall in mapPreview.walls"
-              :key="wall.id"
-              data-terrain="wall"
-              :x="wall.x"
-              :y="wall.y"
-              :width="wall.width"
-              :height="wall.height"
-            />
-            <polygon
-              v-for="zone in mapPreview.hazards"
-              :key="zone.id"
-              :data-terrain="zone.kind"
-              :points="previewOutline(zone, zone.kind)"
-            />
-            <polygon
-              v-for="zone in mapPreview.bushes"
-              :key="zone.id"
-              data-terrain="bush"
-              :points="previewOutline(zone, 'bush')"
-            />
-            <circle
-              v-for="portal in mapPreview.portals"
-              :key="portal.x + ':' + portal.y"
-              data-terrain="portal"
-              :cx="portal.x"
-              :cy="portal.y"
-              r="2.7"
-            />
-          </svg>
-          <p class="arena-map-note">{{ mapNotes[selectedMap] }}</p>
-          <figcaption>
-            <span data-terrain="wall">牆壁</span>
-            <span data-terrain="bush">草叢</span>
-            <span data-terrain="mud">泥沼</span>
-            <span data-terrain="embers">餘燼</span>
-            <span v-if="mapPreview.portals.length" data-terrain="portal">蟲洞</span>
-          </figcaption>
-        </figure>
-        <UiButton label="設定招式" icon="settings" @click="editLoadout" />
-        <div class="lobby-arena-actions">
-          <RoomInvite :arena-room-id="roomId || ''" :arena-room-name="currentRoom?.name" />
-          <UiButton label="切換房間" @click="roomDialog?.open()" />
-        </div>
         <UiList aria-label="報名玩家">
           <UiListRow v-for="p in roster" :key="p.id"
-            ><UiBadge :tone="p.team === 'red' ? 'success' : 'info'">{{ teamName(p.team) }}</UiBadge>
+            ><UiBadge
+              v-if="selectedMode === 'team'"
+              :tone="p.team === 'red' ? 'success' : 'info'"
+              >{{ teamName(p.team) }}</UiBadge
+            >
             {{ p.name }}
             <UiBadge :tone="p.ready ? 'success' : 'neutral'">{{
               p.ready ? '已準備' : '未準備'
             }}</UiBadge></UiListRow
           >
-          <UiListRow v-if="!roster.length">選隊加入對戰。</UiListRow>
+          <UiListRow v-if="!roster.length">{{
+            selectedMode === 'team' ? '選隊加入對戰。' : '按下「加入對戰」報名。'
+          }}</UiListRow>
         </UiList>
-        <div class="lobby-arena-actions">
+        <div class="lobby-arena-actions arena-primary-bar">
           <UiButton
             :label="ownReady ? '取消準備' : '準備'"
             :variant="ownReady ? 'secondary' : 'primary'"
@@ -627,47 +606,106 @@ function start(mode: string) {
           />
           <UiButton
             variant="primary"
-            label="開始個人 PK"
-            :disabled="
-              !lobby.connected ||
-              !ownTeam ||
-              !allReady ||
-              roster.length !== 2 ||
-              match?.phase === 'running' ||
-              lobby.arenaPending
-            "
-            @click="start('pk')"
-          />
-          <UiButton
-            label="開始團隊戰"
-            :disabled="
-              !lobby.connected ||
-              !ownTeam ||
-              !allReady ||
-              match?.phase === 'running' ||
-              lobby.arenaPending
-            "
-            @click="start('team')"
-          />
-          <UiButton label="試玩教學" variant="ghost" @click="practice?.open()" />
-          <UiButton
-            label="開始亂鬥"
-            :disabled="
-              !lobby.connected ||
-              !ownTeam ||
-              !allReady ||
-              roster.length < 2 ||
-              match?.phase === 'running' ||
-              lobby.arenaPending
-            "
-            @click="start('brawl')"
+            icon="play"
+            :label="'開始' + selectedModeLabel"
+            :disabled="!canStartSelectedMode"
+            @click="start(selectedMode)"
           />
         </div>
-        <p class="arena-mode-note"
-          >全員準備後可開戰。個人 PK 限 2 人。團隊戰每隊最多 8 人，無友傷。亂鬥至少 2
-          人，所有人互為對手；開場隨機配招、進場特效、戰鬥型態與全場共用地圖，包含未解鎖項目，僅限本局。60
-          秒只抽小地圖，地圖選單僅套用於 PK／團隊戰。</p
-        >
+        <p class="arena-mode-note">{{ arenaStartHint }}</p>
+        <div class="lobby-arena-actions">
+          <UiButton variant="secondary" label="設定招式" icon="settings" @click="editLoadout" />
+          <SceneNpcControls />
+        </div>
+        <details class="arena-advanced-settings">
+          <summary>進階設定、地圖預覽與房間工具</summary>
+          <div class="arena-advanced-body">
+            <UiField
+              v-if="selectedMode !== 'brawl'"
+              label="角色類型"
+              control="select"
+              :model-value="profileValue"
+              :options="archetypeOptions"
+              :disabled="!lobby.connected || playing || lobby.arenaPending"
+              @update:model-value="(value) => command('archetype', { archetype: value })"
+            />
+            <UiField
+              label="對戰時間"
+              control="select"
+              v-model.number="duration"
+              :disabled="lobby.arenaPending"
+            >
+              <option v-for="seconds in [60, 120, 180]" :key="seconds" :value="seconds"
+                >{{ seconds }} 秒</option
+              >
+            </UiField>
+            <UiField
+              v-if="selectedMode !== 'brawl' && arena?.maps?.length"
+              label="地圖"
+              control="select"
+              v-model.number="selectedMap"
+              :disabled="lobby.arenaPending"
+            >
+              <option
+                v-for="map in arena.maps.filter((map) => duration !== 60 || !map.wide)"
+                :key="map.id"
+                :value="map.id"
+                >{{ map.name || '地圖 ' + map.id }} · {{ map.wide ? '大圖' : '小圖' }}</option
+              >
+            </UiField>
+            <figure v-if="selectedMode !== 'brawl' && mapPreview" class="arena-map-preview">
+              <svg
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="所選地圖的俯視預覽"
+              >
+                <rect
+                  v-for="wall in mapPreview.walls"
+                  :key="wall.id"
+                  data-terrain="wall"
+                  :x="wall.x"
+                  :y="wall.y"
+                  :width="wall.width"
+                  :height="wall.height"
+                />
+                <polygon
+                  v-for="zone in mapPreview.hazards"
+                  :key="zone.id"
+                  :data-terrain="zone.kind"
+                  :points="previewOutline(zone, zone.kind)"
+                />
+                <polygon
+                  v-for="zone in mapPreview.bushes"
+                  :key="zone.id"
+                  data-terrain="bush"
+                  :points="previewOutline(zone, 'bush')"
+                />
+                <circle
+                  v-for="portal in mapPreview.portals"
+                  :key="portal.x + ':' + portal.y"
+                  data-terrain="portal"
+                  :cx="portal.x"
+                  :cy="portal.y"
+                  r="2.7"
+                />
+              </svg>
+              <p class="arena-map-note">{{ mapNotes[selectedMap] }}</p>
+              <figcaption>
+                <span data-terrain="wall">牆壁</span>
+                <span data-terrain="bush">草叢</span>
+                <span data-terrain="mud">泥沼</span>
+                <span data-terrain="embers">餘燼</span>
+                <span v-if="mapPreview.portals.length" data-terrain="portal">蟲洞</span>
+              </figcaption>
+            </figure>
+            <div class="lobby-arena-actions">
+              <RoomInvite :arena-room-id="roomId || ''" :arena-room-name="currentRoom?.name" />
+              <UiButton variant="ghost" label="切換房間" @click="roomDialog?.open()" />
+              <UiButton variant="ghost" label="試玩教學" @click="practice?.open()" />
+            </div>
+          </div>
+        </details>
       </UiPanel>
       <UiPanel
         v-if="match && (playing || cleanView)"

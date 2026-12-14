@@ -75,7 +75,7 @@ function command(command: string, extra: Record<string, unknown> = {}) {
 <template>
   <div v-if="state.combat" class="coc-combat">
     <h3>戰鬥 · 第 {{ b.round }} 回合</h3>
-    <p>擲骰由伺服器自動完成。骰值、彈藥與已接受的傷害會隨操作保存。</p>
+    <p>攻擊與傷害擲骰會自動結算並更新狀態。</p>
     <div class="coc-opponents"
       ><p v-for="monster in b.monsters" :key="monster.id"
         >{{ monster.name }}：<span v-if="monster.limbs.length"

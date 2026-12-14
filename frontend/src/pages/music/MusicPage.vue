@@ -9,6 +9,7 @@ import StatusSlot from '../../components/StatusSlot.vue';
 import UiButton from '../../components/UiButton.vue';
 import AudioPreview from '../../components/AudioPreview.vue';
 const store = useMusicStore(),
+  composeOpen = ref(false),
   query = ref(''),
   title = ref(''),
   file = shallowRef<File | null>(null),
@@ -60,6 +61,16 @@ onMounted(() => void store.load());
   ><p
     >上傳後所有已登入會員都能收聽，同房玩家都可在遊戲桌選曲播放。每首最多 20 MB，每人最多 20 首。</p
   >
+  <div class="resource-compose-bar" :data-open="composeOpen">
+    <UiButton
+      :variant="composeOpen ? 'ghost' : 'primary'"
+      :icon="composeOpen ? 'close' : 'add'"
+      :label="composeOpen ? '收起上傳表單' : '上傳新音樂'"
+      :aria-expanded="composeOpen"
+      @click="composeOpen = !composeOpen"
+    />
+    <StatusSlot v-if="!composeOpen" class="resource-status" :message="message" :error="failed" />
+  </div>
   <form id="music-upload" class="vue-stitch-panel" @submit.prevent="upload" :aria-busy="pending"
     ><label
       >曲名<input

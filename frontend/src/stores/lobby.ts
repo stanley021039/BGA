@@ -758,7 +758,11 @@ export const useLobbyStore = defineStore('lobby', () => {
     try {
       if (presenceJob) await presenceJob;
       if (!current(epoch, account) || document.hidden) return false;
-      consume(await request('/api/lobby/emote', { expression }));
+      if (wsLive && ws?.readyState === WebSocket.OPEN) {
+        await sendWsAction({ t: 'emote', expression });
+      } else {
+        consume(await request('/api/lobby/emote', { expression }));
+      }
       return current(epoch, account);
     } catch (cause) {
       if (
@@ -774,6 +778,13 @@ export const useLobbyStore = defineStore('lobby', () => {
         else schedulePresence(500);
       }
     }
+  }
+  async function sendBarrage(payload: Record<string, unknown>): Promise<void> {
+    if (wsLive && ws?.readyState === WebSocket.OPEN) {
+      await sendWsAction({ t: 'barrage', ...payload });
+      return;
+    }
+    consume(await request('/api/lobby/barrage', payload));
   }
   function pruneSeatHints(data: PublicRoom[]) {
     for (const type of gameTypes)
@@ -1052,6 +1063,7 @@ export const useLobbyStore = defineStore('lobby', () => {
     refreshRooms,
     loadExpressions,
     emote,
+    sendBarrage,
     enter,
     resume,
   };
