@@ -4,6 +4,12 @@
 // an open Central Starlight Spawn Plaza, and 6 genre-grouped macro-zones.
 
 import { getContinentObstacles } from './world-continent-collision.js';
+import {
+  getPixelFountainSprite,
+  getPixelLandmarkSprite,
+  getPixelPropSprite,
+  getPixelTerrainPattern,
+} from './world-continent-pixel-art.js';
 
 export const DEFAULT_CHUNK_SIZE = 512;
 export const DEFAULT_MAX_CHUNKS = 48;
@@ -11,6 +17,8 @@ export const DEFAULT_MAX_CHUNKS = 48;
 // Cached 32-bit Style-C (Stardew x Eastward) seamless offscreen pixel tile patterns
 const styleCPatternCache = new Map();
 function getStyleCPattern(ctx, kind) {
+  const unified = getPixelTerrainPattern(ctx, kind);
+  if (unified) return unified;
   if (typeof document === 'undefined' || !ctx?.createPattern) return null;
   const cached = styleCPatternCache.get(kind);
   if (cached) return cached;
@@ -759,6 +767,24 @@ function drawCartoonSignpost(ctx, x, y, flip = 1) {
 
 // Billowing DrinkBox Multi-Puff Tree (~155px tall = ~2.7x player height, exact match to screenshot!)
 function drawTree(ctx, x, y, style = 'oak', sc = 1, seed = 19) {
+  const spriteKind =
+    style === 'cactus'
+      ? 'cactus'
+      : style === 'pine'
+        ? 'pine'
+        : Math.abs(Math.round(x * 7 + y * 13)) % 3 === 0
+          ? 'autumnOak'
+          : 'oak';
+  const sp = getPixelPropSprite(spriteKind);
+  if (sp) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sp.canvas, -sp.anchorX, -sp.anchorY, sp.w, sp.h);
+    ctx.restore();
+    return;
+  }
   const rand = mulberry32(seed);
   ctx.save();
   ctx.translate(x, y);
@@ -951,6 +977,16 @@ function drawTree(ctx, x, y, style = 'oak', sc = 1, seed = 19) {
 }
 
 function drawMountain(ctx, x, y, sc = 1) {
+  const sp = getPixelPropSprite('mountain');
+  if (sp) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sp.canvas, -sp.anchorX, -sp.anchorY, sp.w, sp.h);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(sc, sc);
@@ -1593,8 +1629,8 @@ function drawSpawnPlaza(ctx, plaza, bounds, landmarkImages = null) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Inner warm stone flagstone field
-  ctx.fillStyle = '#baa37e';
+  // Inner warm 32-bit pixel cobblestone courtyard
+  ctx.fillStyle = getPixelTerrainPattern(ctx, 'cobble') || '#baa37e';
   ctx.beginPath();
   ctx.roundRect(-rx + 18, -ry + 18, (rx - 18) * 2, (ry - 18) * 2, 16);
   ctx.fill();
@@ -1645,6 +1681,41 @@ function drawSpawnPlaza(ctx, plaza, bounds, landmarkImages = null) {
   ctx.fillRect(-34, ry - 40, 68, 46);
   ctx.fillRect(-rx - 6, -34, 46, 68);
   ctx.fillRect(rx - 40, -34, 46, 68);
+
+  const pxFountain = getPixelFountainSprite();
+  if (pxFountain) {
+    // 4 warm wooden benches + cozy flowerbeds framing the Starlight Plaza
+    const beds = [
+      [-rx + 28, -ry + 28, 72, 24],
+      [rx - 100, -ry + 28, 72, 24],
+      [-rx + 28, ry - 52, 72, 24],
+      [rx - 100, ry - 52, 72, 24],
+    ];
+    for (const [bx, by, bw, bh] of beds) {
+      ctx.fillStyle = '#476b32';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 6);
+      ctx.fill();
+      ctx.fillStyle = '#6e9c46';
+      ctx.fillRect(bx + 4, by + 4, bw - 8, bh - 8);
+      for (let fx = bx + 10; fx < bx + bw - 10; fx += 14) {
+        ctx.fillStyle = fx % 28 === 0 ? '#f5cb5c' : '#eb6b7f';
+        ctx.fillRect(fx, by + 8, 6, 6);
+      }
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      pxFountain.canvas,
+      -pxFountain.w / 2,
+      -pxFountain.h / 2 - 6,
+      pxFountain.w,
+      pxFountain.h,
+    );
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
 
   // Decorative inlaid 8-point Starlight Compass Rose mosaic around fountain
   ctx.fillStyle = 'rgba(214, 174, 96, 0.34)';
@@ -1870,18 +1941,22 @@ function drawGameZoneStage(ctx, p, bounds) {
   ctx.roundRect(-rx, -ry, rx * 2, ry * 2, 20);
   ctx.fill();
 
-  // 4. Inner raised themed courtyard floor
-  ctx.fillStyle = isDarkZone
-    ? p.theme === 'city'
-      ? '#3a4252'
-      : '#1c1a33'
-    : p.theme === 'desert'
-      ? '#c99762'
-      : p.biome === 'draw'
-        ? '#e8dec5'
-        : p.biome === 'quacks'
-          ? '#2c4c3c'
-          : '#ab9470';
+  // 4. Inner raised themed 32-bit pixel courtyard floor
+  const stagePatKind =
+    p.theme === 'cyberpunk'
+      ? 'cyberpunk'
+      : p.theme === 'space'
+        ? 'space'
+        : p.theme === 'city'
+          ? 'city'
+          : p.theme === 'desert'
+            ? 'desert'
+            : p.biome === 'quacks'
+              ? 'forest'
+              : 'cobble';
+  ctx.fillStyle =
+    getPixelTerrainPattern(ctx, stagePatKind) ||
+    (isDarkZone ? '#25233c' : p.theme === 'desert' ? '#c99762' : '#ab9470');
   ctx.beginPath();
   ctx.roundRect(-rx + 10, -ry + 10, (rx - 10) * 2, (ry - 10) * 2, 14);
   ctx.fill();
@@ -2008,38 +2083,26 @@ function drawGameZoneStage(ctx, p, bounds) {
 function drawPortalLandmark(ctx, p, bounds, landmarkImages = null) {
   if (!inBounds(bounds, p.x, p.y, 380)) return;
   drawGameZoneStage(ctx, p, bounds);
-  const sprite = landmarkImages?.get(p.id);
-  if (sprite && sprite.complete && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
+  // Prefer external transparent WebP sprite if provided, else use unified 32-bit pixel bakery sprite
+  const extSprite = landmarkImages?.get(p.id);
+  if (extSprite && extSprite.complete && extSprite.naturalWidth > 0) {
     const isWide = p.bld === 'arena' || p.bld === 'track';
-    const isShrine = p.bld === 'shrine';
-    const rx = isWide ? 210 : isShrine ? 195 : 172;
-    const ry = isWide ? 148 : isShrine ? 138 : 122;
-    const innerW = (rx - 10) * 2;
-    const innerH = (ry - 10) * 2;
-    // Cover-fit slightly inside the rounded stage so the Style-C pixel diorama fills the courtyard seamlessly
-    const scale = Math.max(innerW / sprite.naturalWidth, innerH / sprite.naturalHeight) * 1.04;
-    const dw = sprite.naturalWidth * scale;
-    const dh = sprite.naturalHeight * scale;
+    const maxW = isWide ? 340 : 280;
+    const maxH = isWide ? 280 : 250;
+    const sc = Math.min(maxW / extSprite.naturalWidth, maxH / extSprite.naturalHeight);
+    const dw = extSprite.naturalWidth * sc;
+    const dh = extSprite.naturalHeight * sc;
     ctx.save();
-    ctx.translate(p.x, p.y + 10);
-    ctx.beginPath();
-    ctx.roundRect(-rx + 10, -ry + 10, innerW, innerH, 14);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
-    // Subtle warm vignette bevel hugging the stage curb
-    const grad = ctx.createRadialGradient(
-      0,
-      0,
-      Math.min(rx, ry) * 0.55,
-      0,
-      0,
-      Math.max(rx, ry) * 1.06,
-    );
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    grad.addColorStop(1, 'rgba(18, 14, 10, 0.28)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(-rx + 10, -ry + 10, innerW, innerH);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(extSprite, p.x - dw / 2, p.y + 42 - dh, dw, dh);
+    ctx.restore();
+    return;
+  }
+  const pxBld = getPixelLandmarkSprite(p);
+  if (pxBld) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pxBld.canvas, p.x - pxBld.anchorX, p.y + 46 - pxBld.anchorY, pxBld.w, pxBld.h);
     ctx.restore();
     return;
   }
@@ -2613,7 +2676,7 @@ function paintSoftBiome(ctx, b, bounds) {
     outer: 'rgba(78, 125, 68, 0.78)',
     inner: 'rgba(102, 150, 80, 0.72)',
   };
-  const isSketch = b.id === 'draw' || b.id === 'sketch';
+  const isSketch = false;
   const isAlchemyForest = b.id === 'quacks';
 
   ctx.save();
@@ -2934,8 +2997,8 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null, landmark
     drawGrassTuft(ctx, gx, gy, sc, i % 2 === 0 ? '#669650' : '#4a7a42');
   }
 
-  // Sketchbook Parchment Grid Valley
-  if (inBounds(bounds, 1980, 3180, 1200)) {
+  // Drawing Valley blends cleanly with warm pixel meadow grass (matching Style C reference)
+  if (false && inBounds(bounds, 1980, 3180, 1200)) {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(1980, 3180, 1080, 810, 0, 0, Math.PI * 2);
@@ -3079,11 +3142,11 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null, landmark
     ctx.strokeStyle = 'rgba(30, 26, 22, 0.55)';
     ctx.lineWidth = 86;
     ctx.stroke();
-    ctx.strokeStyle = '#1c5d6b';
+    ctx.strokeStyle = '#1b505e';
     ctx.lineWidth = 76;
     ctx.stroke();
-    ctx.strokeStyle = '#2f8591';
-    ctx.lineWidth = 54;
+    ctx.strokeStyle = getPixelTerrainPattern(ctx, 'water') || '#2a7280';
+    ctx.lineWidth = 60;
     ctx.stroke();
     ctx.strokeStyle = 'rgba(184, 238, 236, 0.45)';
     ctx.lineWidth = 9;
@@ -3103,14 +3166,13 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null, landmark
     drawSpawnPlaza(ctx, spec.plaza, bounds, landmarkImages);
   }
 
-  // Lush hand-inked tall grass patches
+  // Soft feathered 32-bit pixel tall grass patches (no harsh cartoon black ring!)
   for (const g of spec.tallGrass || []) {
     if (!inBounds(bounds, g.x, g.y, Math.max(g.rx, g.ry) + 40)) continue;
-    ctx.fillStyle = '#2f5434';
+    ctx.fillStyle = 'rgba(46, 82, 42, 0.42)';
     ctx.beginPath();
     ctx.ellipse(g.x, g.y, g.rx, g.ry, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 3.6);
     for (let k = 0; k < 20; k++) {
       const ang = rand() * Math.PI * 2;
       const rr = Math.sqrt(rand());
