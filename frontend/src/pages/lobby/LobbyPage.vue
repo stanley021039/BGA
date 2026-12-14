@@ -149,14 +149,14 @@ function transitionToZone(
   zoneTransitioning.value = true;
 
   zoneFadeTimer = setTimeout(() => {
+    backdrop.value?.walkToPercent(targetX, targetY, { zoneWarp: true, zoneId: dest.id });
+    playerPos.value = { x: targetX, y: targetY };
     activeZoneId.value = dest.id;
     try {
       sessionStorage.setItem('ah-world-zone', dest.id);
     } catch {
       /* ignore */
     }
-    playerPos.value = { x: targetX, y: targetY };
-    backdrop.value?.walkToPercent(targetX, targetY, { zoneWarp: true, zoneId: dest.id });
     cameraTick.value++;
     zoneFinishTimer = setTimeout(() => {
       zoneTransitioning.value = false;

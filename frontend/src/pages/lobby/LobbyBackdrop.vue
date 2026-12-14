@@ -121,6 +121,7 @@ const isContinent = computed(() => !props.arenaPage && !!props.continentMode);
 const currentZoneId = computed(() => props.activeZoneId || zonesSpec.defaultZone);
 const activeZone = computed(() => getZoneById(currentZoneId.value, zonesSpec)!);
 let lastValidatedZoneKey = '';
+let pendingZoneWarp: { zoneId: string; x: number; y: number; until: number } | null = null;
 const world = ref<HTMLElement | null>(null);
 const cameraPanning = ref(false);
 const focusPoint = { x: 50, y: 50 };
@@ -255,6 +256,16 @@ watch(
     if (me) {
       const zoneKey = currentZoneId.value + ':' + me.id;
       if (
+        isContinent.value &&
+        pendingZoneWarp &&
+        pendingZoneWarp.zoneId === currentZoneId.value &&
+        performance.now() < pendingZoneWarp.until
+      ) {
+        lastValidatedZoneKey = zoneKey;
+        focusPoint.x = pendingZoneWarp.x;
+        focusPoint.y = pendingZoneWarp.y;
+        emit('player-position', { x: pendingZoneWarp.x, y: pendingZoneWarp.y });
+      } else if (
         isContinent.value &&
         lobby.connected &&
         lastValidatedZoneKey !== zoneKey &&
@@ -636,6 +647,15 @@ function walkToPercent(x: number, y: number, opts?: { zoneWarp?: boolean; zoneId
       ? findNearestWalkableInZone(clampedX, clampedY, targetZone)
       : { x: clampedX, y: clampedY };
   if (opts?.zoneWarp) {
+    const destZoneId = opts.zoneId || currentZoneId.value;
+    const selfId = lobby.snapshot?.selfId || '';
+    if (selfId) lastValidatedZoneKey = destZoneId + ':' + selfId;
+    pendingZoneWarp = {
+      zoneId: destZoneId,
+      x: target.x,
+      y: target.y,
+      until: performance.now() + 900,
+    };
     focusPoint.x = target.x;
     focusPoint.y = target.y;
     applyCamera();

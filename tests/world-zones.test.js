@@ -33,10 +33,13 @@ test('world-zones.json defines 6 connected 16:9 zones with WebP assets and 100% 
   const zoneIds = new Set(spec.zones.map((z) => z.id));
 
   for (const z of spec.zones) {
-    const imgFile = path.join(root, 'public', z.image);
+    const imgFile = path.join(root, 'public', z.image.split('?')[0]);
     assert.ok(fs.existsSync(imgFile), `Missing zone WebP asset: ${z.image}`);
     const stat = fs.statSync(imgFile);
-    assert.ok(stat.size > 40000 && stat.size < 600000, `Zone WebP size out of budget: ${z.image}`);
+    assert.ok(
+      stat.size > 100000 && stat.size < 1800000,
+      `Zone WebP size out of budget: ${z.image}`,
+    );
     assert.ok(z.exits.length >= 3, `Zone ${z.id} should connect to at least 3 exits`);
     for (const ex of z.exits) {
       assert.ok(

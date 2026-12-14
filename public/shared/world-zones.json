@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "defaultZone": "plaza",
   "world": { "width": 2304, "height": 1296 },
   "zones": [
@@ -8,10 +8,10 @@
       "name": "302 星光樞紐廣場",
       "shortName": "星光廣場",
       "theme": "grassland",
-      "themeLabel": "草原星光域",
+      "themeLabel": "豐緣翠綠原野",
       "subtitle": "冒險起點・四通八達正交大道樞紐",
       "accent": "#facc15",
-      "image": "/assets/world/zones/plaza.webp",
+      "image": "/assets/world/zones/plaza.webp?v=emerald-hd",
       "worldMapPos": { "x": 50, "y": 48 },
       "spawn": { "xPct": 50, "yPct": 65 },
       "portals": [
@@ -24,12 +24,12 @@
           "sub": "5×5 特務聯想・情報總部",
           "seats": "4–10 人",
           "accent": "#e05263",
-          "xPct": 22,
-          "yPct": 41,
-          "doorXPct": 22,
-          "doorYPct": 47,
-          "radius": 9.5,
-          "wall": { "minX": 9, "maxX": 35, "minY": 10, "maxY": 38 }
+          "xPct": 26,
+          "yPct": 36,
+          "doorXPct": 26,
+          "doorYPct": 45,
+          "radius": 10.5,
+          "wall": { "minX": 16, "maxX": 36, "minY": 11, "maxY": 38 }
         },
         {
           "id": "gacha",
@@ -41,12 +41,12 @@
           "sub": "星光樞紐北翼・黃金扭蛋神殿",
           "seats": "個人施設",
           "accent": "#facc15",
-          "xPct": 67,
+          "xPct": 70,
           "yPct": 34,
-          "doorXPct": 63,
-          "doorYPct": 41,
-          "radius": 9.5,
-          "wall": { "minX": 57, "maxX": 78, "minY": 5, "maxY": 32 }
+          "doorXPct": 70,
+          "doorYPct": 44,
+          "radius": 10.5,
+          "wall": { "minX": 61, "maxX": 80, "minY": 8, "maxY": 36 }
         },
         {
           "id": "lounge",
@@ -57,12 +57,12 @@
           "sub": "星光樞紐南林・營火休憩酒館",
           "seats": "1–10 人",
           "accent": "#fb923c",
-          "xPct": 24,
-          "yPct": 76,
-          "doorXPct": 34,
-          "doorYPct": 74,
-          "radius": 10,
-          "wall": { "minX": 13, "maxX": 31, "minY": 60, "maxY": 83 }
+          "xPct": 30,
+          "yPct": 82,
+          "doorXPct": 30,
+          "doorYPct": 91,
+          "radius": 10.5,
+          "wall": { "minX": 21, "maxX": 39, "minY": 61, "maxY": 86 }
         },
         {
           "id": "rules",
@@ -71,15 +71,15 @@
           "route": "/rules",
           "label": "遊戲規則館",
           "icon": "📖",
-          "sub": "星光廣場南翼・石板規則圖書館",
+          "sub": "星光廣場南翼・藍頂規則圖書館",
           "seats": "全遊戲教學",
           "accent": "#93c5fd",
-          "xPct": 74,
-          "yPct": 77,
-          "doorXPct": 64,
-          "doorYPct": 76,
-          "radius": 11.5,
-          "wall": { "minX": 67, "maxX": 84, "minY": 58, "maxY": 80 }
+          "xPct": 70,
+          "yPct": 82,
+          "doorXPct": 70,
+          "doorYPct": 91,
+          "radius": 10.5,
+          "wall": { "minX": 61, "maxX": 79, "minY": 61, "maxY": 87 }
         }
       ],
       "exits": [
@@ -106,7 +106,7 @@
           "yPct": 94,
           "radius": 5.2,
           "toZone": "metropolis",
-          "arriveXPct": 26,
+          "arriveXPct": 17,
           "arriveYPct": 18
         },
         {
@@ -116,11 +116,11 @@
           "kind": "road",
           "direction": "W",
           "xPct": 5,
-          "yPct": 52,
+          "yPct": 50,
           "radius": 5.2,
           "toZone": "drawing",
           "arriveXPct": 86,
-          "arriveYPct": 55
+          "arriveYPct": 61
         },
         {
           "id": "plaza-to-harbor",
@@ -129,11 +129,11 @@
           "kind": "bridge",
           "direction": "E",
           "xPct": 95,
-          "yPct": 52,
+          "yPct": 50,
           "radius": 5.2,
           "toZone": "harbor",
           "arriveXPct": 14,
-          "arriveYPct": 50
+          "arriveYPct": 52
         },
         {
           "id": "plaza-to-fantasy",
@@ -141,22 +141,23 @@
           "icon": "↙️",
           "kind": "road",
           "direction": "W",
-          "xPct": 7,
-          "yPct": 88,
+          "xPct": 11,
+          "yPct": 86,
           "radius": 5.2,
           "toZone": "fantasy",
-          "arriveXPct": 78,
+          "arriveXPct": 19,
           "arriveYPct": 20
         }
       ],
       "obstacles": [
-        { "kind": "circle", "id": "plaza-fountain", "xPct": 50, "yPct": 51, "rPct": 5.2 },
-        { "kind": "rect", "id": "plaza-river-n", "minX": 81, "maxX": 93, "minY": 0, "maxY": 44 },
-        { "kind": "rect", "id": "plaza-river-s", "minX": 86, "maxX": 98, "minY": 61, "maxY": 100 }
+        { "kind": "circle", "id": "plaza-fountain", "xPct": 50, "yPct": 50, "rPct": 5.0 },
+        { "kind": "rect", "id": "plaza-river-n", "minX": 81, "maxX": 92, "minY": 0, "maxY": 42 },
+        { "kind": "rect", "id": "plaza-river-s", "minX": 81, "maxX": 92, "minY": 58, "maxY": 100 }
       ],
       "walkableZones": [
-        { "minX": 0, "maxX": 100, "minY": 46, "maxY": 59 },
-        { "minX": 45, "maxX": 55, "minY": 0, "maxY": 100 }
+        { "minX": 0, "maxX": 100, "minY": 44, "maxY": 56 },
+        { "minX": 44, "maxX": 56, "minY": 0, "maxY": 100 },
+        { "minX": 24, "maxX": 76, "minY": 88, "maxY": 96 }
       ]
     },
     {
@@ -164,12 +165,12 @@
       "name": "西岸繪畫創作紙本谷",
       "shortName": "繪畫創作谷",
       "theme": "grassland",
-      "themeLabel": "創作綠谷",
-      "subtitle": "繪畫創作大區・畫架廣場與星空電波塔",
-      "accent": "#38bdf8",
-      "image": "/assets/world/zones/drawing.webp",
+      "themeLabel": "櫻花秋林星空谷",
+      "subtitle": "繪畫創作大區・櫻花畫架廣場與星空潟湖觀星台",
+      "accent": "#f472b6",
+      "image": "/assets/world/zones/drawing.webp?v=emerald-hd",
       "worldMapPos": { "x": 18, "y": 48 },
-      "spawn": { "xPct": 50, "yPct": 63 },
+      "spawn": { "xPct": 50, "yPct": 76 },
       "portals": [
         {
           "id": "brainwave",
@@ -177,15 +178,15 @@
           "kind": "game",
           "label": "電波畫家",
           "icon": "🔮",
-          "sub": "繪畫北翼・星空水晶電波畫室",
+          "sub": "星空潟湖島・紫晶電波觀星台",
           "seats": "3–8 人",
           "accent": "#c084fc",
           "xPct": 50,
-          "yPct": 22,
+          "yPct": 23,
           "doorXPct": 50,
           "doorYPct": 30,
           "radius": 9.5,
-          "wall": { "minX": 41, "maxX": 59, "minY": 4, "maxY": 22 }
+          "wall": { "minX": 43, "maxX": 57, "minY": 3, "maxY": 25 }
         },
         {
           "id": "minimal",
@@ -193,15 +194,15 @@
           "kind": "game",
           "label": "極簡畫家",
           "icon": "📐",
-          "sub": "西岬・極簡幾何美術館",
+          "sub": "西岬・蒙德里安幾何美術館",
           "seats": "3–8 人",
           "accent": "#ef4444",
-          "xPct": 16,
-          "yPct": 56,
-          "doorXPct": 23,
-          "doorYPct": 62,
-          "radius": 10,
-          "wall": { "minX": 6, "maxX": 25, "minY": 35, "maxY": 58 }
+          "xPct": 21,
+          "yPct": 70,
+          "doorXPct": 21,
+          "doorYPct": 78,
+          "radius": 10.5,
+          "wall": { "minX": 11, "maxX": 32, "minY": 43, "maxY": 73 }
         },
         {
           "id": "draw",
@@ -209,15 +210,15 @@
           "kind": "game",
           "label": "你畫我猜／塗鴉神諭",
           "icon": "🎨",
-          "sub": "紙本谷中心・巨型畫架廣場",
+          "sub": "櫻花谷中心・巨型畫架圓環",
           "seats": "2–8 人",
           "accent": "#0ea5e9",
           "xPct": 50,
-          "yPct": 53,
+          "yPct": 63,
           "doorXPct": 50,
-          "doorYPct": 62,
-          "radius": 9.5,
-          "wall": { "minX": 46, "maxX": 54, "minY": 47, "maxY": 55 }
+          "doorYPct": 72,
+          "radius": 10,
+          "wall": { "minX": 46, "maxX": 54, "minY": 55, "maxY": 65 }
         },
         {
           "id": "telephone",
@@ -225,15 +226,15 @@
           "kind": "game",
           "label": "傳情畫意",
           "icon": "✉️",
-          "sub": "紙本谷南岸・接龍郵政屋",
+          "sub": "櫻花谷東南・暖黃接龍郵政屋",
           "seats": "3–8 人",
           "accent": "#eab308",
-          "xPct": 63,
-          "yPct": 83,
-          "doorXPct": 57,
-          "doorYPct": 88,
-          "radius": 10,
-          "wall": { "minX": 55, "maxX": 71, "minY": 69, "maxY": 84 }
+          "xPct": 78,
+          "yPct": 82,
+          "doorXPct": 76,
+          "doorYPct": 90,
+          "radius": 10.5,
+          "wall": { "minX": 70, "maxX": 87, "minY": 65, "maxY": 85 }
         }
       ],
       "exits": [
@@ -244,11 +245,11 @@
           "kind": "road",
           "direction": "E",
           "xPct": 95,
-          "yPct": 55,
+          "yPct": 61,
           "radius": 5.2,
           "toZone": "plaza",
           "arriveXPct": 14,
-          "arriveYPct": 52
+          "arriveYPct": 50
         },
         {
           "id": "drawing-to-fantasy",
@@ -260,7 +261,7 @@
           "yPct": 94,
           "radius": 5.2,
           "toZone": "fantasy",
-          "arriveXPct": 78,
+          "arriveXPct": 81,
           "arriveYPct": 20
         },
         {
@@ -268,23 +269,23 @@
           "label": "前往競速荒原",
           "icon": "⬆️",
           "kind": "road",
-          "direction": "N",
-          "xPct": 16,
-          "yPct": 10,
+          "direction": "W",
+          "xPct": 7,
+          "yPct": 21,
           "radius": 5.2,
           "toZone": "frontier",
           "arriveXPct": 14,
-          "arriveYPct": 52
+          "arriveYPct": 60
         }
       ],
       "obstacles": [
-        { "kind": "rect", "id": "draw-river-l", "minX": 33, "maxX": 43, "minY": 0, "maxY": 32 },
-        { "kind": "rect", "id": "draw-river-r", "minX": 57, "maxX": 72, "minY": 0, "maxY": 32 },
-        { "kind": "rect", "id": "draw-stream-sw", "minX": 0, "maxX": 22, "minY": 80, "maxY": 100 }
+        { "kind": "rect", "id": "draw-lagoon-l", "minX": 18, "maxX": 43, "minY": 0, "maxY": 38 },
+        { "kind": "rect", "id": "draw-lagoon-r", "minX": 57, "maxX": 86, "minY": 0, "maxY": 41 }
       ],
       "walkableZones": [
-        { "minX": 46, "maxX": 54, "minY": 24, "maxY": 100 },
-        { "minX": 24, "maxX": 100, "minY": 50, "maxY": 62 }
+        { "minX": 46, "maxX": 54, "minY": 26, "maxY": 100 },
+        { "minX": 60, "maxX": 100, "minY": 56, "maxY": 66 },
+        { "minX": 18, "maxX": 80, "minY": 74, "maxY": 92 }
       ]
     },
     {
@@ -292,12 +293,12 @@
       "name": "西南跑團與奇幻群島",
       "shortName": "跑團奇幻島",
       "theme": "ocean",
-      "themeLabel": "奇幻霧港",
-      "subtitle": "跑團奇幻大區・煉金大釜、霧港燈塔與古神環礁",
+      "themeLabel": "熱帶珊瑚火山群島",
+      "subtitle": "跑團奇幻大區・女巫大釜、珊瑚燈塔與火山古神環礁",
       "accent": "#34d399",
-      "image": "/assets/world/zones/fantasy.webp",
+      "image": "/assets/world/zones/fantasy.webp?v=emerald-hd",
       "worldMapPos": { "x": 22, "y": 82 },
-      "spawn": { "xPct": 56, "yPct": 35 },
+      "spawn": { "xPct": 50, "yPct": 49 },
       "portals": [
         {
           "id": "quacks",
@@ -305,15 +306,15 @@
           "kind": "game",
           "label": "郎中闖江湖",
           "icon": "🧪",
-          "sub": "橙華藥草林・煉金大釜",
+          "sub": "螢光藥草林・沸騰女巫大釜",
           "seats": "2–8 人",
           "accent": "#34d399",
-          "xPct": 56,
-          "yPct": 24,
-          "doorXPct": 56,
-          "doorYPct": 33,
+          "xPct": 50,
+          "yPct": 29,
+          "doorXPct": 50,
+          "doorYPct": 36,
           "radius": 9.5,
-          "wall": { "minX": 52, "maxX": 61, "minY": 15, "maxY": 25 }
+          "wall": { "minX": 46, "maxX": 54, "minY": 21, "maxY": 30 }
         },
         {
           "id": "trpg",
@@ -321,15 +322,15 @@
           "kind": "game",
           "label": "霧港跑團",
           "icon": "🎲",
-          "sub": "武斗霧港・紅白燈塔離島",
+          "sub": "珊瑚沙灘島・紅白條紋燈塔港",
           "seats": "1–8 人",
           "accent": "#38bdf8",
-          "xPct": 38,
+          "xPct": 16,
           "yPct": 68,
-          "doorXPct": 30,
-          "doorYPct": 72,
+          "doorXPct": 21,
+          "doorYPct": 74,
           "radius": 11,
-          "wall": { "minX": 39, "maxX": 45, "minY": 45, "maxY": 72 }
+          "wall": { "minX": 10, "maxX": 23, "minY": 48, "maxY": 70 }
         },
         {
           "id": "coc",
@@ -337,15 +338,15 @@
           "kind": "game",
           "label": "克蘇魯的呼喚",
           "icon": "🐙",
-          "sub": "克蘇魯火山口・古神環礁遺跡",
+          "sub": "玄武岩火山島・潮池古神遺跡",
           "seats": "1–4 人",
           "accent": "#14b8a6",
-          "xPct": 78,
-          "yPct": 68,
-          "doorXPct": 66,
-          "doorYPct": 72,
-          "radius": 11,
-          "wall": { "minX": 73, "maxX": 88, "minY": 55, "maxY": 76 }
+          "xPct": 83,
+          "yPct": 84,
+          "doorXPct": 71,
+          "doorYPct": 74,
+          "radius": 12.5,
+          "wall": { "minX": 74, "maxX": 93, "minY": 64, "maxY": 88 }
         }
       ],
       "exits": [
@@ -355,7 +356,7 @@
           "icon": "⬆️",
           "kind": "road",
           "direction": "N",
-          "xPct": 78,
+          "xPct": 83,
           "yPct": 8,
           "radius": 5.2,
           "toZone": "drawing",
@@ -369,11 +370,11 @@
           "kind": "road",
           "direction": "N",
           "xPct": 16,
-          "yPct": 18,
+          "yPct": 8,
           "radius": 5.2,
           "toZone": "plaza",
-          "arriveXPct": 18,
-          "arriveYPct": 88
+          "arriveXPct": 17,
+          "arriveYPct": 76
         },
         {
           "id": "fantasy-ferry-metropolis",
@@ -381,25 +382,24 @@
           "icon": "⛵",
           "kind": "ferry",
           "direction": "E",
-          "xPct": 16,
-          "yPct": 81,
+          "xPct": 29,
+          "yPct": 83,
           "radius": 6.0,
           "toZone": "metropolis",
-          "arriveXPct": 22,
-          "arriveYPct": 78
+          "arriveXPct": 26,
+          "arriveYPct": 83
         }
       ],
       "obstacles": [
-        { "kind": "rect", "id": "fan-sea-w", "minX": 0, "maxX": 14, "minY": 44, "maxY": 66 },
-        { "kind": "rect", "id": "fan-sea-mid", "minX": 47, "maxX": 62, "minY": 44, "maxY": 64 },
-        { "kind": "rect", "id": "fan-sea-mid-s", "minX": 46, "maxX": 62, "minY": 80, "maxY": 100 },
-        { "kind": "rect", "id": "fan-sea-e", "minX": 90, "maxX": 100, "minY": 42, "maxY": 100 }
+        { "kind": "rect", "id": "fan-sea-nw", "minX": 0, "maxX": 27, "minY": 40, "maxY": 54 },
+        { "kind": "rect", "id": "fan-sea-mid", "minX": 38, "maxX": 60, "minY": 60, "maxY": 100 },
+        { "kind": "rect", "id": "fan-sea-ne", "minX": 72, "maxX": 100, "minY": 42, "maxY": 54 }
       ],
       "walkableZones": [
-        { "minX": 25, "maxX": 32, "minY": 32, "maxY": 72 },
-        { "minX": 44, "maxX": 66, "minY": 68, "maxY": 78 },
-        { "minX": 14, "maxX": 44, "minY": 62, "maxY": 88 },
-        { "minX": 10, "maxX": 88, "minY": 14, "maxY": 42 }
+        { "minX": 14, "maxX": 88, "minY": 8, "maxY": 56 },
+        { "minX": 26, "maxX": 42, "minY": 51, "maxY": 70 },
+        { "minX": 16, "maxX": 37, "minY": 64, "maxY": 88 },
+        { "minX": 57, "maxX": 73, "minY": 51, "maxY": 76 }
       ]
     },
     {
@@ -407,10 +407,10 @@
       "name": "北方競速與競技荒原",
       "shortName": "競速荒原",
       "theme": "desert",
-      "themeLabel": "紅岩狂沙大漠",
-      "subtitle": "競速競技大區・廢土公路、古鬥技場與翡翠賽道",
+      "themeLabel": "111 號紅岩大漠 × 翡翠高地",
+      "subtitle": "競速競技大區・紅砂賽車場、沙岩古鬥技場與翡翠田徑場",
       "accent": "#f97316",
-      "image": "/assets/world/zones/frontier.webp",
+      "image": "/assets/world/zones/frontier.webp?v=emerald-hd",
       "worldMapPos": { "x": 50, "y": 14 },
       "spawn": { "xPct": 50, "yPct": 60 },
       "portals": [
@@ -420,15 +420,15 @@
           "kind": "game",
           "label": "雷霆之路",
           "icon": "🏎️",
-          "sub": "111 號紅岩廢土公路",
+          "sub": "111 號紅岩廢土飛車賽道",
           "seats": "2–4 人",
           "accent": "#f97316",
-          "xPct": 16,
-          "yPct": 50,
-          "doorXPct": 16,
-          "doorYPct": 58,
-          "radius": 10,
-          "wall": { "minX": 10, "maxX": 22, "minY": 38, "maxY": 49 }
+          "xPct": 21,
+          "yPct": 47,
+          "doorXPct": 21,
+          "doorYPct": 57,
+          "radius": 10.5,
+          "wall": { "minX": 12, "maxX": 24, "minY": 36, "maxY": 49 }
         },
         {
           "id": "arena",
@@ -441,11 +441,11 @@
           "seats": "全體自由亂鬥",
           "accent": "#ef4444",
           "xPct": 50,
-          "yPct": 44,
+          "yPct": 45,
           "doorXPct": 50,
           "doorYPct": 54,
           "radius": 11,
-          "wall": { "minX": 38, "maxX": 62, "minY": 12, "maxY": 46 }
+          "wall": { "minX": 37, "maxX": 62, "minY": 11, "maxY": 48 }
         },
         {
           "id": "second-wind",
@@ -453,15 +453,15 @@
           "kind": "game",
           "label": "運動員 Second Wind",
           "icon": "🏃",
-          "sub": "茵鬱翡翠賽道高原",
+          "sub": "茵鬱翡翠田徑高地",
           "seats": "3–6 人",
           "accent": "#10b981",
-          "xPct": 82,
-          "yPct": 44,
-          "doorXPct": 76,
-          "doorYPct": 52,
+          "xPct": 83,
+          "yPct": 47,
+          "doorXPct": 83,
+          "doorYPct": 56,
           "radius": 11,
-          "wall": { "minX": 76, "maxX": 88, "minY": 28, "maxY": 45 }
+          "wall": { "minX": 70, "maxX": 95, "minY": 22, "maxY": 47 }
         }
       ],
       "exits": [
@@ -485,11 +485,11 @@
           "kind": "road",
           "direction": "W",
           "xPct": 5,
-          "yPct": 52,
+          "yPct": 60,
           "radius": 5.2,
           "toZone": "drawing",
-          "arriveXPct": 20,
-          "arriveYPct": 21
+          "arriveXPct": 17,
+          "arriveYPct": 26
         },
         {
           "id": "frontier-to-harbor",
@@ -498,21 +498,21 @@
           "kind": "road",
           "direction": "E",
           "xPct": 95,
-          "yPct": 52,
+          "yPct": 60,
           "radius": 5.2,
           "toZone": "harbor",
-          "arriveXPct": 69,
+          "arriveXPct": 45,
           "arriveYPct": 18
         }
       ],
       "obstacles": [
-        { "kind": "rect", "id": "fr-cliff-nw", "minX": 0, "maxX": 26, "minY": 0, "maxY": 22 },
-        { "kind": "rect", "id": "fr-canyon-w", "minX": 28, "maxX": 36, "minY": 58, "maxY": 86 },
-        { "kind": "rect", "id": "fr-canyon-e", "minX": 62, "maxX": 68, "minY": 58, "maxY": 84 }
+        { "kind": "rect", "id": "fr-cliff-n", "minX": 0, "maxX": 35, "minY": 0, "maxY": 16 },
+        { "kind": "rect", "id": "fr-canyon-w", "minX": 32, "maxX": 45, "minY": 66, "maxY": 92 },
+        { "kind": "rect", "id": "fr-canyon-e", "minX": 55, "maxX": 68, "minY": 66, "maxY": 92 }
       ],
       "walkableZones": [
-        { "minX": 0, "maxX": 100, "minY": 47, "maxY": 58 },
-        { "minX": 45, "maxX": 55, "minY": 48, "maxY": 100 }
+        { "minX": 0, "maxX": 100, "minY": 54, "maxY": 65 },
+        { "minX": 45, "maxX": 55, "minY": 52, "maxY": 100 }
       ]
     },
     {
@@ -520,12 +520,12 @@
       "name": "東南都會商戰金融城",
       "shortName": "都會金融城",
       "theme": "city",
-      "themeLabel": "都會金融域",
-      "subtitle": "都會商戰大區・運河賭城、夜市、摩天總部與 K 線塔",
-      "accent": "#10b981",
-      "image": "/assets/world/zones/metropolis.webp",
+      "themeLabel": "夕陽金光運河城",
+      "subtitle": "都會商戰大區・黃昏運河賭城、紅燈籠夜市與 K 線雙塔",
+      "accent": "#f59e0b",
+      "image": "/assets/world/zones/metropolis.webp?v=emerald-hd",
       "worldMapPos": { "x": 66, "y": 82 },
-      "spawn": { "xPct": 44, "yPct": 52 },
+      "spawn": { "xPct": 41, "yPct": 52 },
       "portals": [
         {
           "id": "poker",
@@ -533,15 +533,15 @@
           "kind": "game",
           "label": "德州撲克",
           "icon": "🃏",
-          "sub": "都會商戰・黃金翡翠撲克賭城",
+          "sub": "都會商戰・黃金翡翠圓頂賭城",
           "seats": "2–8 人",
           "accent": "#10b981",
-          "xPct": 44,
-          "yPct": 42,
-          "doorXPct": 44,
+          "xPct": 41,
+          "yPct": 41,
+          "doorXPct": 41,
           "doorYPct": 50,
-          "radius": 10,
-          "wall": { "minX": 31, "maxX": 56, "minY": 12, "maxY": 44 }
+          "radius": 10.5,
+          "wall": { "minX": 24, "maxX": 57, "minY": 6, "maxY": 44 }
         },
         {
           "id": "majority",
@@ -549,15 +549,15 @@
           "kind": "game",
           "label": "同頻俱樂部",
           "icon": "🏮",
-          "sub": "運河西岸・都會燈籠夜市廣場",
+          "sub": "運河西岸・黃昏紅燈籠夜市",
           "seats": "3–12 人",
           "accent": "#f87171",
-          "xPct": 20,
-          "yPct": 68,
+          "xPct": 16,
+          "yPct": 72,
           "doorXPct": 26,
-          "doorYPct": 58,
-          "radius": 11,
-          "wall": { "minX": 10, "maxX": 24, "minY": 58, "maxY": 72 }
+          "doorYPct": 80,
+          "radius": 11.5,
+          "wall": { "minX": 2, "maxX": 24, "minY": 54, "maxY": 76 }
         },
         {
           "id": "ceo",
@@ -565,15 +565,15 @@
           "kind": "game",
           "label": "王牌執行長",
           "icon": "🏢",
-          "sub": "金融摩天總部島",
+          "sub": "金融運河島・金頂摩天總部",
           "seats": "3–6 人",
           "accent": "#f59e0b",
-          "xPct": 80,
+          "xPct": 84,
           "yPct": 46,
-          "doorXPct": 80,
-          "doorYPct": 52,
-          "radius": 10,
-          "wall": { "minX": 74, "maxX": 86, "minY": 8, "maxY": 47 }
+          "doorXPct": 84,
+          "doorYPct": 53,
+          "radius": 10.5,
+          "wall": { "minX": 75, "maxX": 92, "minY": 6, "maxY": 48 }
         },
         {
           "id": "market",
@@ -582,15 +582,15 @@
           "route": "/market",
           "label": "股市冥燈",
           "icon": "📈",
-          "sub": "台股紅綠 K 線雙塔島",
+          "sub": "台股紅綠 K 線發光水晶雙塔",
           "seats": "即時模擬投資",
           "accent": "#ef4444",
-          "xPct": 56,
+          "xPct": 66,
           "yPct": 76,
-          "doorXPct": 56,
-          "doorYPct": 84,
+          "doorXPct": 66,
+          "doorYPct": 80,
           "radius": 11,
-          "wall": { "minX": 43, "maxX": 50, "minY": 62, "maxY": 86 }
+          "wall": { "minX": 50, "maxX": 58, "minY": 53, "maxY": 84 }
         }
       ],
       "exits": [
@@ -600,7 +600,7 @@
           "icon": "⬆️",
           "kind": "road",
           "direction": "N",
-          "xPct": 26,
+          "xPct": 17,
           "yPct": 6,
           "radius": 5.2,
           "toZone": "plaza",
@@ -613,46 +613,47 @@
           "icon": "⛵",
           "kind": "ferry",
           "direction": "W",
-          "xPct": 11,
-          "yPct": 78,
+          "xPct": 16,
+          "yPct": 86,
           "radius": 6.0,
           "toZone": "fantasy",
-          "arriveXPct": 26,
-          "arriveYPct": 76
+          "arriveXPct": 29,
+          "arriveYPct": 71
         },
         {
           "id": "metropolis-to-harbor",
-          "label": "東橋往派對賽博港",
+          "label": "東路往派對賽博港",
           "icon": "➡️",
           "kind": "bridge",
           "direction": "E",
           "xPct": 95,
-          "yPct": 52,
+          "yPct": 56,
           "radius": 5.2,
           "toZone": "harbor",
-          "arriveXPct": 74,
+          "arriveXPct": 45,
           "arriveYPct": 82
         }
       ],
       "obstacles": [
-        { "kind": "rect", "id": "met-canal-nw", "minX": 0, "maxX": 20, "minY": 32, "maxY": 52 },
-        { "kind": "rect", "id": "met-canal-ne", "minX": 62, "maxX": 74, "minY": 0, "maxY": 38 },
-        { "kind": "rect", "id": "met-canal-sw", "minX": 0, "maxX": 38, "minY": 86, "maxY": 100 },
-        { "kind": "rect", "id": "met-canal-se", "minX": 70, "maxX": 100, "minY": 64, "maxY": 100 },
+        { "kind": "rect", "id": "met-canal-ne", "minX": 63, "maxX": 73, "minY": 16, "maxY": 36 },
+        { "kind": "rect", "id": "met-canal-mid", "minX": 63, "maxX": 73, "minY": 48, "maxY": 64 },
+        { "kind": "rect", "id": "met-canal-sw", "minX": 37, "maxX": 48, "minY": 60, "maxY": 74 },
+        { "kind": "rect", "id": "met-canal-se", "minX": 84, "maxX": 94, "minY": 60, "maxY": 74 },
         {
           "kind": "rect",
           "id": "met-market-green-tower",
-          "minX": 61,
-          "maxX": 68,
-          "minY": 62,
-          "maxY": 86
+          "minX": 74,
+          "maxX": 82,
+          "minY": 53,
+          "maxY": 84
         }
       ],
       "walkableZones": [
-        { "minX": 21, "maxX": 30, "minY": 0, "maxY": 56 },
-        { "minX": 24, "maxX": 98, "minY": 46, "maxY": 56 },
-        { "minX": 51, "maxX": 61, "minY": 52, "maxY": 96 },
-        { "minX": 10, "maxX": 36, "minY": 54, "maxY": 84 }
+        { "minX": 12, "maxX": 22, "minY": 0, "maxY": 60 },
+        { "minX": 14, "maxX": 98, "minY": 48, "maxY": 58 },
+        { "minX": 60, "maxX": 75, "minY": 37, "maxY": 47 },
+        { "minX": 12, "maxX": 98, "minY": 75, "maxY": 88 },
+        { "minX": 58, "maxX": 74, "minY": 68, "maxY": 92 }
       ]
     },
     {
@@ -660,12 +661,12 @@
       "name": "東岸派對與賽博霓虹海港",
       "shortName": "派對賽博港",
       "theme": "cyberpunk",
-      "themeLabel": "賽博霓虹港",
-      "subtitle": "派對影音大區・禮品店、喜劇帳篷、雷達站與霓虹碼頭",
+      "themeLabel": "黃昏公園 × 賽博霓虹夜港",
+      "subtitle": "派對影音大區・禮品屋、喜劇帳篷、雷達站與霓虹碼頭",
       "accent": "#22d3ee",
-      "image": "/assets/world/zones/harbor.webp",
+      "image": "/assets/world/zones/harbor.webp?v=emerald-hd",
       "worldMapPos": { "x": 84, "y": 48 },
-      "spawn": { "xPct": 32, "yPct": 50 },
+      "spawn": { "xPct": 20, "yPct": 52 },
       "portals": [
         {
           "id": "gift",
@@ -673,15 +674,15 @@
           "kind": "game",
           "label": "送禮達人",
           "icon": "🎁",
-          "sub": "海港綠蔭・巨大蝴蝶結禮品店",
+          "sub": "黃昏海岸・蝴蝶結禮品屋",
           "seats": "3–8 人",
           "accent": "#f472b6",
-          "xPct": 17,
+          "xPct": 15,
           "yPct": 34,
-          "doorXPct": 22,
-          "doorYPct": 43,
-          "radius": 10,
-          "wall": { "minX": 8, "maxX": 25, "minY": 12, "maxY": 38 }
+          "doorXPct": 18,
+          "doorYPct": 41,
+          "radius": 10.5,
+          "wall": { "minX": 6, "maxX": 22, "minY": 13, "maxY": 37 }
         },
         {
           "id": "bluff",
@@ -689,15 +690,15 @@
           "kind": "game",
           "label": "瞎掰王",
           "icon": "🎭",
-          "sub": "海岸草坪・歡樂喜劇帳篷舞台",
+          "sub": "海岸草坪・喜劇帳篷與木舞台",
           "seats": "3–9 人",
           "accent": "#fbbf24",
-          "xPct": 18,
-          "yPct": 75,
-          "doorXPct": 26,
-          "doorYPct": 76,
-          "radius": 11,
-          "wall": { "minX": 7, "maxX": 22, "minY": 62, "maxY": 84 }
+          "xPct": 14,
+          "yPct": 84,
+          "doorXPct": 22,
+          "doorYPct": 78,
+          "radius": 11.5,
+          "wall": { "minX": 4, "maxX": 20, "minY": 64, "maxY": 88 }
         },
         {
           "id": "decrypto",
@@ -705,15 +706,15 @@
           "kind": "game",
           "label": "截碼戰",
           "icon": "📡",
-          "sub": "賽博崖港・全息情報雷達站",
+          "sub": "賽博崖港・全息雷達碉堡",
           "seats": "4–8 人",
           "accent": "#22d3ee",
-          "xPct": 41,
+          "xPct": 42,
           "yPct": 44,
-          "doorXPct": 44,
+          "doorXPct": 42,
           "doorYPct": 52,
-          "radius": 10,
-          "wall": { "minX": 33, "maxX": 47, "minY": 24, "maxY": 46 }
+          "radius": 10.5,
+          "wall": { "minX": 35, "maxX": 50, "minY": 20, "maxY": 46 }
         },
         {
           "id": "drama-bar",
@@ -721,15 +722,15 @@
           "kind": "game",
           "label": "戲精酒吧",
           "icon": "🍸",
-          "sub": "賽博北碼頭・霓虹聲音劇院",
+          "sub": "賽博北碼頭・霓虹馬丁尼劇院",
           "seats": "3–8 人",
           "accent": "#f43f5e",
-          "xPct": 83,
-          "yPct": 32,
-          "doorXPct": 74,
+          "xPct": 80,
+          "yPct": 27,
+          "doorXPct": 80,
           "doorYPct": 35,
           "radius": 11,
-          "wall": { "minX": 76, "maxX": 93, "minY": 12, "maxY": 36 }
+          "wall": { "minX": 71, "maxX": 89, "minY": 6, "maxY": 29 }
         },
         {
           "id": "musicquiz",
@@ -737,15 +738,15 @@
           "kind": "game",
           "label": "猜歌挑戰",
           "icon": "🎧",
-          "sub": "賽博南碼頭・全息黑膠不夜舞台",
+          "sub": "賽博南碼頭・音浪黑膠 DJ 舞台",
           "seats": "1–8 人",
           "accent": "#e879f9",
-          "xPct": 84,
-          "yPct": 72,
-          "doorXPct": 73,
-          "doorYPct": 73,
-          "radius": 11,
-          "wall": { "minX": 78, "maxX": 95, "minY": 56, "maxY": 84 }
+          "xPct": 80,
+          "yPct": 82,
+          "doorXPct": 80,
+          "doorYPct": 66,
+          "radius": 12.5,
+          "wall": { "minX": 73, "maxX": 87, "minY": 71, "maxY": 85 }
         }
       ],
       "exits": [
@@ -756,47 +757,48 @@
           "kind": "road",
           "direction": "W",
           "xPct": 5,
-          "yPct": 50,
+          "yPct": 52,
           "radius": 5.2,
           "toZone": "plaza",
           "arriveXPct": 86,
-          "arriveYPct": 52
+          "arriveYPct": 50
         },
         {
           "id": "harbor-to-frontier",
-          "label": "北碼頭往競速荒原",
+          "label": "北崖路往競速荒原",
           "icon": "⬆️",
-          "kind": "bridge",
+          "kind": "road",
           "direction": "N",
-          "xPct": 69,
+          "xPct": 45,
           "yPct": 6,
           "radius": 5.2,
           "toZone": "frontier",
           "arriveXPct": 86,
-          "arriveYPct": 52
+          "arriveYPct": 60
         },
         {
           "id": "harbor-to-metropolis",
-          "label": "南碼頭往都會金融城",
+          "label": "南崖路往都會金融城",
           "icon": "⬇️",
-          "kind": "bridge",
+          "kind": "road",
           "direction": "S",
-          "xPct": 74,
+          "xPct": 45,
           "yPct": 94,
           "radius": 5.2,
           "toZone": "metropolis",
           "arriveXPct": 86,
-          "arriveYPct": 52
+          "arriveYPct": 56
         }
       ],
       "obstacles": [
-        { "kind": "rect", "id": "harb-sea-n", "minX": 48, "maxX": 64, "minY": 0, "maxY": 44 },
-        { "kind": "rect", "id": "harb-sea-s", "minX": 46, "maxX": 64, "minY": 58, "maxY": 100 },
-        { "kind": "rect", "id": "harb-sea-e-mid", "minX": 88, "maxX": 100, "minY": 40, "maxY": 54 }
+        { "kind": "rect", "id": "harb-sea-n", "minX": 52, "maxX": 68, "minY": 0, "maxY": 44 },
+        { "kind": "rect", "id": "harb-sea-s", "minX": 52, "maxX": 68, "minY": 58, "maxY": 100 },
+        { "kind": "rect", "id": "harb-sea-e-mid", "minX": 88, "maxX": 100, "minY": 38, "maxY": 58 }
       ],
       "walkableZones": [
-        { "minX": 0, "maxX": 78, "minY": 46, "maxY": 56 },
-        { "minX": 66, "maxX": 78, "minY": 0, "maxY": 100 }
+        { "minX": 0, "maxX": 86, "minY": 46, "maxY": 57 },
+        { "minX": 40, "maxX": 50, "minY": 0, "maxY": 100 },
+        { "minX": 73, "maxX": 86, "minY": 32, "maxY": 69 }
       ]
     }
   ]
