@@ -1,25 +1,23 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MotionPolicy from '../../engines/motion-policy.js';
 import type { SceneCameraState } from '../../services/scene-camera';
 import {
-  createContinentRenderer,
-  type ContinentRenderer,
-  type ContinentSpec,
-} from '../../services/world-continent-renderer';
+  createZoneRenderer,
+  type WorldZonesSpec,
+  type ZoneRenderer,
+} from '../../services/world-zone-engine';
 
 const props = defineProps<{
-  spec: ContinentSpec;
+  spec: WorldZonesSpec;
+  zoneId: string;
   readCamera: () => SceneCameraState;
-  lampsOn: boolean;
-  discoveredSecrets: Set<string>;
   activeRoomsByType: Record<string, number>;
 }>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
-let renderer: ContinentRenderer | null = null;
+let renderer: ZoneRenderer | null = null;
 let raf = 0;
-let lastTs = 0;
 
 function drawLoop(ts: number) {
   raf = requestAnimationFrame(drawLoop);
@@ -34,20 +32,24 @@ function drawLoop(ts: number) {
   }
   const ctx = el.getContext('2d');
   if (!ctx) return;
-  const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
-  lastTs = ts;
   renderer.renderFrame(ctx, camera, {
+    zoneId: props.zoneId,
     tSec: ts * 0.001,
-    dt,
-    lampsOn: props.lampsOn,
-    discoveredSecrets: props.discoveredSecrets,
     activeRoomsByType: props.activeRoomsByType,
     reducedMotion: MotionPolicy ? !MotionPolicy.allowsMotion() : false,
   });
 }
 
+watch(
+  () => props.zoneId,
+  (nextId) => {
+    renderer?.preloadZone(nextId);
+  },
+);
+
 onMounted(() => {
-  renderer = createContinentRenderer(props.spec);
+  renderer = createZoneRenderer(props.spec);
+  renderer.preloadZone(props.zoneId);
   raf = requestAnimationFrame(drawLoop);
 });
 
@@ -58,7 +60,6 @@ onBeforeUnmount(() => {
 });
 
 defineExpose({
-  getMinimapCanvas: (w = 360, h = 240) => renderer?.getMinimapCanvas(w, h) ?? null,
   renderMinimapFrame: (
     ctx: CanvasRenderingContext2D,
     w: number,
@@ -67,16 +68,13 @@ defineExpose({
     state?: {
       visitors?: { id: string; x: number; y: number }[];
       selfId?: string;
-      discoveredSecrets?: Set<string>;
       activeRoomsByType?: Record<string, number>;
     },
-  ) => renderer?.renderMinimapFrame(ctx, w, h, camera, state),
-  setStitchTile: (biomeId: string, img: HTMLImageElement | null) =>
-    renderer?.setStitchTile(biomeId, img),
-  spawnFireworks: (x: number, y: number) => renderer?.spawnFireworks(x, y),
-  spawnBeatWave: (x: number, y: number) => renderer?.spawnBeatWave(x, y),
-  spawnGrassRustle: (x: number, y: number) => renderer?.spawnGrassRustle(x, y),
-  spawnWarpBurst: (x: number, y: number, col?: string) => renderer?.spawnWarpBurst(x, y, col),
+  ) =>
+    renderer?.renderMinimapFrame(ctx, w, h, camera, {
+      ...state,
+      zoneId: props.zoneId,
+    }),
 });
 </script>
 

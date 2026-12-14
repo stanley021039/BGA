@@ -1386,7 +1386,10 @@ function initializeApp(config, dataLock, acquired) {
       const scoped = lobbyHandlersForContext(user, entry.context);
       if (msg.t === 'move') {
         limitRate(roomRate, 'lobby-ws-move:' + user.id, 300);
-        scoped.move(user, { x: msg.x, y: msg.y });
+        scoped.move(
+          user,
+          msg.zoneWarp === true ? { x: msg.x, y: msg.y, zoneWarp: true } : { x: msg.x, y: msg.y },
+        );
       } else if (msg.t === 'step') {
         limitRate(roomRate, 'lobby-ws-move:' + user.id, 300);
         scoped.move(user, { dx: msg.dx, dy: msg.dy });
@@ -3808,6 +3811,21 @@ function initializeApp(config, dataLock, acquired) {
           ].includes(name)
         )
           throw new HttpError(404, 'IMAGE_NOT_FOUND', '找不到招式圖片');
+        const { bytes, version } = readStatic(path.join(__dirname, '..', 'public', url.pathname));
+        return sendImage(
+          req,
+          res,
+          url,
+          { bytes, mime: 'image/webp' },
+          url.searchParams.get('v') === version,
+        );
+      }
+      const worldZone = /^\/assets\/world\/zones\/([a-z0-9-]+)\.webp$/.exec(url.pathname);
+      if (worldZone) {
+        auth.requireUser(req);
+        const zonesSpec = require('../public/shared/world-zones.json');
+        if (!Array.isArray(zonesSpec.zones) || !zonesSpec.zones.some((z) => z.id === worldZone[1]))
+          throw new HttpError(404, 'IMAGE_NOT_FOUND', '找不到地圖區域圖片');
         const { bytes, version } = readStatic(path.join(__dirname, '..', 'public', url.pathname));
         return sendImage(
           req,

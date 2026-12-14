@@ -609,15 +609,16 @@ export const useLobbyStore = defineStore('lobby', () => {
       }
     }
   }
-  function move(target: { x: number; y: number }) {
+  function move(target: { x: number; y: number; zoneWarp?: boolean }) {
     if (!connected.value) return;
     const expanded = snapshot.value?.arena?.expanded;
-    const clamped = {
+    const clamped: { x: number; y: number; zoneWarp?: boolean } = {
       x: Math.max(expanded ? 1 : 6, Math.min(expanded ? 99 : 94, target.x)),
       y: Math.max(expanded ? 1 : 12, Math.min(expanded ? 99 : 97, target.y)),
+      ...(target.zoneWarp ? { zoneWarp: true } : {}),
     };
     if (wsLive && ws?.readyState === WebSocket.OPEN) {
-      destination.value = clamped;
+      destination.value = { x: clamped.x, y: clamped.y };
       try {
         ws.send(JSON.stringify({ t: 'move', ...clamped }));
         return;

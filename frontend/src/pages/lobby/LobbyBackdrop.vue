@@ -50,14 +50,16 @@ import SceneOnlinePlayers from '../../components/SceneOnlinePlayers.vue';
 import SceneEdgeControls from '../../components/SceneEdgeControls.vue';
 import type { SceneEdge } from '../../engines/scene-path.js';
 import WorldContinentCanvas from './WorldContinentCanvas.vue';
-import rawContinentSpec from '../../../../public/shared/world-continent.json';
+import rawZonesSpec from '../../../../public/shared/world-zones.json';
 import {
-  findNearestWalkablePercent,
-  resolveContinentMove,
-  resolveContinentStep,
-} from '../../services/world-continent-collision';
-import type { ContinentSpec } from '../../services/world-continent-renderer';
-const continentSpec = rawContinentSpec as unknown as ContinentSpec;
+  findNearestWalkableInZone,
+  getZoneById,
+  isWalkableInZone,
+  resolveZoneMove,
+  resolveZoneStep,
+  type WorldZonesSpec,
+} from '../../services/world-zone-engine';
+const zonesSpec = rawZonesSpec as unknown as WorldZonesSpec;
 import LobbyBarrage from './LobbyBarrage.vue';
 import type { BarrageController, BarrageEvent } from '../../contracts/social';
 // Visitors live behind the page. A click that lands on the page's empty floor
@@ -71,8 +73,7 @@ const props = defineProps<{
   arenaWarmup?: boolean;
   trainingLoadout?: { q: string; w: string; e: string; r: string };
   continentMode?: boolean;
-  continentLampsOn?: boolean;
-  discoveredSecrets?: Set<string>;
+  activeZoneId?: string;
   activeRoomsByType?: Record<string, number>;
   hasNearbyTarget?: boolean;
 }>();
@@ -80,7 +81,6 @@ const emit = defineEmits<{
   (e: 'player-position', pos: { x: number; y: number }): void;
   (e: 'interact'): void;
 }>();
-const emptySecrets = new Set<string>();
 const emptyRooms: Record<string, number> = {};
 const continentCanvas = ref<InstanceType<typeof WorldContinentCanvas> | null>(null);
 const expressionNoticeKey = ref(0);
@@ -113,6 +113,9 @@ const prefs = usePreferencesStore();
 const background = useLobbyBackgroundStore();
 const expanded = computed(() => battlePlaying.value && !!lobby.snapshot?.arena?.expanded);
 const isContinent = computed(() => !props.arenaPage && !!props.continentMode);
+const currentZoneId = computed(() => props.activeZoneId || zonesSpec.defaultZone);
+const activeZone = computed(() => getZoneById(currentZoneId.value, zonesSpec)!);
+let lastValidatedZoneKey = '';
 const world = ref<HTMLElement | null>(null);
 const cameraPanning = ref(false);
 const focusPoint = { x: 50, y: 50 };
@@ -157,6 +160,9 @@ function applyCamera(remeasure = false) {
     viewportH: cachedViewport.height,
     expanded: expanded.value,
     continent: isContinent.value,
+    worldW: isContinent.value ? zonesSpec.world.width : undefined,
+    worldH: isContinent.value ? zonesSpec.world.height : undefined,
+    clampBounds: isContinent.value,
     focusX: focusPoint.x,
     focusY: focusPoint.y,
     fov: prefs.sceneFov,
@@ -230,16 +236,40 @@ function moveCamera(x: number, y: number) {
   if (isContinent.value) emit('player-position', { x, y });
 }
 watch(
-  [stage, world, expanded, isContinent, () => prefs.sceneFov, () => lobby.snapshot?.selfId],
+  [
+    stage,
+    world,
+    expanded,
+    isContinent,
+    currentZoneId,
+    () => prefs.sceneFov,
+    () => lobby.snapshot?.selfId,
+  ],
   () => {
     const me = lobby.snapshot?.visitors.find((visitor) => visitor.id === lobby.snapshot?.selfId);
     if (me) {
-      focusPoint.x = me.x;
-      focusPoint.y = me.y;
-      if (isContinent.value) emit('player-position', { x: me.x, y: me.y });
+      const zoneKey = currentZoneId.value + ':' + me.id;
+      if (
+        isContinent.value &&
+        lobby.connected &&
+        lastValidatedZoneKey !== zoneKey &&
+        !isWalkableInZone(me.x, me.y, activeZone.value)
+      ) {
+        lastValidatedZoneKey = zoneKey;
+        const sp = activeZone.value.spawn;
+        focusPoint.x = sp.xPct;
+        focusPoint.y = sp.yPct;
+        emit('player-position', { x: sp.xPct, y: sp.yPct });
+        lobby.move({ x: sp.xPct, y: sp.yPct, zoneWarp: true });
+      } else {
+        if (isContinent.value) lastValidatedZoneKey = zoneKey;
+        focusPoint.x = me.x;
+        focusPoint.y = me.y;
+        if (isContinent.value) emit('player-position', { x: me.x, y: me.y });
+      }
     } else if (isContinent.value) {
-      focusPoint.x = continentSpec.world.spawn.xPct;
-      focusPoint.y = continentSpec.world.spawn.yPct;
+      focusPoint.x = activeZone.value.spawn.xPct;
+      focusPoint.y = activeZone.value.spawn.yPct;
     }
     applyCamera();
   },
@@ -300,7 +330,7 @@ const controls = useSceneControls({
     }
     const [dx, dy] = direction || sceneDirections[action];
     if (isContinent.value) {
-      const resolved = resolveContinentStep(focusPoint.x, focusPoint.y, dx, dy, continentSpec, 360);
+      const resolved = resolveZoneStep(focusPoint.x, focusPoint.y, dx, dy, activeZone.value);
       if (!resolved.blocked) lobby.move({ x: resolved.x, y: resolved.y });
       return true;
     }
@@ -482,12 +512,12 @@ function click(event: MouseEvent) {
   focusFromPointer(stage.value);
   attackAim = point;
   if (isContinent.value) {
-    const resolved = resolveContinentMove(
+    const resolved = resolveZoneMove(
       focusPoint.x,
       focusPoint.y,
       point.x,
       point.y,
-      continentSpec,
+      activeZone.value,
     );
     if (!resolved.blocked) lobby.move({ x: resolved.x, y: resolved.y });
     return;
@@ -593,20 +623,27 @@ onBeforeUnmount(() => {
 async function openChat() {
   if (lobby.connected) await chat.value?.open();
 }
-function walkToPercent(x: number, y: number) {
+function walkToPercent(x: number, y: number, opts?: { zoneWarp?: boolean; zoneId?: string }) {
   if (!sceneEnabled.value) return;
   const clampedX = Math.max(2, Math.min(98, x));
   const clampedY = Math.max(2, Math.min(98, y));
-  const target = isContinent.value
-    ? findNearestWalkablePercent(clampedX, clampedY, continentSpec)
-    : { x: clampedX, y: clampedY };
-  lobby.move({ x: target.x, y: target.y });
+  const targetZone = opts?.zoneId ? getZoneById(opts.zoneId, zonesSpec) : activeZone.value;
+  const target =
+    isContinent.value && targetZone
+      ? findNearestWalkableInZone(clampedX, clampedY, targetZone)
+      : { x: clampedX, y: clampedY };
+  if (opts?.zoneWarp) {
+    focusPoint.x = target.x;
+    focusPoint.y = target.y;
+    applyCamera();
+    emit('player-position', { x: target.x, y: target.y });
+  }
+  lobby.move({ x: target.x, y: target.y, ...(opts?.zoneWarp ? { zoneWarp: true } : {}) });
 }
 defineExpose({
   openChat,
   readCamera,
   walkToPercent,
-  getMinimapCanvas: (w = 360, h = 240) => continentCanvas.value?.getMinimapCanvas(w, h) ?? null,
   renderMinimapFrame: (
     ctx: CanvasRenderingContext2D,
     w: number,
@@ -614,17 +651,9 @@ defineExpose({
     state?: {
       visitors?: { id: string; x: number; y: number }[];
       selfId?: string;
-      discoveredSecrets?: Set<string>;
       activeRoomsByType?: Record<string, number>;
     },
   ) => continentCanvas.value?.renderMinimapFrame(ctx, w, h, camera, state),
-  setStitchTile: (biomeId: string, img: HTMLImageElement | null) =>
-    continentCanvas.value?.setStitchTile(biomeId, img),
-  spawnFireworks: (x: number, y: number) => continentCanvas.value?.spawnFireworks(x, y),
-  spawnBeatWave: (x: number, y: number) => continentCanvas.value?.spawnBeatWave(x, y),
-  spawnGrassRustle: (x: number, y: number) => continentCanvas.value?.spawnGrassRustle(x, y),
-  spawnWarpBurst: (x: number, y: number, col?: string) =>
-    continentCanvas.value?.spawnWarpBurst(x, y, col),
 });
 </script>
 <template>
@@ -705,10 +734,9 @@ defineExpose({
       ><WorldContinentCanvas
         v-if="isContinent"
         ref="continentCanvas"
-        :spec="continentSpec"
+        :spec="zonesSpec"
+        :zone-id="currentZoneId"
         :read-camera="readCamera"
-        :lamps-on="props.continentLampsOn !== false"
-        :discovered-secrets="props.discoveredSecrets || emptySecrets"
         :active-rooms-by-type="props.activeRoomsByType || emptyRooms" /><div
         ref="world"
         class="arena-camera-world"

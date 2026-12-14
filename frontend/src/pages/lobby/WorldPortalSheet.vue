@@ -4,6 +4,7 @@ import { gamePath, isGameType, type GameType } from '../../contracts/room';
 import type { PublicRoom } from '../../contracts/lobby';
 import { gameCards, gameTitle, isDrawingGame } from './catalog';
 import type { ContinentPortal } from '../../services/world-continent-renderer';
+import type { ZonePortal } from '../../services/world-zone-engine';
 import UiDialog from '../../components/UiDialog.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiLink from '../../components/UiLink.vue';
@@ -11,7 +12,7 @@ import UiField from '../../components/UiField.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 
 const props = defineProps<{
-  portal: ContinentPortal | null;
+  portal: ZonePortal | ContinentPortal | null;
   rooms: PublicRoom[];
   roomsLoading: boolean;
   entryPending: boolean;

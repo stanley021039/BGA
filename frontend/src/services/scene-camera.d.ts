@@ -14,6 +14,9 @@ export interface SceneCameraInput {
   viewportH: number;
   expanded: boolean;
   continent?: boolean;
+  worldW?: number;
+  worldH?: number;
+  clampBounds?: boolean;
   focusX: number;
   focusY: number;
   fov?: number;

@@ -39,16 +39,26 @@ export function computeSceneCamera(input) {
   const fov = clampSceneFov(input.fov ?? 1);
   const isContinent = Boolean(input.continent) && !input.expanded;
 
+  const customWorld =
+    isContinent &&
+    Number.isFinite(Number(input.worldW)) &&
+    Number.isFinite(Number(input.worldH)) &&
+    Number(input.worldW) > 0 &&
+    Number(input.worldH) > 0;
   const worldW = input.expanded
     ? EXPANDED_WORLD.width
-    : isContinent
-      ? CONTINENT_WORLD.width
-      : STANDARD_WORLD.width;
+    : customWorld
+      ? Number(input.worldW)
+      : isContinent
+        ? CONTINENT_WORLD.width
+        : STANDARD_WORLD.width;
   const worldH = input.expanded
     ? EXPANDED_WORLD.height
-    : isContinent
-      ? CONTINENT_WORLD.height
-      : STANDARD_WORLD.height;
+    : customWorld
+      ? Number(input.worldH)
+      : isContinent
+        ? CONTINENT_WORLD.height
+        : STANDARD_WORLD.height;
 
   const isNarrowPortrait = !input.expanded && viewportW < 640 && viewportH > viewportW;
   const viewW = input.expanded
@@ -76,12 +86,13 @@ export function computeSceneCamera(input) {
   const focusPxX = (Math.max(0, Math.min(100, Number.isFinite(rawFx) ? rawFx : 50)) / 100) * worldW;
   const focusPxY = (Math.max(0, Math.min(100, Number.isFinite(rawFy) ? rawFy : 50)) / 100) * worldH;
 
-  const rawCamX = isContinent
+  const clampToBounds = !isContinent || Boolean(input.clampBounds);
+  const rawCamX = !clampToBounds
     ? focusPxX - visWorldW / 2
     : visWorldW >= worldW
       ? -(visWorldW - worldW) / 2
       : Math.max(0, Math.min(worldW - visWorldW, focusPxX - visWorldW / 2));
-  const rawCamY = isContinent
+  const rawCamY = !clampToBounds
     ? focusPxY - visWorldH / 2
     : visWorldH >= worldH
       ? -(visWorldH - worldH) / 2

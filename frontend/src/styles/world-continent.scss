@@ -153,9 +153,53 @@ body.scene-ui-hidden .world-hud-layer {
 .world-minimap-canvas {
   display: block;
   width: 194px;
-  height: 128px;
+  height: 109px;
   border-radius: 6px;
   cursor: crosshair;
+}
+
+.world-zone-switcher {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.world-zone-switcher .world-zone-chip {
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 0.78em;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.world-zone-fade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: var(--stitch-artwork-swatch-060e20);
+  opacity: 0;
+  transition: opacity 0.16s ease-in-out;
+  display: grid;
+  place-items: center;
+  color: var(--stitch-race-annotation-outline);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+}
+
+.world-zone-fade.is-active {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-zone-fade {
+    transition: none;
+  }
 }
 
 .world-fly-field {

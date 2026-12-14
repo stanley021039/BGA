@@ -767,13 +767,13 @@ function createLobby(
               ? seed % 2
                 ? 67 + (seed % 3) * 2
                 : 12 + (seed % 3) * 3
-              : Number((45 + ((seed % 5) - 2) * 1.1).toFixed(2)),
+              : Number((50 + ((seed % 5) - 2) * 1.2).toFixed(2)),
         y =
           arenaOptions.training && !sceneBots.has(user.id)
             ? 70
             : expanded
               ? 40 + (seed % 4) * 10
-              : Number((50.2 + ((Math.floor(seed / 5) % 3) - 1) * 0.65).toFixed(2));
+              : Number((65 + ((Math.floor(seed / 5) % 3) - 1) * 0.85).toFixed(2));
       visitor = {
         id: user.id,
         x,
@@ -1138,6 +1138,17 @@ function createLobby(
     } else if (edgeTarget) {
       visitor.targetX = edgeTarget.x;
       visitor.targetY = edgeTarget.y;
+    } else if (
+      input.zoneWarp === true &&
+      !step &&
+      !arena.active(visitor.id) &&
+      !visitor.controlledBoss
+    ) {
+      const zx = Math.max(MIN_X, Math.min(MAX_X, input.x));
+      const zy = Math.max(MIN_Y, Math.min(MAX_Y, input.y));
+      visitor.x = visitor.targetX = zx;
+      visitor.y = visitor.targetY = zy;
+      visitor.wrapId = (visitor.wrapId || 0) + 1;
     } else {
       visitor.targetX = step ? visitor.x + input.dx * 5 : Math.max(MIN_X, Math.min(MAX_X, input.x));
       visitor.targetY = step ? visitor.y + input.dy * 5 : Math.max(MIN_Y, Math.min(MAX_Y, input.y));

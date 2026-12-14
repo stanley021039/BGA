@@ -17,11 +17,9 @@ const props = defineProps<{
     state: {
       visitors: MinimapVisitor[];
       selfId?: string;
-      discoveredSecrets: Set<string>;
       activeRoomsByType: Record<string, number>;
     },
   ) => void;
-  discoveredSecrets: Set<string>;
   activeRoomsByType: Record<string, number>;
 }>();
 
@@ -41,7 +39,6 @@ function draw() {
   props.renderMinimap(ctx, el.width, el.height, {
     visitors: props.visitors,
     selfId: props.selfId,
-    discoveredSecrets: props.discoveredSecrets,
     activeRoomsByType: props.activeRoomsByType,
   });
 }
@@ -65,11 +62,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="world-minimap-frame" role="region" aria-label="RPG 大陸小地圖（點擊可瞬移）">
+  <div class="world-minimap-frame" role="region" aria-label="區域小地圖（點擊可步行前往）">
     <canvas
       ref="canvas"
-      width="180"
-      height="120"
+      width="192"
+      height="108"
       class="world-minimap-canvas"
       title="點擊小地圖任意處立即前往"
       @pointerdown.stop="onPointerDown"
