@@ -1,15 +1,15 @@
-// Nobody Saves the World (DrinkBox Studios) painterly ink-and-storybook RPG Continent renderer
+// Cozy 32-bit Indie Pixel (Stardew Valley × Eastward) RPG Continent renderer (Style C)
 // 9600x6600 overworld with 512x512 LRU chunk cache (cap 48) + per-chunk spatial culling.
-// Proportions calibrated to Nobody Saves the World: character ~58px (~7% viewport H),
-// town buildings ~165-220px (~3x char), grand landmarks ~240-300px (~4x char), trees ~145-185px (~2.7x char).
+// Features strictly vertical/horizontal orthogonal roads blended naturally into each biome,
+// an open Central Starlight Spawn Plaza, and 6 genre-grouped macro-zones.
 
 export const DEFAULT_CHUNK_SIZE = 512;
 export const DEFAULT_MAX_CHUNKS = 48;
 
-const INK = '#231b18';
-const INK_MID = '#3d2e26';
-const SHADOW_AO = 'rgba(20, 24, 20, 0.36)';
-const OCEAN_DEEP = '#247568';
+const INK = '#211c19';
+const INK_MID = '#3d332c';
+const SHADOW_AO = 'rgba(14, 22, 18, 0.36)';
+const OCEAN_DEEP = '#133d4a';
 
 export function percentToWorld(xPct, yPct, spec) {
   const width = spec?.world?.width || 9600;
@@ -163,12 +163,15 @@ function inBounds(bounds, x, y, pad = 260) {
   );
 }
 
-function strokeInk(ctx, width = 3.2, color = INK) {
+function strokeInk(ctx, width = 2.2, color = INK) {
+  ctx.save();
+  ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.52);
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.lineWidth = Math.max(1.2, width * 0.65);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.stroke();
+  ctx.restore();
 }
 
 function polyCenter(pts) {
@@ -216,19 +219,119 @@ function traceMiniIsland(ctx, cx, cy, rx, ry, seed, lobes = 11, wobble = 0.3) {
 }
 
 const LAMP_POSTS = [
-  [4320, 2880],
-  [4290, 2220],
-  [3660, 3090],
-  [4950, 2910],
-  [4515, 4020],
-  [5640, 3330],
-  [6270, 2700],
-  [7530, 2520],
-  [1560, 5490],
-  [7260, 4890],
-  [6390, 5040],
-  [4710, 4560],
+  // Central Starlight Spawn Plaza 4 corners
+  [4070, 2990],
+  [4570, 2990],
+  [4070, 3370],
+  [4570, 3370],
+  // Cardinal orthogonal avenue lanterns
+  [4320, 2640],
+  [3120, 3180],
+  [5580, 2640],
+  [4680, 4200],
+  [5760, 3990],
+  [6870, 2820],
+  [8160, 2820],
+  [1500, 5310],
+  [2790, 5340],
+  [6450, 4260],
 ];
+
+const ROAD_STYLE_BY_THEME = {
+  grassland: {
+    base: '#9e8562',
+    center: '#b59b76',
+    verge: 'rgba(68, 108, 56, 0.72)',
+    accent: '#786245',
+    tuftA: '#669650',
+    tuftB: '#44703c',
+    kind: 'moss-stone',
+  },
+  desert: {
+    base: '#a87042',
+    center: '#bf8452',
+    verge: 'rgba(170, 112, 60, 0.66)',
+    accent: '#82532e',
+    tuftA: '#cf9155',
+    tuftB: '#a66b38',
+    kind: 'pixel-sand',
+  },
+  paper: {
+    base: '#cfc4a8',
+    center: '#dfd5bc',
+    verge: 'rgba(176, 164, 136, 0.6)',
+    accent: '#a69b80',
+    tuftA: '#d4c9ae',
+    tuftB: '#b8ad92',
+    kind: 'flagstone',
+  },
+  forest: {
+    base: '#6b5c47',
+    center: '#827159',
+    verge: 'rgba(38, 78, 54, 0.78)',
+    accent: '#4d4233',
+    tuftA: '#3b7352',
+    tuftB: '#26523a',
+    kind: 'moss-stone',
+  },
+  city: {
+    base: '#626c7d',
+    center: '#778294',
+    verge: 'rgba(72, 82, 98, 0.68)',
+    accent: '#48505e',
+    tuftA: '#6b778a',
+    tuftB: '#4f5969',
+    kind: 'sidewalk',
+  },
+  cyberpunk: {
+    base: '#201e38',
+    center: '#2c2a4d',
+    verge: 'rgba(232, 121, 249, 0.28)',
+    accent: '#22d3ee',
+    tuftA: '#22d3ee',
+    tuftB: '#e879f9',
+    kind: 'circuit',
+  },
+  space: {
+    base: '#281f4f',
+    center: '#3a2d70',
+    verge: 'rgba(168, 85, 247, 0.34)',
+    accent: '#c084fc',
+    tuftA: '#d8b4fe',
+    tuftB: '#7dd3fc',
+    kind: 'stardust',
+  },
+  ocean: {
+    base: '#8c7d65',
+    center: '#a39379',
+    verge: 'rgba(50, 102, 90, 0.68)',
+    accent: '#6b5e4b',
+    tuftA: '#4e8f7b',
+    tuftB: '#366e60',
+    kind: 'boardwalk',
+  },
+};
+
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const l2 = dx * dx + dy * dy;
+  if (!l2) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function isNearAnyRoad(x, y, roads, pad = 74) {
+  for (const r of roads || []) {
+    const pts = Array.isArray(r.points) && r.points.length >= 2 ? r.points : [r.from, r.to];
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (pointToSegmentDist(x, y, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) < pad) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 // --- Nobody Saves the World Hand-Inked Architectural & Nature Primitives ---
 
@@ -1135,79 +1238,356 @@ function drawCastleTower(ctx, x, y, w = 78, h = 112, roofCol = '#685b7a', flagCo
   ctx.restore();
 }
 
-// Staggered Individual-Brick Cobblestone Road (sampled smoothly along quadratic spline!)
+// Pokémon Emerald-inspired strictly horizontal & vertical orthogonal road renderer
+// with zero harsh black borders and soft biome-matched environment blending.
 function drawBlendedRoad(ctx, road, bounds) {
-  const { from, ctrl, to, cFrom, cTo } = road;
-  const minX = Math.min(from[0], ctrl[0], to[0]) - 80;
-  const maxX = Math.max(from[0], ctrl[0], to[0]) + 80;
-  const minY = Math.min(from[1], ctrl[1], to[1]) - 80;
-  const maxY = Math.max(from[1], ctrl[1], to[1]) + 80;
+  const pts =
+    Array.isArray(road.points) && road.points.length >= 2
+      ? road.points
+      : [road.from, road.to].filter(Boolean);
+  if (pts.length < 2) return;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [px, py] of pts) {
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
   if (
     bounds &&
-    (maxX < bounds.minX || minX > bounds.maxX || maxY < bounds.minY || minY > bounds.maxY)
+    (maxX + 90 < bounds.minX ||
+      minX - 90 > bounds.maxX ||
+      maxY + 90 < bounds.minY ||
+      minY - 90 > bounds.maxY)
   ) {
     return;
   }
 
-  const width = 54;
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
+  const rFrom = ROAD_STYLE_BY_THEME[road.fromTheme] || ROAD_STYLE_BY_THEME.grassland;
+  const rTo = ROAD_STYLE_BY_THEME[road.toTheme] || rFrom;
+  const pStart = pts[0];
+  const pEnd = pts[pts.length - 1];
+  const width = 58;
 
-  // Soft mossy earthy road verge
-  ctx.beginPath();
-  ctx.moveTo(from[0], from[1]);
-  ctx.quadraticCurveTo(ctrl[0], ctrl[1], to[0], to[1]);
-  ctx.strokeStyle = 'rgba(42, 34, 24, 0.34)';
-  ctx.lineWidth = width + 18;
+  const traceOrtho = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  };
+
+  ctx.save();
+  ctx.lineCap = 'square';
+  ctx.lineJoin = 'miter';
+
+  // 1. Soft feathered biome-transition verge (replaces harsh black comic outline!)
+  const vg = ctx.createLinearGradient(pStart[0], pStart[1], pEnd[0], pEnd[1]);
+  vg.addColorStop(0, rFrom.verge);
+  vg.addColorStop(1, rTo.verge);
+  traceOrtho();
+  ctx.strokeStyle = vg;
+  ctx.lineWidth = width + 24;
   ctx.stroke();
 
-  // Dark charcoal-brown outer ink edge
-  ctx.strokeStyle = INK;
+  // 2. Subtle recessed ground contact edge (natural earthen seam)
+  traceOrtho();
+  ctx.strokeStyle = 'rgba(46, 40, 28, 0.14)';
   ctx.lineWidth = width + 7;
   ctx.stroke();
 
-  // Warm painted dirt/cobble base fill
-  const rg = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
-  rg.addColorStop(0, cFrom || '#b3956b');
-  rg.addColorStop(1, cTo || '#9e825c');
-  ctx.strokeStyle = rg;
+  // 3. Main biome-blended walkable surface
+  const bg = ctx.createLinearGradient(pStart[0], pStart[1], pEnd[0], pEnd[1]);
+  bg.addColorStop(0, rFrom.base);
+  bg.addColorStop(1, rTo.base);
+  traceOrtho();
+  ctx.strokeStyle = bg;
   ctx.lineWidth = width;
   ctx.stroke();
 
-  // Stamp staggered hand-inked cobblestone slabs along the spline!
-  const approxLen =
-    Math.hypot(ctrl[0] - from[0], ctrl[1] - from[1]) + Math.hypot(to[0] - ctrl[0], to[1] - ctrl[1]);
-  const stepDist = 24;
-  const steps = Math.max(4, Math.floor(approxLen / stepDist));
-  const stonePalette = ['#c4a77d', '#b3956c', '#9e825c', '#8f7556', '#bda17a'];
-  const rand = mulberry32(Math.round(from[0] * 13 + to[1] * 7));
+  // 4. Sunlit inner crown
+  const cg = ctx.createLinearGradient(pStart[0], pStart[1], pEnd[0], pEnd[1]);
+  cg.addColorStop(0, rFrom.center);
+  cg.addColorStop(1, rTo.center);
+  traceOrtho();
+  ctx.strokeStyle = cg;
+  ctx.lineWidth = width - 16;
+  ctx.stroke();
 
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    const mt = 1 - t;
-    const px = mt * mt * from[0] + 2 * mt * t * ctrl[0] + t * t * to[0];
-    const py = mt * mt * from[1] + 2 * mt * t * ctrl[1] + t * t * to[1];
-    if (!inBounds(bounds, px, py, 70)) continue;
-    const tx = 2 * mt * (ctrl[0] - from[0]) + 2 * t * (to[0] - ctrl[0]);
-    const ty = 2 * mt * (ctrl[1] - from[1]) + 2 * t * (to[1] - ctrl[1]);
-    const ang = Math.atan2(ty, tx);
+  // 5. Crisp pixel-art / biome organic surface textures + encroaching edge tufts
+  const rand = mulberry32(Math.round(pStart[0] * 13 + pEnd[1] * 7));
+  for (let s = 0; s < pts.length - 1; s++) {
+    const [x1, y1] = pts[s];
+    const [x2, y2] = pts[s + 1];
+    const horiz = Math.abs(y2 - y1) < 2;
+    const segLen = Math.hypot(x2 - x1, y2 - y1);
+    const step = 30;
+    const count = Math.max(1, Math.floor(segLen / step));
+    const dx = (x2 - x1) / count;
+    const dy = (y2 - y1) / count;
+    const segFrac = (s + 0.5) / Math.max(1, pts.length - 1);
+    const spec = segFrac < 0.5 ? rFrom : rTo;
 
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(ang);
-    const lanes = i % 2 === 0 ? [-15, 0, 15] : [-8, 8];
-    for (const ly of lanes) {
-      ctx.fillStyle = stonePalette[Math.floor(rand() * stonePalette.length)];
-      ctx.beginPath();
-      ctx.roundRect(-9, ly - 6, 18, 12, 3);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(42, 31, 26, 0.72)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+    for (let k = 0; k <= count; k++) {
+      const px = x1 + dx * k;
+      const py = y1 + dy * k;
+      if (!inBounds(bounds, px, py, 75)) continue;
+
+      if (spec.kind === 'pixel-sand') {
+        // Subtle sunlit pebbles & soil flecks
+        ctx.fillStyle = spec.accent;
+        ctx.globalAlpha = 0.36;
+        const ox = (rand() - 0.5) * 20;
+        const oy = (rand() - 0.5) * 20;
+        ctx.fillRect(px + ox - 3, py + oy - 2, 6, 4);
+        if (k % 3 === 0) {
+          ctx.fillStyle = '#fff5dc';
+          ctx.globalAlpha = 0.32;
+          ctx.fillRect(px - ox * 0.6 - 2, py - oy * 0.6 - 1.5, 4, 3);
+        }
+
+        // Encroaching grass tufts / sand wisps breaking up the straight road edge naturally!
+        ctx.globalAlpha = 0.86;
+        for (const dir of [-1, 1]) {
+          if ((k + (dir > 0 ? 1 : 0)) % 2 !== 0) continue;
+          const edgeOff = dir * (width / 2 - 2 + rand() * 5);
+          const ex = horiz ? px + (rand() - 0.5) * 8 : px + edgeOff;
+          const ey = horiz ? py + edgeOff : py + (rand() - 0.5) * 8;
+          ctx.fillStyle = spec.tuftA;
+          ctx.fillRect(ex - 5, ey - 4, 10, 8);
+          ctx.fillStyle = spec.tuftB;
+          ctx.fillRect(ex - 3, ey - 2, 6, 4);
+        }
+      } else if (spec.kind === 'flagstone' || spec.kind === 'moss-stone') {
+        // Orthogonal grid-aligned stone slabs without harsh black borders
+        ctx.globalAlpha = 0.34;
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 1.6;
+        const bw = horiz ? 24 : 18;
+        const bh = horiz ? 18 : 24;
+        const lane = k % 2 === 0 ? -10 : 10;
+        const sx = horiz ? px - bw / 2 : px + lane - bw / 2;
+        const sy = horiz ? py + lane - bh / 2 : py - bh / 2;
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, bw, bh, 3);
+        ctx.stroke();
+
+        if (spec.kind === 'moss-stone' && k % 2 === 0) {
+          ctx.globalAlpha = 0.72;
+          const side = (k % 4 === 0 ? 1 : -1) * (width / 2 + 1);
+          ctx.fillStyle = spec.tuftA;
+          ctx.beginPath();
+          ctx.arc(horiz ? px : px + side, horiz ? py + side : py, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (spec.kind === 'sidewalk') {
+        ctx.globalAlpha = 0.36;
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        if (horiz) {
+          ctx.moveTo(px, py - width / 2 + 6);
+          ctx.lineTo(px, py + width / 2 - 6);
+        } else {
+          ctx.moveTo(px - width / 2 + 6, py);
+          ctx.lineTo(px + width / 2 - 6, py);
+        }
+        ctx.stroke();
+      } else if (spec.kind === 'circuit') {
+        ctx.globalAlpha = 0.48;
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 2.2;
+        for (const sOff of [-width / 2 + 6, width / 2 - 6]) {
+          ctx.beginPath();
+          if (horiz) {
+            ctx.moveTo(px - 10, py + sOff);
+            ctx.lineTo(px + 10, py + sOff);
+          } else {
+            ctx.moveTo(px + sOff, py - 10);
+            ctx.lineTo(px + sOff, py + 10);
+          }
+          ctx.stroke();
+        }
+      } else if (spec.kind === 'stardust') {
+        ctx.globalAlpha = 0.58;
+        ctx.fillStyle = k % 2 === 0 ? spec.tuftA : spec.tuftB;
+        ctx.beginPath();
+        ctx.arc(px + (rand() - 0.5) * 28, py + (rand() - 0.5) * 28, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (spec.kind === 'boardwalk') {
+        ctx.globalAlpha = 0.34;
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        if (horiz) {
+          ctx.moveTo(px, py - width / 2 + 5);
+          ctx.lineTo(px, py + width / 2 - 5);
+        } else {
+          ctx.moveTo(px - width / 2 + 5, py);
+          ctx.lineTo(px + width / 2 - 5, py);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.restore();
   }
+  ctx.restore();
+}
+
+// Welcoming Open Central Starlight Spawn Plaza (302 星光集會廣場)
+function drawSpawnPlaza(ctx, plaza, bounds) {
+  if (!plaza) return;
+  const { x, y, rx = 280, ry = 210 } = plaza;
+  if (!inBounds(bounds, x, y, Math.max(rx, ry) + 120)) return;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Soft mossy olive border feathering into the meadow (Style C Cozy Pixel)
+  ctx.fillStyle = 'rgba(68, 108, 56, 0.68)';
+  ctx.beginPath();
+  ctx.roundRect(-rx - 22, -ry - 22, (rx + 22) * 2, (ry + 22) * 2, 34);
+  ctx.fill();
+
+  // Outer weathered warm sandstone terrace
+  ctx.fillStyle = '#9e8562';
+  ctx.beginPath();
+  ctx.roundRect(-rx, -ry, rx * 2, ry * 2, 24);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(58, 46, 34, 0.38)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Inner warm stone flagstone field
+  ctx.fillStyle = '#baa37e';
+  ctx.beginPath();
+  ctx.roundRect(-rx + 18, -ry + 18, (rx - 18) * 2, (ry - 18) * 2, 16);
+  ctx.fill();
+
+  // Subtle orthogonal flagstone tile grid
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-rx + 18, -ry + 18, (rx - 18) * 2, (ry - 18) * 2, 16);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(84, 68, 48, 0.28)';
+  ctx.lineWidth = 1.6;
+  for (let gx = -rx; gx <= rx; gx += 44) {
+    ctx.beginPath();
+    ctx.moveTo(gx, -ry);
+    ctx.lineTo(gx, ry);
+    ctx.stroke();
+  }
+  for (let gy = -ry; gy <= ry; gy += 44) {
+    ctx.beginPath();
+    ctx.moveTo(-rx, gy);
+    ctx.lineTo(rx, gy);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4 cardinal entrance welcome runner mats aligned with N/S/E/W orthogonal avenues
+  ctx.fillStyle = '#ad946f';
+  ctx.fillRect(-34, -ry - 6, 68, 46);
+  ctx.fillRect(-34, ry - 40, 68, 46);
+  ctx.fillRect(-rx - 6, -34, 46, 68);
+  ctx.fillRect(rx - 40, -34, 46, 68);
+
+  // Decorative inlaid 8-point Starlight Compass Rose mosaic around fountain
+  ctx.fillStyle = 'rgba(214, 174, 96, 0.34)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 108, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(176, 134, 62, 0.45)';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(245, 198, 72, 0.42)';
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2 - Math.PI / 2;
+    const rad = i % 2 === 0 ? 96 : 42;
+    const px = Math.cos(ang) * rad;
+    const py = Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Central sculpted stone Starlight Fountain
+  ctx.fillStyle = SHADOW_AO;
+  ctx.beginPath();
+  ctx.ellipse(6, 10, 60, 42, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#d6ccb4';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 56, 38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  strokeInk(ctx, 2.8);
+
+  ctx.fillStyle = '#3fb8d6';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 44, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#74dcf0';
+  ctx.beginPath();
+  ctx.ellipse(-4, -3, 30, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fountain pedestal & star finial
+  ctx.fillStyle = '#e8dfc8';
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 16, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  strokeInk(ctx, 2.2);
+  ctx.fillStyle = '#f5cb5c';
+  ctx.beginPath();
+  ctx.arc(0, -22, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 4 corner manicured flowerbeds + cozy wooden benches
+  const flowerCols = ['#f472b6', '#facc15', '#38bdf8', '#fb923c'];
+  for (const [cx, cy, idx] of [
+    [-rx + 56, -ry + 52, 0],
+    [rx - 56, -ry + 52, 1],
+    [-rx + 56, ry - 52, 2],
+    [rx - 56, ry - 52, 3],
+  ]) {
+    ctx.fillStyle = '#60ad52';
+    ctx.beginPath();
+    ctx.roundRect(cx - 28, cy - 18, 56, 36, 10);
+    ctx.fill();
+    ctx.fillStyle = flowerCols[idx];
+    for (const [fx, fy] of [
+      [-14, -5],
+      [0, 5],
+      [14, -4],
+      [-5, 8],
+      [10, 7],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + fx, cy + fy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  for (const [bx, by] of [
+    [-130, -ry + 42],
+    [130, -ry + 42],
+    [-130, ry - 42],
+    [130, ry - 42],
+  ]) {
+    ctx.fillStyle = '#8f5e38';
+    ctx.beginPath();
+    ctx.roundRect(bx - 22, by - 7, 44, 14, 3);
+    ctx.fill();
+    strokeInk(ctx, 2);
+  }
+
   ctx.restore();
 }
 
@@ -1297,9 +1677,178 @@ function drawBridge(ctx, bridge, bounds) {
   drawPennantFlag(ctx, x2 + nx * 46, y2 + ny * 46, '#b82c38', 54, 1);
 }
 
-// Grand 3/4-View Nobody Saves the World Landmarks (True 2.7-4.2x character scale!)
+// Elevated Signature Game Zone Courtyard (makes playable game portals unmistakably distinct
+// from general background terrain and decorative props!)
+function drawGameZoneStage(ctx, p, bounds) {
+  if (!inBounds(bounds, p.x, p.y, 380)) return;
+  const isFacility = p.kind === 'route' && p.gameType !== 'market';
+  const accent = p.accent || '#f5cb5c';
+  const rx = p.bld === 'arena' || p.bld === 'track' ? 210 : p.bld === 'shrine' ? 195 : 172;
+  const ry = p.bld === 'arena' || p.bld === 'track' ? 148 : p.bld === 'shrine' ? 138 : 122;
+
+  ctx.save();
+  ctx.translate(p.x, p.y + 10);
+
+  // 1. Soft atmospheric ambient spotlight separating the playable zone from scenery
+  const halo = ctx.createRadialGradient(0, 0, Math.min(rx, ry) * 0.45, 0, 0, Math.max(rx, ry) * 1.24);
+  halo.addColorStop(0, isFacility ? 'rgba(245, 203, 92, 0.22)' : 'rgba(255, 244, 212, 0.16)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx * 1.25, ry * 1.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Elevated beveled plinth drop shadow
+  ctx.fillStyle = 'rgba(12, 18, 16, 0.42)';
+  ctx.beginPath();
+  ctx.roundRect(-rx + 4, -ry + 10, rx * 2, ry * 2, 22);
+  ctx.fill();
+
+  // 3. Outer plinth curb (distinct game-stage frame)
+  const isDarkZone = p.theme === 'cyberpunk' || p.theme === 'space' || p.theme === 'city';
+  ctx.fillStyle = isDarkZone ? '#25233c' : '#735e46';
+  ctx.beginPath();
+  ctx.roundRect(-rx, -ry, rx * 2, ry * 2, 20);
+  ctx.fill();
+
+  // 4. Inner raised themed courtyard floor
+  ctx.fillStyle = isDarkZone
+    ? p.theme === 'city'
+      ? '#3a4252'
+      : '#1c1a33'
+    : p.theme === 'desert'
+      ? '#c99762'
+      : p.biome === 'draw'
+        ? '#e8dec5'
+        : p.biome === 'quacks'
+          ? '#2c4c3c'
+          : '#ab9470';
+  ctx.beginPath();
+  ctx.roundRect(-rx + 10, -ry + 10, (rx - 10) * 2, (ry - 10) * 2, 14);
+  ctx.fill();
+
+  // 5. Accent-tinted signature inner trim line (dashed for facility, crisp solid for game!)
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = isFacility ? 0.58 : 0.78;
+  ctx.lineWidth = isFacility ? 2.6 : 3.6;
+  if (isFacility) ctx.setLineDash([12, 8]);
+  ctx.beginPath();
+  ctx.roundRect(-rx + 16, -ry + 16, (rx - 16) * 2, (ry - 16) * 2, 10);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // 6. Game-specific iconic floor motif inside the courtyard
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  const b = p.bld;
+  if (b === 'draw') {
+    // Colorful paint splatters across artist courtyard
+    for (const [sx, sy, sr, sc] of [
+      [-110, 42, 26, '#38bdf8'],
+      [115, 36, 22, '#f43f5e'],
+      [-92, -62, 20, '#facc15'],
+      [104, -54, 18, '#a855f7'],
+    ]) {
+      ctx.fillStyle = sc;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (b === 'minimal') {
+    // Bold Bauhaus primary-color corner tiles
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-rx + 22, -ry + 22, 62, 46);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(rx - 84, ry - 68, 62, 46);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(rx - 52, -ry + 48, 22, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (b === 'quacks' || b === 'coc' || b === 'crystal') {
+    // Glowing arcane / eldritch / starlight concentric ritual rings
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, rx * 0.78, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.ellipse(0, 6, rx * 0.58, ry * 0.54, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (b === 'thunder' || b === 'track') {
+    // Checkered racing start/finish threshold strip
+    ctx.globalAlpha = 0.55;
+    for (let i = -5; i <= 5; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#1e293b';
+      ctx.fillRect(i * 18 - 9, ry - 32, 18, 12);
+    }
+  } else if (b === 'poker') {
+    // Emerald felt casino carpet rim
+    ctx.fillStyle = '#059669';
+    ctx.beginPath();
+    ctx.roundRect(-rx + 26, -ry + 26, (rx - 26) * 2, (ry - 26) * 2, 12);
+    ctx.fill();
+  } else if (b === 'market') {
+    // Glowing red/green K-line floor stripes
+    ctx.globalAlpha = 0.4;
+    for (const [kx, kh, kc] of [
+      [-115, 48, '#22c55e'],
+      [-92, 64, '#ef4444'],
+      [92, 54, '#22c55e'],
+      [115, 72, '#ef4444'],
+    ]) {
+      ctx.fillStyle = kc;
+      ctx.fillRect(kx - 7, ry - 26 - kh, 14, kh);
+    }
+  } else if (b === 'vinyl' || b === 'radar' || b === 'bar') {
+    // Concentric neon pulse rings
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, rx * 0.8, ry * 0.74, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 7. Southern Welcome Entry Threshold Mat (clear Pokémon-Gym-style "ENTER HERE" cue!)
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = 0.88;
+  ctx.beginPath();
+  ctx.roundRect(-42, ry - 12, 84, 22, 6);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(20, 18, 24, 0.75)';
+  ctx.beginPath();
+  ctx.roundRect(-34, ry - 7, 68, 12, 4);
+  ctx.fill();
+
+  // 8. 4 Corner Glowing Beacons / Pillars marking the exact playable stage footprint
+  for (const [bx, by] of [
+    [-rx + 12, -ry + 12],
+    [rx - 12, -ry + 12],
+    [-rx + 12, ry - 12],
+    [rx - 12, ry - 12],
+  ]) {
+    ctx.fillStyle = '#2d2622';
+    ctx.beginPath();
+    ctx.arc(bx, by, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(bx, by - 1, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// Grand 3/4-View RPG Landmarks seated atop their Signature Game Zone Stage
 function drawPortalLandmark(ctx, p, bounds) {
-  if (!inBounds(bounds, p.x, p.y, 340)) return;
+  if (!inBounds(bounds, p.x, p.y, 380)) return;
+  drawGameZoneStage(ctx, p, bounds);
   const { bld } = p;
   const x = 0;
   const y = 0;
@@ -1774,22 +2323,22 @@ function paintLandmassBase(ctx, pts, opts = {}) {
 
   const turfColor =
     theme === 'cyberpunk'
-      ? '#32244a'
+      ? '#18152b'
       : theme === 'city'
-        ? '#585366'
+        ? '#4d5666'
         : crater
-          ? '#3d786b'
-          : '#698236';
+          ? '#366e60'
+          : '#4e7d44';
   const rimColor =
     theme === 'cyberpunk'
-      ? '#5b4482'
+      ? '#2d264f'
       : theme === 'city'
-        ? '#8f8899'
+        ? '#677285'
         : crater
-          ? '#c7ccc8'
-          : '#8a9c40';
-  const cliffDeep = theme === 'cyberpunk' || theme === 'city' ? '#2c2738' : '#4a382c';
-  const cliffMid = theme === 'cyberpunk' || theme === 'city' ? '#463f57' : '#6e5440';
+          ? '#9cb8ad'
+          : '#669650';
+  const cliffDeep = theme === 'cyberpunk' || theme === 'city' ? '#232033' : '#4a3224';
+  const cliffMid = theme === 'cyberpunk' || theme === 'city' ? '#38344f' : '#6e4d37';
 
   // Soft dark-teal water depth shadow hugging shoreline (just like screenshot #3!)
   traceSmoothPoly(ctx, pts, cx, cy, 1.045, 10);
@@ -1846,25 +2395,30 @@ function paintSoftBiome(ctx, b, bounds) {
   if (!inBounds(bounds, b.x, b.y, Math.max(b.rx || 300, b.ry || 240) + 120)) return;
   const seed = hashString(b.id || b.label);
   const paletteByTheme = {
-    grassland: { outer: 'rgba(138, 158, 58, 0.72)', inner: 'rgba(162, 178, 68, 0.65)' },
-    desert: { outer: 'rgba(186, 122, 62, 0.88)', inner: 'rgba(217, 162, 92, 0.85)' },
-    city: { outer: 'rgba(84, 78, 102, 0.9)', inner: 'rgba(110, 102, 128, 0.88)' },
-    cyberpunk: { outer: 'rgba(52, 34, 78, 0.92)', inner: 'rgba(72, 46, 104, 0.88)' },
-    space: { outer: 'rgba(40, 26, 74, 0.92)', inner: 'rgba(64, 40, 114, 0.88)' },
-    ocean: { outer: 'rgba(66, 138, 112, 0.8)', inner: 'rgba(96, 168, 130, 0.75)' },
+    grassland: { outer: 'rgba(78, 125, 68, 0.78)', inner: 'rgba(102, 150, 80, 0.72)' },
+    desert: { outer: 'rgba(176, 118, 66, 0.88)', inner: 'rgba(204, 142, 82, 0.86)' },
+    city: { outer: 'rgba(77, 86, 102, 0.9)', inner: 'rgba(99, 109, 128, 0.86)' },
+    cyberpunk: { outer: 'rgba(24, 21, 43, 0.94)', inner: 'rgba(37, 32, 64, 0.9)' },
+    space: { outer: 'rgba(22, 17, 48, 0.94)', inner: 'rgba(35, 28, 74, 0.9)' },
+    ocean: { outer: 'rgba(54, 110, 96, 0.84)', inner: 'rgba(71, 135, 117, 0.8)' },
   };
   const pal = paletteByTheme[b.theme] || {
-    outer: 'rgba(128, 150, 56, 0.7)',
-    inner: 'rgba(156, 174, 68, 0.65)',
+    outer: 'rgba(78, 125, 68, 0.78)',
+    inner: 'rgba(102, 150, 80, 0.72)',
   };
-  const isSketch = b.id === 'sketch';
+  const isSketch = b.id === 'draw' || b.id === 'sketch';
+  const isAlchemyForest = b.id === 'quacks';
 
   ctx.save();
   traceMiniIsland(ctx, b.x, b.y, b.rx * 0.98, b.ry * 0.98, seed, 14, 0.22);
-  ctx.fillStyle = isSketch ? '#e8e0c8' : pal.outer;
+  ctx.fillStyle = isSketch
+    ? '#dfd5bc'
+    : isAlchemyForest
+      ? 'rgba(36, 74, 52, 0.88)'
+      : pal.outer;
   ctx.fill();
   if (isSketch) {
-    strokeInk(ctx, 3.5, '#5988a8');
+    strokeInk(ctx, 2.2, '#7c96a8');
   }
   traceMiniIsland(
     ctx,
@@ -1876,7 +2430,11 @@ function paintSoftBiome(ctx, b, bounds) {
     12,
     0.2,
   );
-  ctx.fillStyle = isSketch ? '#f5efe0' : pal.inner;
+  ctx.fillStyle = isSketch
+    ? '#ede4ce'
+    : isAlchemyForest
+      ? 'rgba(48, 96, 68, 0.84)'
+      : pal.inner;
   ctx.fill();
   ctx.restore();
 }
@@ -1915,18 +2473,64 @@ function drawFeatheredStitchTile(ctx, biome, img) {
   scratch.height = 0;
 }
 
+let cachedPixelPatterns = null;
+
+function getStyleCPixelPatterns(ctx) {
+  if (cachedPixelPatterns || typeof document === 'undefined') return cachedPixelPatterns;
+  const makeTile = (size, seed, paintCell) => {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const tctx = c.getContext('2d');
+    if (!tctx) return null;
+    const rand = mulberry32(seed);
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        paintCell(tctx, x, y, rand());
+      }
+    }
+    return ctx.createPattern(c, 'repeat');
+  };
+  cachedPixelPatterns = {
+    grass: makeTile(64, 4101, (g, x, y, r) => {
+      if (r < 0.14) {
+        g.fillStyle = 'rgba(116, 166, 86, 0.18)';
+        g.fillRect(x, y, 4, 4);
+      } else if (r > 0.88) {
+        g.fillStyle = 'rgba(28, 56, 36, 0.16)';
+        g.fillRect(x, y, 4, 4);
+      }
+    }),
+    ocean: makeTile(64, 4102, (g, x, y, r) => {
+      if (r < 0.09) {
+        g.fillStyle = 'rgba(164, 232, 230, 0.12)';
+        g.fillRect(x, y, 8, 3);
+      } else if (r > 0.92) {
+        g.fillStyle = 'rgba(10, 32, 42, 0.18)';
+        g.fillRect(x, y, 6, 3);
+      }
+    }),
+  };
+  return cachedPixelPatterns;
+}
+
 function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   const W = spec.world.width;
   const H = spec.world.height;
   const rand = mulberry32(3022026);
+  const pixelPatterns = getStyleCPixelPatterns(ctx);
 
-  // Painterly luminous emerald-turquoise Nobody Saves the World sea!
+  // Style C Cozy 32-bit deep teal-slate ocean (Stardew × Eastward)
   const og = ctx.createLinearGradient(0, 0, W, H);
-  og.addColorStop(0, '#46bf9c');
-  og.addColorStop(0.55, '#339c86');
+  og.addColorStop(0, '#236a7a');
+  og.addColorStop(0.55, '#1b5363');
   og.addColorStop(1, OCEAN_DEEP);
   ctx.fillStyle = og;
   ctx.fillRect(0, 0, W, H);
+  if (pixelPatterns?.ocean) {
+    ctx.fillStyle = pixelPatterns.ocean;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   // Swirling translucent mint water caustics (exact signature from screenshot #3!)
   for (let i = 0; i < 360; i++) {
@@ -2026,9 +2630,9 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     ctx.setLineDash([]);
   }
 
-  // Decorative Reef Islets
+  // Decorative Reef Islets (cleared away from Southwest TRPG/CoC Archipelago)
   for (const [ix, iy, rx, ry, sd] of [
-    [2340, 5790, 86, 46, 11],
+    [7410, 5280, 86, 46, 11],
     [3840, 5670, 76, 42, 12],
     [7380, 1770, 82, 48, 13],
     [8910, 1560, 88, 50, 14],
@@ -2037,18 +2641,18 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   ]) {
     if (!inBounds(bounds, ix, iy, rx + 50)) continue;
     traceMiniIsland(ctx, ix, iy, rx + 22, ry + 16, sd);
-    ctx.fillStyle = 'rgba(176, 245, 222, 0.44)';
+    ctx.fillStyle = 'rgba(176, 232, 230, 0.36)';
     ctx.fill();
     traceMiniIsland(ctx, ix, iy + 13, rx, ry, sd);
-    ctx.fillStyle = '#5c4636';
+    ctx.fillStyle = '#5c4232';
     ctx.fill();
-    strokeInk(ctx, 4.2);
+    strokeInk(ctx, 3.6);
     traceMiniIsland(ctx, ix, iy, rx, ry, sd);
-    ctx.fillStyle = '#8b9e42';
+    ctx.fillStyle = '#669650';
     ctx.fill();
-    strokeInk(ctx, 4.2);
+    strokeInk(ctx, 3.6);
     traceMiniIsland(ctx, ix, iy - 2, rx * 0.7, ry * 0.7, sd);
-    ctx.fillStyle = '#688236';
+    ctx.fillStyle = '#4e7d44';
     ctx.fill();
   }
 
@@ -2067,7 +2671,22 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     paintSoftBiome(ctx, b, bounds);
   }
 
-  // Painterly sunlit olive / deep forest dappled ground washes (exact DrinkBox feel!)
+  // Subtle 32-bit pixel dither texture over mainland terrain (Style C Stardew × Eastward grain)
+  if (pixelPatterns?.grass) {
+    ctx.fillStyle = pixelPatterns.grass;
+    if (bounds) {
+      ctx.fillRect(
+        bounds.minX,
+        bounds.minY,
+        bounds.maxX - bounds.minX,
+        bounds.maxY - bounds.minY,
+      );
+    } else {
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // Cozy sunlit olive / deep forest dappled ground washes (Style C)
   for (let i = 0; i < 160; i++) {
     const px = 780 + rand() * 6500;
     const py = 650 + rand() * 4550;
@@ -2079,7 +2698,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     if (px > 2500 && px < 5200 && py < 1780) continue;
     if (!inBounds(bounds, px, py, pr + 20)) continue;
     const g = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
-    g.addColorStop(0, sunny ? 'rgba(176, 192, 74, 0.28)' : 'rgba(26, 56, 40, 0.24)');
+    g.addColorStop(0, sunny ? 'rgba(132, 174, 86, 0.24)' : 'rgba(22, 48, 34, 0.22)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -2087,17 +2706,25 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     ctx.fill();
   }
 
-  // Hand-inked 3-blade grass tufts across meadows
+  // Soft 3-blade pixel grass tufts across meadows (avoiding plaza & roads)
   for (let i = 0; i < 320; i++) {
     const gx = 820 + rand() * 6450;
     const gy = 720 + rand() * 4400;
-    const sc = 0.8 + rand() * 0.45;
+    const sc = 0.78 + rand() * 0.42;
     if (gx > 4450 && gy > 3500) continue;
     if (gx > 6100 && gy > 2150 && gy < 3380) continue;
     if (gx < 2750 && gy > 2280 && gy < 4020) continue;
     if (gx > 2500 && gx < 5200 && gy < 1750) continue;
+    if (
+      spec.plaza &&
+      Math.abs(gx - spec.plaza.x) < (spec.plaza.rx || 280) + 60 &&
+      Math.abs(gy - spec.plaza.y) < (spec.plaza.ry || 210) + 60
+    ) {
+      continue;
+    }
+    if (isNearAnyRoad(gx, gy, spec.roads, 52)) continue;
     if (!inBounds(bounds, gx, gy, 30)) continue;
-    drawGrassTuft(ctx, gx, gy, sc, i % 2 === 0 ? '#9ab044' : '#718c38');
+    drawGrassTuft(ctx, gx, gy, sc, i % 2 === 0 ? '#669650' : '#4a7a42');
   }
 
   // Sketchbook Parchment Grid Valley
@@ -2166,24 +2793,48 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     ctx.restore();
   }
 
-  // Cyberpunk Alchemical-Neon Circuit Grid (East Cliff)
-  if (inBounds(bounds, 6810, 2730, 860)) {
+  // Second Wind Emerald Athletics Oval Track (NE Highland 6870, 1320)
+  if (inBounds(bounds, 6870, 1320, 420)) {
+    ctx.save();
+    ctx.translate(6870, 1320);
+    ctx.strokeStyle = '#a85742';
+    ctx.lineWidth = 54;
+    ctx.beginPath();
+    ctx.roundRect(-245, -142, 490, 284, 142);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(248, 244, 230, 0.58)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-245, -142, 490, 284, 142);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-227, -124, 454, 248, 124);
+    ctx.stroke();
+    ctx.fillStyle = '#5c9450';
+    ctx.beginPath();
+    ctx.roundRect(-212, -110, 424, 220, 110);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Cyberpunk Alchemical-Neon Circuit Grid (East Cliff 6870, 2820)
+  if (inBounds(bounds, 6870, 2820, 860)) {
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(6810, 2730, 760, 520, 0, 0, Math.PI * 2);
+    ctx.ellipse(6870, 2820, 760, 520, 0, 0, Math.PI * 2);
     ctx.clip();
-    ctx.strokeStyle = 'rgba(69, 217, 232, 0.28)';
-    ctx.lineWidth = 2.6;
-    for (let x = 6030; x <= 7590; x += 68) {
+    ctx.strokeStyle = 'rgba(56, 212, 232, 0.24)';
+    ctx.lineWidth = 2.4;
+    for (let x = 6090; x <= 7650; x += 68) {
       ctx.beginPath();
-      ctx.moveTo(x, 2190);
-      ctx.lineTo(x, 3270);
+      ctx.moveTo(x, 2280);
+      ctx.lineTo(x, 3360);
       ctx.stroke();
     }
-    for (let y = 2190; y <= 3270; y += 68) {
+    for (let y = 2280; y <= 3360; y += 68) {
       ctx.beginPath();
-      ctx.moveTo(6030, y);
-      ctx.lineTo(7590, y);
+      ctx.moveTo(6090, y);
+      ctx.lineTo(7650, y);
       ctx.stroke();
     }
     ctx.restore();
@@ -2198,14 +2849,14 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     }
   }
 
-  // Winding 119 Emerald River (matching screenshot #3 turquoise water + overhanging dark-inked banks!)
+  // Winding 119 Cozy Deep-Teal River (Style C Stardew × Eastward water)
   if (inBounds(bounds, 4680, 2860, 1750)) {
-    ctx.fillStyle = '#339e85';
+    ctx.fillStyle = '#1f6473';
     ctx.beginPath();
     ctx.ellipse(5490, 1320, 96, 54, 0, 0, Math.PI * 2);
     ctx.fill();
-    strokeInk(ctx, 5);
-    ctx.fillStyle = '#52cfa8';
+    strokeInk(ctx, 3.6);
+    ctx.fillStyle = '#348a94';
     ctx.beginPath();
     ctx.ellipse(5490, 1320, 64, 34, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -2215,19 +2866,19 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     ctx.beginPath();
     ctx.moveTo(5490, 1350);
     ctx.bezierCurveTo(5160, 2280, 4410, 2490, 3870, 4380);
-    ctx.strokeStyle = '#4e3c2e';
-    ctx.lineWidth = 104;
+    ctx.strokeStyle = '#5e4430';
+    ctx.lineWidth = 100;
     ctx.stroke();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 90;
+    ctx.strokeStyle = 'rgba(30, 26, 22, 0.55)';
+    ctx.lineWidth = 86;
     ctx.stroke();
-    ctx.strokeStyle = '#257d70';
-    ctx.lineWidth = 78;
+    ctx.strokeStyle = '#1c5d6b';
+    ctx.lineWidth = 76;
     ctx.stroke();
-    ctx.strokeStyle = '#48c49e';
-    ctx.lineWidth = 56;
+    ctx.strokeStyle = '#2f8591';
+    ctx.lineWidth = 54;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(202, 255, 234, 0.55)';
+    ctx.strokeStyle = 'rgba(184, 238, 236, 0.45)';
     ctx.lineWidth = 9;
     ctx.setLineDash([28, 32]);
     ctx.stroke();
@@ -2236,8 +2887,13 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
   }
 
   for (const road of spec.roads || []) {
-    if (road.from[0] > 7650) continue;
+    if (road.island) continue;
     drawBlendedRoad(ctx, road, bounds);
+  }
+
+  // Open Central Starlight Spawn Plaza merging cleanly with the 4 cardinal orthogonal roads
+  if (spec.plaza) {
+    drawSpawnPlaza(ctx, spec.plaza, bounds);
   }
 
   // Lush hand-inked tall grass patches
@@ -2288,6 +2944,14 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
       }
     }
     if (skip) continue;
+    if (
+      spec.plaza &&
+      Math.abs(tx - spec.plaza.x) < (spec.plaza.rx || 280) + 120 &&
+      Math.abs(ty - spec.plaza.y) < (spec.plaza.ry || 210) + 120
+    ) {
+      continue;
+    }
+    if (isNearAnyRoad(tx, ty, spec.roads, 82)) continue;
     if ((spec.tallGrass || []).some((g) => Math.hypot(tx - g.x, ty - g.y) < 165)) continue;
     if (tx > 4500 && ty > 3525) continue;
     if (tx > 6150 && ty > 2175 && ty < 3375) continue;
@@ -2386,7 +3050,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
         ctx.stroke();
       }
       for (const road of spec.roads || []) {
-        if (road.from[0] > 7650) drawBlendedRoad(ctx, road, bounds);
+        if (road.island === isl.id) drawBlendedRoad(ctx, road, bounds);
       }
       if (stitchImages?.has('music')) {
         drawFeatheredStitchTile(
@@ -2396,8 +3060,8 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
         );
       }
     } else if (isl.theme === 'city') {
-      ctx.strokeStyle = 'rgba(35, 27, 24, 0.22)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(35, 27, 24, 0.16)';
+      ctx.lineWidth = 2.2;
       for (let x = 5250; x <= 7440; x += 72) {
         ctx.beginPath();
         ctx.moveTo(x, 3900);
@@ -2410,6 +3074,9 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
         ctx.lineTo(7440, y);
         ctx.stroke();
       }
+      for (const road of spec.roads || []) {
+        if (road.island === isl.id) drawBlendedRoad(ctx, road, bounds);
+      }
     } else if (isl.theme === 'space') {
       for (let i = 0; i < 80; i++) {
         const sx = 1230 + rand() * 1050;
@@ -2421,6 +3088,9 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
         ctx.arc(sx, sy, sr, 0, Math.PI * 2);
         ctx.fill();
       }
+      for (const road of spec.roads || []) {
+        if (road.island === isl.id) drawBlendedRoad(ctx, road, bounds);
+      }
       if (stitchImages?.has('space')) {
         drawFeatheredStitchTile(
           ctx,
@@ -2428,18 +3098,23 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
           stitchImages.get('space'),
         );
       }
-    } else if (isl.id === 'isl-trpg' && stitchImages?.has('trpg')) {
-      drawFeatheredStitchTile(
-        ctx,
-        spec.biomes.find((b) => b.id === 'trpg'),
-        stitchImages.get('trpg'),
-      );
-    } else if (isl.id === 'isl-coc' && stitchImages?.has('coc')) {
-      drawFeatheredStitchTile(
-        ctx,
-        spec.biomes.find((b) => b.id === 'coc'),
-        stitchImages.get('coc'),
-      );
+    } else {
+      for (const road of spec.roads || []) {
+        if (road.island === isl.id) drawBlendedRoad(ctx, road, bounds);
+      }
+      if (isl.id === 'isl-trpg' && stitchImages?.has('trpg')) {
+        drawFeatheredStitchTile(
+          ctx,
+          spec.biomes.find((b) => b.id === 'trpg'),
+          stitchImages.get('trpg'),
+        );
+      } else if (isl.id === 'isl-coc' && stitchImages?.has('coc')) {
+        drawFeatheredStitchTile(
+          ctx,
+          spec.biomes.find((b) => b.id === 'coc'),
+          stitchImages.get('coc'),
+        );
+      }
     }
     ctx.restore();
   }
@@ -2469,10 +3144,10 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null) {
     strokeInk(ctx, 2.8);
   }
 
-  // Abandoned Ship (3090, 5910)
-  if (inBounds(bounds, 3090, 5910, 140)) {
+  // Abandoned Ship (3900, 5910 — cleared east of Southwest TRPG Archipelago)
+  if (inBounds(bounds, 3900, 5910, 140)) {
     ctx.save();
-    ctx.translate(3090, 5910);
+    ctx.translate(3900, 5910);
     ctx.rotate(-0.18);
     ctx.strokeStyle = 'rgba(196, 255, 232, 0.55)';
     ctx.lineWidth = 6;
@@ -2877,9 +3552,9 @@ export function createContinentRenderer(spec, options = {}) {
     ctx.fill();
     ctx.restore();
 
-    // Cyber Radar sweep (6810, 2730)
+    // Cyber Radar sweep (6870, 2820)
     ctx.save();
-    ctx.translate(6810, 2730);
+    ctx.translate(6870, 2820);
     ctx.rotate(animT * 1.6);
     const rdg = ctx.createLinearGradient(0, 0, 150, 0);
     rdg.addColorStop(0, 'rgba(69, 217, 232, 0.45)');
@@ -2891,6 +3566,21 @@ export function createContinentRenderer(spec, options = {}) {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
+
+    // Animated Central Starlight Spawn Plaza Fountain Ripples
+    if (spec.plaza) {
+      const px = spec.plaza.x;
+      const py = spec.plaza.y;
+      const r1 = 12 + ((animT * 16) % 24);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = Math.max(0, 1 - (r1 - 12) / 24);
+      ctx.beginPath();
+      ctx.ellipse(px, py, r1 * 1.35, r1 * 0.85, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Shimmering Mirage Island (9090, 4890)
     const mirageAlpha = 0.48 + 0.46 * (0.5 + 0.5 * Math.sin(animT * 1.15));
@@ -3122,26 +3812,56 @@ export function createContinentRenderer(spec, options = {}) {
     for (const p of spec.portals || []) {
       if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
       const rooms = (p.gameType && activeRoomsByType[p.gameType]) || 0;
-      const lbl =
-        rooms > 0 ? `${p.icon || ''} ${p.label} · ${rooms}桌` : `${p.icon || ''} ${p.label}`;
+      const isFacility = p.kind === 'route' && p.gameType !== 'market';
+      const accent = p.accent || '#f2c744';
+      const tagPrefix = isFacility ? '🏛️ 設施' : rooms > 0 ? `🔥 ${rooms}桌進行中` : '🎮 遊戲';
+      const lbl = `${p.icon || ''} ${p.label}`;
       ctx.font = '800 16px system-ui, sans-serif';
       const tw = ctx.measureText(lbl).width;
-      const pw = tw + 22;
-      const ph = 28;
-      const ny = p.y + Math.max(96, (p.radius || 96) * 1.05);
-      ctx.fillStyle = INK;
+      ctx.font = '700 11px system-ui, sans-serif';
+      const tagW = ctx.measureText(tagPrefix).width + 14;
+      const pw = Math.max(tw + 26, tagW + 24);
+      const ph = 30;
+      const ny = p.y + Math.max(114, (p.radius || 96) * 1.18);
+
+      // Gentle breathing entry glow on every playable game threshold
+      const glowPulse = 0.35 + 0.25 * Math.sin(animT * 3.2 + p.x * 0.01);
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = rooms > 0 ? 0.42 : glowPulse * 0.55;
       ctx.beginPath();
-      ctx.roundRect(p.x - pw / 2 + 3, ny - ph / 2 + 4, pw, ph, 8);
+      ctx.ellipse(p.x, ny - 16, 46, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = rooms > 0 ? '#3b2620' : '#29201d';
+      ctx.restore();
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(12, 14, 18, 0.72)';
       ctx.beginPath();
-      ctx.roundRect(p.x - pw / 2, ny - ph / 2, pw, ph, 8);
+      ctx.roundRect(p.x - pw / 2 + 3, ny - ph / 2 + 4, pw, ph, 9);
       ctx.fill();
-      ctx.strokeStyle = rooms > 0 ? '#f2c744' : '#d6c198';
-      ctx.lineWidth = 2.8;
+
+      // Main nameplate body
+      ctx.fillStyle = isFacility ? '#222633' : rooms > 0 ? '#3b241d' : '#1e1b26';
+      ctx.beginPath();
+      ctx.roundRect(p.x - pw / 2, ny - ph / 2, pw, ph, 9);
+      ctx.fill();
+      ctx.strokeStyle = rooms > 0 ? '#f2c744' : accent;
+      ctx.lineWidth = isFacility ? 2.2 : 3;
       ctx.stroke();
+
+      // Top role pill ("🎮 遊戲" vs "🏛️ 設施" vs "🔥 X桌進行中")
+      ctx.fillStyle = rooms > 0 ? '#f2c744' : isFacility ? '#64748b' : accent;
+      ctx.beginPath();
+      ctx.roundRect(p.x - tagW / 2, ny - ph / 2 - 12, tagW, 16, 8);
+      ctx.fill();
+      ctx.font = '800 11px system-ui, sans-serif';
+      ctx.fillStyle = '#14131a';
+      ctx.fillText(tagPrefix, p.x, ny - ph / 2 - 4);
+
+      // Game / facility title
+      ctx.font = '800 16px system-ui, sans-serif';
       ctx.fillStyle = '#faf0d7';
-      ctx.fillText(lbl, p.x, ny + 1);
+      ctx.fillText(lbl, p.x, ny + 2);
     }
 
     for (const s of spec.secrets || []) {

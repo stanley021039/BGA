@@ -64,6 +64,15 @@ export interface ContinentBiome {
   stitchAsset?: string;
 }
 
+export interface ContinentPlaza {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  label: string;
+  sub?: string;
+}
+
 export interface ContinentSpec {
   version: number;
   name: string;
@@ -73,6 +82,7 @@ export interface ContinentSpec {
     chunkSize: number;
     spawn: { xPct: number; yPct: number };
   };
+  plaza?: ContinentPlaza;
   themes: { id: string; label: string; accent: string }[];
   mainland: [number, number][];
   islands: {
@@ -84,8 +94,12 @@ export interface ContinentSpec {
   biomes: ContinentBiome[];
   roads: {
     from: [number, number];
-    ctrl: [number, number];
+    ctrl?: [number, number];
     to: [number, number];
+    points?: [number, number][];
+    fromTheme?: string;
+    toTheme?: string;
+    island?: string | null;
     cFrom: string;
     cMid?: string;
     cTo: string;

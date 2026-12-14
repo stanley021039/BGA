@@ -95,6 +95,52 @@ test('world-continent.json interactive devices, Emerald secrets, and expansion s
   assert.ok(spec.expansions.every((e) => e.locked === true));
 });
 
+test('world-continent.json enforces strictly orthogonal roads/bridges, open spawn plaza, and genre macro-zones', () => {
+  assert.ok(spec.plaza, 'Should define an open Central Spawn Plaza');
+  const spawnX = (spec.world.spawn.xPct / 100) * spec.world.width;
+  const spawnY = (spec.world.spawn.yPct / 100) * spec.world.height;
+  assert.ok(
+    Math.hypot(spec.plaza.x - spawnX, spec.plaza.y - spawnY) < 20,
+    'Central Spawn Plaza should be centered on world spawn',
+  );
+  for (const p of spec.portals) {
+    assert.ok(
+      Math.hypot(p.x - spec.plaza.x, p.y - spec.plaza.y) >= 600,
+      `Portal ${p.id} should not block the open spawn plaza center`,
+    );
+  }
+
+  for (const [idx, road] of spec.roads.entries()) {
+    assert.ok(Array.isArray(road.points) && road.points.length >= 2, `Road #${idx} needs orthogonal points`);
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const [x1, y1] = road.points[i];
+      const [x2, y2] = road.points[i + 1];
+      assert.ok(
+        x1 === x2 || y1 === y2,
+        `Road #${idx} segment ${i} must be strictly horizontal or vertical (${x1},${y1} -> ${x2},${y2})`,
+      );
+    }
+  }
+
+  for (const [idx, bridge] of spec.bridges.entries()) {
+    assert.ok(
+      bridge.from[0] === bridge.to[0] || bridge.from[1] === bridge.to[1],
+      `Bridge #${idx} must be strictly horizontal or vertical`,
+    );
+  }
+
+  const byId = new Map(spec.portals.map((p) => [p.id, p]));
+  assert.ok(
+    Math.hypot(byId.get('trpg').x - byId.get('coc').x, byId.get('trpg').y - byId.get('coc').y) <= 1800,
+    'TRPG games (trpg & coc) should be grouped in the same macro-zone',
+  );
+  assert.ok(
+    Math.hypot(byId.get('draw').x - byId.get('minimal').x, byId.get('draw').y - byId.get('minimal').y) <= 1500 &&
+      Math.hypot(byId.get('draw').x - byId.get('telephone').x, byId.get('draw').y - byId.get('telephone').y) <= 1500,
+    'Drawing games (draw, minimal, telephone) should be grouped in the same macro-zone',
+  );
+});
+
 test('world-continent-renderer proximity queries and LRU chunk cache eviction work cleanly', async () => {
   const mod = await import(rendererUrl);
 
