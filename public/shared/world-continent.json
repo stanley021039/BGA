@@ -1641,5 +1641,31 @@
       "accent": "#22d3ee",
       "locked": true
     }
+  ],
+  "spriteLandmarks": [
+    "spawn-fountain",
+    "gacha",
+    "lounge",
+    "rules",
+    "gift",
+    "majority",
+    "bluff",
+    "thunder",
+    "arena",
+    "second-wind",
+    "draw",
+    "brainwave",
+    "minimal",
+    "telephone",
+    "quacks",
+    "trpg",
+    "decrypto",
+    "poker",
+    "ceo",
+    "market",
+    "drama-bar",
+    "musicquiz",
+    "coc",
+    "codenames"
   ]
 }

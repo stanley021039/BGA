@@ -8,6 +8,124 @@ import { getContinentObstacles } from './world-continent-collision.js';
 export const DEFAULT_CHUNK_SIZE = 512;
 export const DEFAULT_MAX_CHUNKS = 48;
 
+// Cached 32-bit Style-C (Stardew x Eastward) seamless offscreen pixel tile patterns
+const styleCPatternCache = new Map();
+function getStyleCPattern(ctx, kind) {
+  if (typeof document === 'undefined' || !ctx?.createPattern) return null;
+  const cached = styleCPatternCache.get(kind);
+  if (cached) return cached;
+  const size = 128;
+  const tile = document.createElement('canvas');
+  tile.width = size;
+  tile.height = size;
+  const tctx = tile.getContext('2d');
+  if (!tctx) return null;
+  const rand = mulberry32(hashString('stylec-tile-' + kind));
+
+  if (kind === 'grass') {
+    tctx.fillStyle = '#5f8243';
+    tctx.fillRect(0, 0, size, size);
+    // Warm sunlit pixel grass dither blocks (4x4 micro-pixels)
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const r = rand();
+        if (r < 0.22) {
+          tctx.fillStyle = '#70944b';
+          tctx.fillRect(x, y, 4, 4);
+        } else if (r < 0.36) {
+          tctx.fillStyle = '#4e7037';
+          tctx.fillRect(x, y, 4, 4);
+        } else if (r < 0.43) {
+          tctx.fillStyle = '#82a354';
+          tctx.fillRect(x, y, 4, 2);
+        }
+      }
+    }
+    // Crisp 3-pixel meadow grass tufts & occasional tiny warm wildflowers
+    for (let i = 0; i < 24; i++) {
+      const tx = Math.floor(rand() * 30) * 4;
+      const ty = Math.floor(rand() * 30) * 4;
+      tctx.fillStyle = '#3f5d2c';
+      tctx.fillRect(tx, ty + 4, 8, 3);
+      tctx.fillStyle = '#8db05a';
+      tctx.fillRect(tx, ty, 3, 5);
+      tctx.fillRect(tx + 4, ty - 2, 3, 6);
+    }
+    for (let i = 0; i < 5; i++) {
+      const fx = Math.floor(rand() * 28 + 2) * 4;
+      const fy = Math.floor(rand() * 28 + 2) * 4;
+      tctx.fillStyle = i % 2 === 0 ? '#ebd071' : '#f2ebd0';
+      tctx.fillRect(fx, fy, 4, 4);
+    }
+  } else if (kind === 'cobble') {
+    tctx.fillStyle = '#8b775b';
+    tctx.fillRect(0, 0, size, size);
+    const stones = ['#b8a17e', '#a9916f', '#c7b28f', '#9c8464', '#bfaa88'];
+    for (let row = 0; row < 8; row++) {
+      const y = row * 16;
+      const offset = row % 2 ? 12 : 0;
+      for (let col = -1; col < 6; col++) {
+        const x = col * 24 + offset;
+        tctx.fillStyle = stones[Math.floor(rand() * stones.length)];
+        tctx.fillRect(x + 2, y + 2, 20, 12);
+        // Sunlit top bevel highlight
+        tctx.fillStyle = 'rgba(255, 244, 214, 0.24)';
+        tctx.fillRect(x + 2, y + 2, 20, 3);
+        // Warm mortar bottom shade
+        tctx.fillStyle = 'rgba(62, 48, 34, 0.25)';
+        tctx.fillRect(x + 2, y + 12, 20, 2);
+      }
+    }
+  } else if (kind === 'city') {
+    tctx.fillStyle = '#3d4554';
+    tctx.fillRect(0, 0, size, size);
+    const pavers = ['#4e5869', '#576275', '#464f5e', '#606c80'];
+    for (let row = 0; row < 8; row++) {
+      const y = row * 16;
+      const offset = row % 2 ? 16 : 0;
+      for (let col = -1; col < 5; col++) {
+        const x = col * 32 + offset;
+        tctx.fillStyle = pavers[Math.floor(rand() * pavers.length)];
+        tctx.fillRect(x + 2, y + 2, 28, 12);
+        tctx.fillStyle = 'rgba(218, 228, 245, 0.12)';
+        tctx.fillRect(x + 2, y + 2, 28, 2);
+      }
+    }
+  } else if (kind === 'cyberpunk') {
+    tctx.fillStyle = '#19162e';
+    tctx.fillRect(0, 0, size, size);
+    tctx.strokeStyle = 'rgba(64, 214, 232, 0.14)';
+    tctx.lineWidth = 2;
+    for (let i = 0; i < size; i += 32) {
+      tctx.strokeRect(i + 2, 2, 28, 28);
+      tctx.strokeRect(i + 2, 34, 28, 28);
+      tctx.strokeRect(i + 2, 66, 28, 28);
+      tctx.strokeRect(i + 2, 98, 28, 28);
+    }
+    tctx.fillStyle = 'rgba(232, 89, 192, 0.18)';
+    tctx.fillRect(30, 30, 4, 4);
+    tctx.fillRect(94, 94, 4, 4);
+  } else if (kind === 'desert') {
+    tctx.fillStyle = '#c48a54';
+    tctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const r = rand();
+        if (r < 0.2) {
+          tctx.fillStyle = '#d49d64';
+          tctx.fillRect(x, y, 8, 4);
+        } else if (r < 0.34) {
+          tctx.fillStyle = '#ad7340';
+          tctx.fillRect(x, y, 4, 4);
+        }
+      }
+    }
+  }
+  const pat = ctx.createPattern(tile, 'repeat');
+  if (pat) styleCPatternCache.set(kind, pat);
+  return pat;
+}
+
 const INK = '#211c19';
 const INK_MID = '#3d332c';
 const SHADOW_AO = 'rgba(14, 22, 18, 0.36)';
@@ -1309,7 +1427,7 @@ function drawBlendedRoad(ctx, road, bounds) {
   ctx.lineWidth = width;
   ctx.stroke();
 
-  // 4. Sunlit inner crown
+  // 4. Sunlit inner crown + 32-bit Style-C cobblestone masonry texture
   const cg = ctx.createLinearGradient(pStart[0], pStart[1], pEnd[0], pEnd[1]);
   cg.addColorStop(0, rFrom.center);
   cg.addColorStop(1, rTo.center);
@@ -1317,6 +1435,19 @@ function drawBlendedRoad(ctx, road, bounds) {
   ctx.strokeStyle = cg;
   ctx.lineWidth = width - 16;
   ctx.stroke();
+
+  if (road.fromTheme !== 'cyberpunk' && road.fromTheme !== 'space') {
+    const cobblePat = getStyleCPattern(ctx, road.fromTheme === 'city' ? 'city' : 'cobble');
+    if (cobblePat) {
+      ctx.save();
+      ctx.globalAlpha = 0.56;
+      traceOrtho();
+      ctx.strokeStyle = cobblePat;
+      ctx.lineWidth = width - 8;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // 5. Crisp pixel-art / biome organic surface textures + encroaching edge tufts
   const rand = mulberry32(Math.round(pStart[0] * 13 + pEnd[1] * 7));
@@ -1439,7 +1570,7 @@ function drawBlendedRoad(ctx, road, bounds) {
 }
 
 // Welcoming Open Central Starlight Spawn Plaza (302 星光集會廣場)
-function drawSpawnPlaza(ctx, plaza, bounds) {
+function drawSpawnPlaza(ctx, plaza, bounds, landmarkImages = null) {
   if (!plaza) return;
   const { x, y, rx = 280, ry = 210 } = plaza;
   if (!inBounds(bounds, x, y, Math.max(rx, ry) + 120)) return;
@@ -1488,6 +1619,25 @@ function drawSpawnPlaza(ctx, plaza, bounds) {
     ctx.stroke();
   }
   ctx.restore();
+
+  const plazaSprite = landmarkImages?.get('spawn-fountain');
+  if (
+    plazaSprite &&
+    plazaSprite.complete &&
+    plazaSprite.naturalWidth > 0 &&
+    plazaSprite.naturalHeight > 0
+  ) {
+    const pw = rx * 2.04;
+    const ph = ry * 2.04;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-rx - 4, -ry - 4, (rx + 4) * 2, (ry + 4) * 2, 26);
+    ctx.clip();
+    ctx.drawImage(plazaSprite, -pw / 2, -ph / 2, pw, ph);
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
 
   // 4 cardinal entrance welcome runner mats aligned with N/S/E/W orthogonal avenues
   ctx.fillStyle = '#ad946f';
@@ -1862,19 +2012,34 @@ function drawPortalLandmark(ctx, p, bounds, landmarkImages = null) {
   if (sprite && sprite.complete && sprite.naturalWidth > 0 && sprite.naturalHeight > 0) {
     const isWide = p.bld === 'arena' || p.bld === 'track';
     const isShrine = p.bld === 'shrine';
-    const maxW = isWide ? 330 : isShrine ? 300 : 268;
-    const maxH = isWide ? 280 : isShrine ? 268 : 244;
-    const scale = Math.min(maxW / sprite.naturalWidth, maxH / sprite.naturalHeight);
+    const rx = isWide ? 210 : isShrine ? 195 : 172;
+    const ry = isWide ? 148 : isShrine ? 138 : 122;
+    const innerW = (rx - 10) * 2;
+    const innerH = (ry - 10) * 2;
+    // Cover-fit slightly inside the rounded stage so the Style-C pixel diorama fills the courtyard seamlessly
+    const scale = Math.max(innerW / sprite.naturalWidth, innerH / sprite.naturalHeight) * 1.04;
     const dw = sprite.naturalWidth * scale;
     const dh = sprite.naturalHeight * scale;
-    const anchorY = p.y + (isWide ? 48 : 38);
     ctx.save();
-    ctx.fillStyle = 'rgba(12, 18, 16, 0.34)';
+    ctx.translate(p.x, p.y + 10);
     ctx.beginPath();
-    ctx.ellipse(p.x, anchorY - 6, dw * 0.4, Math.min(28, dh * 0.14), 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.roundRect(-rx + 10, -ry + 10, innerW, innerH, 14);
+    ctx.clip();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(sprite, p.x - dw / 2, anchorY - dh, dw, dh);
+    ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
+    // Subtle warm vignette bevel hugging the stage curb
+    const grad = ctx.createRadialGradient(
+      0,
+      0,
+      Math.min(rx, ry) * 0.55,
+      0,
+      0,
+      Math.max(rx, ry) * 1.06,
+    );
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, 'rgba(18, 14, 10, 0.28)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-rx + 10, -ry + 10, innerW, innerH);
     ctx.restore();
     return;
   }
@@ -2390,15 +2555,20 @@ function paintLandmassBase(ctx, pts, opts = {}) {
   ctx.fill();
   strokeInk(ctx, 4);
 
-  // Overhanging sunlit mossy grass lip + thick ink border
+  // Overhanging sunlit mossy grass lip with soft warm earthy seam (no harsh cartoon ink!)
   traceSmoothPoly(ctx, pts, cx, cy, 1.004, 0);
   ctx.fillStyle = rimColor;
   ctx.fill();
-  strokeInk(ctx, 4.8);
+  ctx.strokeStyle = 'rgba(42, 34, 24, 0.45)';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
 
-  // Main warm painterly turf ground
+  // Main warm 32-bit Style-C pixel turf ground
   traceSmoothPoly(ctx, pts, cx, cy, 0.968, 0);
-  ctx.fillStyle = turfColor;
+  const patKind =
+    theme === 'cyberpunk' ? 'cyberpunk' : theme === 'city' ? 'city' : crater ? null : 'grass';
+  const pat = patKind ? getStyleCPattern(ctx, patKind) : null;
+  ctx.fillStyle = pat || turfColor;
   ctx.fill();
 
   if (crater) {
@@ -2424,13 +2594,21 @@ function paintSoftBiome(ctx, b, bounds) {
   if (!inBounds(bounds, b.x, b.y, Math.max(b.rx || 300, b.ry || 240) + 120)) return;
   const seed = hashString(b.id || b.label);
   const paletteByTheme = {
-    grassland: { outer: 'rgba(78, 125, 68, 0.78)', inner: 'rgba(102, 150, 80, 0.72)' },
-    desert: { outer: 'rgba(176, 118, 66, 0.88)', inner: 'rgba(204, 142, 82, 0.86)' },
-    city: { outer: 'rgba(77, 86, 102, 0.9)', inner: 'rgba(99, 109, 128, 0.86)' },
-    cyberpunk: { outer: 'rgba(24, 21, 43, 0.94)', inner: 'rgba(37, 32, 64, 0.9)' },
+    grassland: { outer: 'rgba(116, 154, 72, 0.22)', inner: 'rgba(148, 182, 92, 0.18)' },
+    desert: { outer: 'rgba(176, 118, 66, 0.86)', inner: 'rgba(204, 142, 82, 0.72)' },
+    city: { outer: 'rgba(77, 86, 102, 0.86)', inner: 'rgba(99, 109, 128, 0.72)' },
+    cyberpunk: { outer: 'rgba(24, 21, 43, 0.9)', inner: 'rgba(37, 32, 64, 0.82)' },
     space: { outer: 'rgba(22, 17, 48, 0.94)', inner: 'rgba(35, 28, 74, 0.9)' },
     ocean: { outer: 'rgba(54, 110, 96, 0.84)', inner: 'rgba(71, 135, 117, 0.8)' },
   };
+  const biomePat =
+    b.theme === 'desert'
+      ? getStyleCPattern(ctx, 'desert')
+      : b.theme === 'city'
+        ? getStyleCPattern(ctx, 'city')
+        : b.theme === 'cyberpunk'
+          ? getStyleCPattern(ctx, 'cyberpunk')
+          : null;
   const pal = paletteByTheme[b.theme] || {
     outer: 'rgba(78, 125, 68, 0.78)',
     inner: 'rgba(102, 150, 80, 0.72)',
@@ -2455,8 +2633,21 @@ function paintSoftBiome(ctx, b, bounds) {
     12,
     0.2,
   );
-  ctx.fillStyle = isSketch ? '#ede4ce' : isAlchemyForest ? 'rgba(48, 96, 68, 0.84)' : pal.inner;
+  ctx.fillStyle = isSketch ? '#ede4ce' : isAlchemyForest ? 'rgba(48, 96, 68, 0.68)' : pal.inner;
   ctx.fill();
+  if (biomePat && !isSketch) {
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = 0.56;
+    ctx.fillStyle = biomePat;
+    ctx.fillRect(
+      b.x - (b.rx || 300) - 60,
+      b.y - (b.ry || 240) - 60,
+      (b.rx || 300) * 2 + 120,
+      (b.ry || 240) * 2 + 120,
+    );
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -2909,7 +3100,7 @@ function renderStaticWorldLayer(ctx, spec, stitchImages, bounds = null, landmark
 
   // Open Central Starlight Spawn Plaza merging cleanly with the 4 cardinal orthogonal roads
   if (spec.plaza) {
-    drawSpawnPlaza(ctx, spec.plaza, bounds);
+    drawSpawnPlaza(ctx, spec.plaza, bounds, landmarkImages);
   }
 
   // Lush hand-inked tall grass patches

@@ -3817,6 +3817,24 @@ function initializeApp(config, dataLock, acquired) {
           url.searchParams.get('v') === version,
         );
       }
+      const worldLandmark = /^\/assets\/world\/landmarks\/([a-z0-9-]+)\.webp$/.exec(url.pathname);
+      if (worldLandmark) {
+        auth.requireUser(req);
+        const worldSpec = require('../public/shared/world-continent.json');
+        if (
+          !Array.isArray(worldSpec.spriteLandmarks) ||
+          !worldSpec.spriteLandmarks.includes(worldLandmark[1])
+        )
+          throw new HttpError(404, 'IMAGE_NOT_FOUND', '找不到地圖建築圖片');
+        const { bytes, version } = readStatic(path.join(__dirname, '..', 'public', url.pathname));
+        return sendImage(
+          req,
+          res,
+          url,
+          { bytes, mime: 'image/webp' },
+          url.searchParams.get('v') === version,
+        );
+      }
       if (url.pathname.startsWith('/assets/characters/')) {
         auth.requireUser(req);
         const asset =
