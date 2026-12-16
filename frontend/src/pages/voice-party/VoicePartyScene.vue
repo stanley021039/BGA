@@ -10,6 +10,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import UiBadge from '../../components/UiBadge.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiChoiceCard from '../../components/UiChoiceCard.vue';
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import UiField from '../../components/UiField.vue';
 import UiPanel from '../../components/UiPanel.vue';
 import UiHeading from '../../components/UiHeading.vue';
@@ -257,7 +258,7 @@ async function restart() {
               state.myGuesses.length ? '情境已鎖定，等待揭曉。' : '選一個情境，再按「鎖定情境」。'
             }}
           </p>
-          <div class="party-338-choices">
+          <MediaFrameSurface class="party-338-choices" variant="choices">
             <UiChoiceCard
               v-for="(choice, index) in choices"
               :key="index"
@@ -283,7 +284,7 @@ async function restart() {
                 }}</span>
               </template>
             </UiChoiceCard>
-          </div>
+          </MediaFrameSurface>
           <UiButton
             v-if="canGuess"
             variant="primary"

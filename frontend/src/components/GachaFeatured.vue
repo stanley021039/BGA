@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaFrameSurface from './MediaFrameSurface.vue';
 import { gachaItemDetails } from '../services/effect-variants';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { GachaItem } from '../contracts/gacha';
@@ -118,12 +119,9 @@ onBeforeUnmount(() => {
         :disabled="!motion"
         @click="replay++"
       />
-      <UiButton
-        v-else-if="item.kind === 'sounds' && item.owned"
-        label="播放語音"
-        icon="sound"
-        @click="emit('playVoice', item)"
-      />
+      <MediaFrameSurface v-else-if="item.kind === 'sounds' && item.owned"
+        ><UiButton label="播放語音" icon="sound" @click="emit('playVoice', item)"
+      /></MediaFrameSurface>
     </div>
     <div ref="stage" class="gacha-feature-art" :aria-label="item.label + '展示'">
       <FramePreview

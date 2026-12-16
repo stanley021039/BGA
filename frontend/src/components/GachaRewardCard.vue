@@ -7,6 +7,7 @@ import AudioSettings from '../engines/audio-settings.js';
 import MotionPolicy from '../engines/motion-policy.js';
 import { watchMotionCancellation } from '../services/motion-lifetime.js';
 import FramePreview from './FramePreview.vue';
+import MediaFrameSurface from './MediaFrameSurface.vue';
 import GachaRewardThumbnail from './GachaRewardThumbnail.vue';
 import GachaEffectPreview from './GachaEffectPreview.vue';
 import UiBadge from './UiBadge.vue';
@@ -191,13 +192,14 @@ const previewFrames = new Set(BarrageFrames.options.map(({ id }: { id: string })
         :caption="previewing ? '重播特效' : '播放特效'"
         @click.stop="replayEffect"
       />
-      <UiButton
-        v-if="item.kind === 'sounds' && !spectator"
-        icon="sound"
-        :label="'播放語音 ' + item.label"
-        caption="播放語音"
-        @click="emit('playVoice', item)"
-      />
+      <MediaFrameSurface v-if="item.kind === 'sounds' && !spectator">
+        <UiButton
+          icon="sound"
+          :label="'播放語音 ' + item.label"
+          caption="播放語音"
+          @click="emit('playVoice', item)"
+        />
+      </MediaFrameSurface>
     </div>
     <div v-else class="gacha-card-trigger">
       <UiChoiceCard

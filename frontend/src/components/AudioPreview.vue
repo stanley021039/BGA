@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AudioSettings from '../engines/audio-settings.js';
+import MediaFrameSurface from './MediaFrameSurface.vue';
 
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 defineProps<{ src: string; title: string }>();
@@ -19,13 +20,15 @@ function play() {
 }
 </script>
 <template>
-  <audio
-    ref="audio"
-    class="resource-audio-preview"
-    :src="src"
-    :aria-label="title"
-    controls
-    preload="none"
-    @play="play"
-  ></audio>
+  <MediaFrameSurface
+    ><audio
+      ref="audio"
+      class="resource-audio-preview"
+      :src="src"
+      :aria-label="title"
+      controls
+      preload="none"
+      @play="play"
+    ></audio
+  ></MediaFrameSurface>
 </template>

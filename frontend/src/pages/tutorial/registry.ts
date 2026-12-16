@@ -42,7 +42,7 @@ export const lessons: Record<TutorialType, Lesson> = {
     points: [
       '自己的四個關鍵詞只給隊友看，出題者再看到本輪密碼。',
       '出題者填三條語意線索；隊友猜碼，第二輪起對手也能截碼。',
-      '完整一輪後才判定勝負：兩次截碼成功獲勝、兩次隊內猜錯落敗；最多八輪再比較淨分與猜關鍵詞。',
+      '一般勝負在整輪結束後判定。兩次截碼成功獲勝，兩次隊內猜錯落敗。第三輪起每隊可用一次決勝截碼，猜中立即獲勝。',
     ],
     reader: readDecryptoSnapshot,
     scene: defineAsyncComponent(() => import('../decrypto/DecryptoScene.vue')),

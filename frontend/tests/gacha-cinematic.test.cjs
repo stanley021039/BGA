@@ -90,6 +90,7 @@ test('unopened legendary and epic cards play a cue on pulse peaks and stop on po
         ].map((name) => ['./' + name + '.vue', stub('span')]),
       ),
       './UiPanel.vue': stub('section'),
+      './MediaFrameSurface.vue': stub('div'),
       './UiChoiceCard.vue': stub('button'),
     },
     {
@@ -659,6 +660,7 @@ test('single effect cards autoplay while compact cards play only when selected',
         ].map((name) => ['./' + name + '.vue', stub('span')]),
       ),
       './UiPanel.vue': stub('section'),
+      './MediaFrameSurface.vue': stub('div'),
       './GachaEffectPreview.vue': {
         default: vue.defineComponent({
           props: { active: Boolean },

@@ -4,7 +4,7 @@ const { HttpError } = require('../http/errors');
 function createChat({ events = new Map(), clock = Date.now } = {}) {
   const rates = new Map(),
     metadata = new WeakMap();
-  function send(channel, user, message, requestId) {
+  function send(channel, user, message, requestId, frame) {
     if (
       typeof message !== 'string' ||
       !message.trim() ||
@@ -40,6 +40,7 @@ function createChat({ events = new Map(), clock = Date.now } = {}) {
       kind: 'message',
       name: user.display_name,
       message: message.trim(),
+      ...(frame ? { frame } : {}),
       at: now,
     };
     metadata.set(event, { userId: user.id, requestId });

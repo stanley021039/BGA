@@ -32,6 +32,7 @@ class DecryptoRoom extends PartyRoom {
     this.decoders = [];
     this.usedClues = [];
     this.guesses = {};
+    this.decisiveIntercept = false;
     this.turn = 0;
     this.tieGuesses = {};
     this.roundLimit = 8;
@@ -101,8 +102,14 @@ class DecryptoRoom extends PartyRoom {
     this.codes = [0, 1].map(() => CODES[this.index(CODES.length)].slice());
     this.clues = [null, null];
     this.guesses = {};
+    this.decisiveIntercept = false;
     this.phase = 'clues';
     this.event('round', '第 ' + this.round + ' 輪：雙方出題者準備三條線索。');
+  }
+  canDecisiveIntercept(team) {
+    return (
+      this.round >= 3 && !this.results.some((result) => result.decisive && result.team !== team)
+    );
   }
   act(id, action, data = {}) {
     return this.command(id, action, data, () => {
@@ -144,7 +151,11 @@ class DecryptoRoom extends PartyRoom {
         if (action === 'intercept' && this.round === 1)
           fail('NO_FIRST_INTERCEPTION', '第一輪不進行截碼');
         if (this.guesses[action]) fail('ALREADY_SUBMITTED', '答案已鎖定');
+        const decisive = data.decisive === true;
+        if (decisive && (action !== 'intercept' || !this.canDecisiveIntercept(team)))
+          fail('DECISIVE_UNAVAILABLE', '本輪無法使用決勝截碼');
         this.guesses[action] = code(data.digits);
+        if (action === 'intercept') this.decisiveIntercept = decisive;
         this.event('guess', TEAM_NAMES[team] + '已鎖定答案。');
         if (this.guesses.decode && (this.round === 1 || this.guesses.intercept)) this.reveal();
       } else if (action === 'next') {
@@ -153,6 +164,7 @@ class DecryptoRoom extends PartyRoom {
         if (this.turn === 0) {
           this.turn = 1;
           this.guesses = {};
+          this.decisiveIntercept = false;
           this.phase = 'guessing';
           this.event('turn', '換黑隊通訊。');
         } else if (!this.resolveRound()) this.nextRound();
@@ -193,6 +205,7 @@ class DecryptoRoom extends PartyRoom {
       intercept: this.guesses.intercept?.slice() ?? null,
       decoded,
       intercepted,
+      ...(this.decisiveIntercept ? { decisive: true } : {}),
     });
     this.phase = 'reveal';
     this.event(
@@ -202,6 +215,7 @@ class DecryptoRoom extends PartyRoom {
         (decoded ? '隊內猜中' : '溝通失誤') +
         (intercepted ? '，對方截碼成功。' : '。'),
     );
+    if (intercepted && this.decisiveIntercept) this.end([1 - this.turn], '決勝截碼');
   }
   resolveRound() {
     const winning = this.teams.map(
@@ -259,6 +273,12 @@ class DecryptoRoom extends PartyRoom {
       turn: this.turn,
       history,
       guessReady: { decode: !!this.guesses.decode, intercept: !!this.guesses.intercept },
+      decisiveAvailable:
+        this.phase === 'guessing' &&
+        team === 1 - this.turn &&
+        this.decoders[team] === id &&
+        !this.guesses.intercept &&
+        this.canDecisiveIntercept(team),
       myGuess:
         this.phase === 'guessing'
           ? ((team === this.turn ? this.guesses.decode : this.guesses.intercept) ?? null)

@@ -15,7 +15,7 @@ function sendRoomMessage({
 }) {
   assertFrame(user, data.builtinFrameId);
   const frame = builtinFrameDescriptor(data.builtinFrameId);
-  const record = chat.send(room.code, user, data.message, data.requestId);
+  const record = chat.send(room.code, user, data.message, data.requestId, frame);
   const events = barrageEvents.get(room.code) || [];
   // A lost reply may be retried; never display a second barrage for the same record.
   if (!events.some((event) => event.id === record.id)) {
@@ -25,7 +25,7 @@ function sendRoomMessage({
       playerId,
       name: record.name,
       message: barrageText(record.message),
-      frame,
+      frame: record.frame,
       at: record.at,
     });
     if (events.length > 50) events.shift();
