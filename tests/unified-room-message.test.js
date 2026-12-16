@@ -8,16 +8,26 @@ test('room messages retain 160 code points and broadcast exactly the first forty
     user = { id: 'reader', display_name: '玩家' },
     room = { code: 'ABC123' };
   const message = '😀'.repeat(160),
-    data = { message, requestId: 'same-message-id' };
+    data = { message, requestId: 'same-message-id', builtinFrameId: 'cat' };
   const record = sendRoomMessage({ chat, barrageEvents, room, user, playerId: 'seat', data });
   assert.equal(chat.read(room.code)[0].message, message);
+  assert.equal(chat.read(room.code)[0].frame.id, 'cat');
+  assert.equal(barrageEvents.get(room.code)[0].frame, record.frame);
   assert.equal(barrageEvents.get(room.code)[0].message, '😀'.repeat(40) + '…');
   assert.equal(
-    sendRoomMessage({ chat, barrageEvents, room, user, playerId: 'seat', data }),
+    sendRoomMessage({
+      chat,
+      barrageEvents,
+      room,
+      user,
+      playerId: 'seat',
+      data: { ...data, builtinFrameId: 'cloud' },
+    }),
     record,
   );
   assert.equal(chat.read(room.code).length, 1);
   assert.equal(barrageEvents.get(room.code).length, 1);
+  assert.equal(record.frame.id, 'cat');
   assert.equal(barrageText('文'.repeat(40)), '文'.repeat(40));
   assert.equal(barrageText('文'.repeat(41)), '文'.repeat(40) + '…');
   assert.equal(barrageText('第一行\n第二行'), '第一行 第二行');

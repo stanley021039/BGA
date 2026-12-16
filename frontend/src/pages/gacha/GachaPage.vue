@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useGachaStore } from '../../stores/gacha';
 import { useSessionStore } from '../../stores/session';
@@ -980,13 +981,13 @@ const newCount = computed(() =>
                     </div></div
                   >
                   <div class="gacha-item-actions">
-                    <UiButton
-                      v-if="item.kind === 'sounds' && item.owned"
-                      :label="'播放語音 ' + item.label"
-                      icon="sound"
-                      icon-only
-                      @click="playRewardVoice(item)"
-                    /><span>{{
+                    <MediaFrameSurface v-if="item.kind === 'sounds' && item.owned"
+                      ><UiButton
+                        :label="'播放語音 ' + item.label"
+                        icon="sound"
+                        icon-only
+                        @click="playRewardVoice(item)" /></MediaFrameSurface
+                    ><span>{{
                       formatOdds(
                         poolInfo?.weights?.[item.rarity] ?? item.weight,
                         (poolInfo?.totalWeight || 1) * rarityCounts[item.rarity],
@@ -1275,13 +1276,13 @@ const newCount = computed(() =>
           碎片</p
         >
         <div class="gacha-buttons">
-          <UiButton
-            v-if="result.item.kind === 'sounds'"
-            :label="'播放語音 ' + result.item.label"
-            caption="播放語音"
-            icon="sound"
-            @click="playRewardVoice(result.item)"
-          />
+          <MediaFrameSurface v-if="result.item.kind === 'sounds'"
+            ><UiButton
+              :label="'播放語音 ' + result.item.label"
+              caption="播放語音"
+              icon="sound"
+              @click="playRewardVoice(result.item)"
+          /></MediaFrameSurface>
           <UiButton label="完成" variant="primary" @click="resultDialog?.close()" />
           <UiLink href="/profile" label="前往形象設定" />
         </div>

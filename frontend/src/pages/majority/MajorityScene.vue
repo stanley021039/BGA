@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UiChoiceCard from '../../components/UiChoiceCard.vue';
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import RoomWaitingTemplate from '../../components/RoomWaitingTemplate.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoomStore } from '../../stores/room';
@@ -277,18 +279,21 @@ onBeforeUnmount(() => {
               : '本題已開始，下一題一起參與。'
         }}</p
         ><template v-if="s.question"
-          ><div
+          ><MediaFrameSurface
             v-if="s.question.type !== 'blank'"
+            variant="choices"
             class="vue-majority-answer-options"
             :class="{
               'has-three': s.question.type === 'three',
               'has-images': s.question.images.length > 0,
             }"
-            ><button
+            ><UiChoiceCard
+              image-only
+              readable-disabled
               v-for="(option, i) in s.question.options"
               :key="i"
-              type="button"
-              :aria-pressed="(s.ownAnswer ?? game.choice) === i"
+              :label="option"
+              :selected="(s.ownAnswer ?? game.choice) === i"
               :disabled="blocked || !game.participant || s.ownAnswer !== null || game.expired"
               :class="{ 'is-selected': (s.ownAnswer ?? game.choice) === i }"
               @click="game.choice = i"
@@ -307,8 +312,8 @@ onBeforeUnmount(() => {
                 /><span v-if="(s.ownAnswer ?? game.choice) === i" class="ui-sr-only">{{
                   s.ownAnswer !== null ? '已鎖定' : '已選擇'
                 }}</span></span
-              ></button
-            ></div
+              ></UiChoiceCard
+            ></MediaFrameSurface
           ><form
             v-else-if="s.ownAnswer === null && game.participant"
             id="majority-answer-form"

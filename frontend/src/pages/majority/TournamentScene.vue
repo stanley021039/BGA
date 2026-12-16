@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useMajorityStore } from '../../stores/majority';
 import { useRoomStore } from '../../stores/room';
@@ -125,8 +126,9 @@ onBeforeUnmount(() => {
           class="vue-majority-banner"
           >本場已開始，請等待下一場或下一局參與。</p
         >
-        <div class="vue-tournament-pair"
+        <MediaFrameSurface class="vue-tournament-pair" variant="choices"
           ><article
+            data-media-choice
             v-for="(entry, i) in s.question?.entries || []"
             :key="entry.id"
             :class="{ 'is-my-choice': s.ownAnswer === i, 'is-majority': isMajority(i) }"
@@ -177,7 +179,7 @@ onBeforeUnmount(() => {
                 ><span>{{ gainText(id) }}</span></p
               ><p v-if="!voters(i).length">沒有人選擇</p></div
             ></article
-          ></div
+          ></MediaFrameSurface
         >
         <p v-if="revealed && s.result?.reason" class="vue-majority-banner">{{
           s.result.reason

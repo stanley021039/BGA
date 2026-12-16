@@ -18,7 +18,7 @@ import UiButton from './UiButton.vue';
 import UiDialog from './UiDialog.vue';
 import StatusSlot from './StatusSlot.vue';
 import FramePicker from './FramePicker.vue';
-import { mediaFrameBackground, mediaFrameText } from '../services/media-frame';
+import { readMediaFrameSurface } from '../services/media-frame';
 import OverflowText from './OverflowText.vue';
 import UiTabs from './UiTabs.vue';
 import UiIcon from './UiIcon.vue';
@@ -566,51 +566,7 @@ function syncFrame() {
   host.querySelector('.barrage-frame-content')?.remove();
   void nextTick().then(() => {
     if (disposed || !opened.value || prefs.media !== selected) return;
-    const computedStyle = (host.ownerDocument?.defaultView || window).getComputedStyle.bind(
-      host.ownerDocument?.defaultView || window,
-    );
-    const view = computedStyle(host),
-      opaque = (value: string) => {
-        if (!value || value === 'transparent') return '';
-        const rgb = value.match(/^rgba?\(([^)]+)\)$/);
-        if (!rgb) return value;
-        const channels = rgb[1]
-          .split(/[,\s/]+/)
-          .filter(Boolean)
-          .map(Number);
-        return channels.length > 3 && channels[3] === 0
-          ? ''
-          : `rgb(${channels.slice(0, 3).join(', ')})`;
-      };
-    const ink = view.getPropertyValue('--barrage-frame-text').trim() || view.color;
-    let background = opaque(view.getPropertyValue('--barrage-frame-background').trim()),
-      line = view.getPropertyValue('--barrage-frame-line').trim(),
-      image = 'none',
-      area = 0;
-    if (host.classList.contains('barrage-frame-ornate'))
-      for (const node of host.querySelectorAll<HTMLElement>('.barrage-frame-art div')) {
-        const style = computedStyle(node),
-          box = node.getBoundingClientRect(),
-          size = box.width * box.height,
-          fill = opaque(style.backgroundColor);
-        if (
-          size <= area ||
-          parseFloat(style.borderTopWidth) <= 0 ||
-          (!fill && style.backgroundImage === 'none')
-        )
-          continue;
-        area = size;
-        background = fill;
-        image = style.backgroundImage;
-        line = opaque(style.borderTopColor) || line;
-      }
-    background ||= mediaFrameBackground(ink);
-    frameSurface.value = {
-      '--vue-media-background': background,
-      '--vue-media-text': mediaFrameText(background, image),
-      '--vue-media-line': line || ink,
-      '--vue-media-image': image,
-    };
+    frameSurface.value = readMediaFrameSurface(host);
   });
 }
 function visibility() {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import { computed, ref, watch, useId } from 'vue';
 import { useRoomStore } from '../../stores/room';
 import { useDecryptoStore } from '../../stores/decrypto';
 import type { DecryptoSnapshot } from '../../contracts/decrypto';
 import UiPanel from '../../components/UiPanel.vue';
 import UiButton from '../../components/UiButton.vue';
+import UiCheckbox from '../../components/UiCheckbox.vue';
 import UiField from '../../components/UiField.vue';
 import UiBadge from '../../components/UiBadge.vue';
 import UiList from '../../components/UiList.vue';
@@ -24,7 +26,9 @@ const room = useRoomStore(),
   });
 const clues = ref(['', '', '']),
   digits = ref(['', '', '']),
-  words = ref(['', '', '', '']);
+  words = ref(['', '', '', '']),
+  decisive = ref(false),
+  decisiveHintId = useId();
 const context = computed(() =>
   [room.scope, s.value?.roundId, s.value?.turn, s.value?.me].join(':'),
 );
@@ -32,6 +36,7 @@ watch(context, () => {
   clues.value = ['', '', ''];
   digits.value = ['', '', ''];
   words.value = ['', '', '', ''];
+  decisive.value = false;
 });
 const active = computed(
   () => !props.observer && !!s.value && !room.busy && room.connected && !s.value.interrupted,
@@ -112,7 +117,10 @@ async function sendClues() {
 }
 async function sendGuess() {
   if (!active.value || !canGuess.value || !validDigits.value) return;
-  await game?.act(guessing.value, { digits: digits.value.map(Number) });
+  await game?.act(guessing.value, {
+    digits: digits.value.map(Number),
+    ...(s.value?.decisiveAvailable && decisive.value ? { decisive: true } : {}),
+  });
 }
 const digitOptions = [
   { value: '', label: '請選' },
@@ -174,9 +182,11 @@ const digitOptions = [
       <UiPanel v-if="s.phase === 'clues'" class="decrypto-action" title="準備三條線索">
         <template v-if="s.secretCode && !s.clueReady[s.myTeam]">
           <p class="decrypto-instruction">{{ phaseHint }}</p>
-          <UiPanel tone="subtle" density="compact" class="decrypto-code-card"
-            ><span>只有你看得到的密碼</span
-            ><strong class="decrypto-code">{{ s.secretCode.join('－') }}</strong></UiPanel
+          <MediaFrameSurface variant="choices"
+            ><UiPanel tone="subtle" density="compact" class="decrypto-code-card" data-media-choice
+              ><span>只有你看得到的密碼</span
+              ><strong class="decrypto-code">{{ s.secretCode.join('－') }}</strong></UiPanel
+            ></MediaFrameSurface
           >
           <form class="decrypto-form" @submit.prevent="sendClues">
             <UiField
@@ -223,7 +233,7 @@ const digitOptions = [
             guessing === 'decode' ? '本隊解碼' : '截取對方密碼'
           }}</UiHeading>
           <p>與隊友討論後確認三位密碼，三個數字不能重複。雙方都鎖定前，對手看不到你的答案。</p>
-          <div class="decrypto-digits"
+          <MediaFrameSurface class="decrypto-digits"
             ><UiField
               v-for="(_, i) in digits"
               :key="i"
@@ -232,16 +242,33 @@ const digitOptions = [
               :label="'第 ' + (i + 1) + ' 位'"
               :options="digitOptions"
               :disabled="!active"
-          /></div>
+          /></MediaFrameSurface>
+          <template v-if="s.decisiveAvailable">
+            <UiCheckbox
+              v-model="decisive"
+              label="使用決勝截碼"
+              :aria-describedby="decisiveHintId"
+              :disabled="!active"
+            />
+            <p :id="decisiveHintId">每隊一場限用一次。猜中立即獲勝，猜錯就用掉機會。</p>
+          </template>
           <p v-if="duplicateDigits" role="status">三個數字不能重複。</p>
           <UiButton
             type="submit"
             variant="primary"
-            :label="guessing === 'decode' ? '鎖定解碼答案' : '鎖定截碼答案'"
+            :label="
+              guessing === 'decode'
+                ? '鎖定解碼答案'
+                : decisive && s.decisiveAvailable
+                  ? '鎖定決勝截碼'
+                  : '鎖定截碼答案'
+            "
             :disabled="!active || !validDigits"
           />
         </form>
-        <p v-if="s.myGuess">本隊已送出：{{ s.myGuess.join('－') }}</p>
+        <MediaFrameSurface v-if="s.myGuess"
+          ><p>本隊已送出：{{ s.myGuess.join('－') }}</p></MediaFrameSurface
+        >
         <p
           >隊內答案 {{ s.guessReady.decode ? '已鎖定' : '等待中' }} · 對手截碼
           {{ s.round === 1 ? '本輪不進行' : s.guessReady.intercept ? '已鎖定' : '等待中' }}</p
@@ -252,7 +279,8 @@ const digitOptions = [
         class="decrypto-action"
         :title="s.teams[latest.team].name + '揭曉'"
       >
-        <p class="decrypto-code">正確密碼 {{ latest.code.join('－') }}</p
+        <MediaFrameSurface
+          ><p class="decrypto-code">正確密碼 {{ latest.code.join('－') }}</p></MediaFrameSurface
         ><p
           >隊內猜碼 {{ latest.decode.join('－') }} ·
           {{ latest.decoded ? '猜中' : '溝通失誤 +1' }}</p
@@ -262,6 +290,7 @@ const digitOptions = [
             ? `對手截碼 ${latest.intercept.join('－')} · ${latest.intercepted ? '截碼成功 +1' : '未截中'}`
             : '第一輪不截碼'
         }}</p>
+        <p v-if="latest.decisive">對手的決勝截碼未猜中，已用掉機會。</p>
         <p>雙方都完成本輪才判定勝負。</p
         ><UiButton
           v-if="!observer && room.host"
@@ -308,6 +337,9 @@ const digitOptions = [
             ? '有人離席，保留已揭曉紀錄；返回等待室後可重新開局。'
             : '判定方式：' + s.winner?.reason
         }}</p>
+        <MediaFrameSurface v-if="!s.interrupted && latest?.decisive && latest.intercepted">
+          <p class="decrypto-code">決勝截碼成功 · {{ latest.code.join('－') }}</p>
+        </MediaFrameSurface>
         <p v-if="s.winner?.keywordHits"
           >關鍵詞猜中數：白隊 {{ s.winner.keywordHits[0] }} · 黑隊 {{ s.winner.keywordHits[1] }}</p
         >
@@ -356,7 +388,15 @@ const digitOptions = [
           ><UiListRow v-for="r in s.results" :key="r.round + ':' + r.team"
             >第 {{ r.round }} 輪 {{ s.teams[r.team].name }} · {{ r.clues.join('／') }} →
             {{ r.code.join('－') }} · {{ r.decoded ? '隊內猜中' : '溝通失誤' }} ·
-            {{ r.intercepted ? '被截碼' : '未被截碼' }}</UiListRow
+            {{
+              r.decisive
+                ? r.intercepted
+                  ? '決勝截碼成功'
+                  : '決勝截碼未中'
+                : r.intercepted
+                  ? '被截碼'
+                  : '未被截碼'
+            }}</UiListRow
           ></UiList
         ></details
       >

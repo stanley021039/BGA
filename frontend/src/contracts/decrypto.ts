@@ -16,6 +16,7 @@ export interface DecryptoResult {
   intercept: number[] | null;
   decoded: boolean;
   intercepted: boolean;
+  decisive?: boolean;
 }
 export interface DecryptoSnapshot extends RoomSnapshot {
   type: 'decrypto';
@@ -33,6 +34,7 @@ export interface DecryptoSnapshot extends RoomSnapshot {
   turn: number;
   history: string[][][];
   guessReady: { decode: boolean; intercept: boolean };
+  decisiveAvailable?: boolean;
   myGuess: number[] | null;
   tieReady: boolean[];
   results: DecryptoResult[];
@@ -87,6 +89,7 @@ export function readDecryptoSnapshot(value: unknown): DecryptoSnapshot {
     (s.decoders.length !== (setup ? 0 : 2) && s.round !== 0) ||
     typeof g.decode !== 'boolean' ||
     typeof g.intercept !== 'boolean' ||
+    (s.decisiveAvailable !== undefined && typeof s.decisiveAvailable !== 'boolean') ||
     !(s.myGuess === null || validCode(s.myGuess)) ||
     !list(s.history, 2) ||
     !s.history.every((t) => list(t, 4) && t.every(strings)) ||
@@ -103,7 +106,8 @@ export function readDecryptoSnapshot(value: unknown): DecryptoSnapshot {
         validCode(r.decode) &&
         (r.intercept === null || validCode(r.intercept)) &&
         typeof r.decoded === 'boolean' &&
-        typeof r.intercepted === 'boolean'
+        typeof r.intercepted === 'boolean' &&
+        (r.decisive === undefined || typeof r.decisive === 'boolean')
       );
     }) ||
     typeof s.interrupted !== 'boolean'

@@ -4,9 +4,11 @@ import AudioSettings from '../engines/audio-settings.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { MusicQuizSnapshot } from '../contracts/musicquiz';
 import UiButton from './UiButton.vue';
+import MediaFrameSurface from './MediaFrameSurface.vue';
 const props = defineProps<{
     playback: NonNullable<MusicQuizSnapshot['playback']>;
     active: boolean;
+    styled?: boolean;
   }>(),
   emit = defineEmits<{ playing: [value: boolean] }>(),
   audio = ref<HTMLAudioElement | null>(null),
@@ -49,7 +51,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div class="vue-room-audio-clip"
+  <component :is="styled ? MediaFrameSurface : 'div'" class="vue-room-audio-clip"
     ><template v-if="playback.provider === 'audio'"
       ><audio
         ref="audio"
@@ -84,6 +86,6 @@ onBeforeUnmount(() => {
         allow="autoplay; encrypted-media"
         referrerpolicy="strict-origin-when-cross-origin"
       /><p>影片若禁止嵌入，請由管理者補上原生音檔。</p></template
-    ></div
+    ></component
   >
 </template>

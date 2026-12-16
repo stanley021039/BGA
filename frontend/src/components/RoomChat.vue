@@ -14,7 +14,7 @@ import { useReactionsStore } from '../stores/reactions';
 import { useRoomStore } from '../stores/room';
 import ReactionPicker from './ReactionPicker.vue';
 import UiButton from './UiButton.vue';
-import UiBadge from './UiBadge.vue';
+import ChatBarrageFrame from './ChatBarrageFrame.vue';
 import type { IngredientColor } from '../contracts/quacks';
 const QuacksGlyph = defineAsyncComponent(() => import('../pages/quacks/QuacksGlyph.vue'));
 import StatusSlot from './StatusSlot.vue';
@@ -189,16 +189,17 @@ defineExpose({ compose, focus: focusInput });
           :data-chat-action="message.feedback?.id"
           ><div class="vue-chat-message-copy"
             ><div class="vue-chat-message-meta"
-              ><UiBadge v-if="message.feedback" label="遊戲互動" /><strong>{{
-                message.name
-              }}</strong
+              ><strong>{{ message.name }}</strong
               ><span aria-hidden="true">•</span
               ><time
                 :datetime="new Date(message.at).toISOString()"
                 :title="new Date(message.at).toLocaleString()"
                 >{{ time(message.at) }}</time
               ></div
-            ><p
+            ><ChatBarrageFrame
+              v-if="message.frame && message.frame.id !== 'default'"
+              :frame="message.frame"
+              :message="message.message" /><p v-else
               >{{ message.message
               }}<QuacksGlyph
                 v-if="message.feedback?.item"

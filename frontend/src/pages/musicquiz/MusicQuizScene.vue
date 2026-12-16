@@ -16,6 +16,8 @@ import StatusSlot from '../../components/StatusSlot.vue';
 import FramePreview from '../../components/FramePreview.vue';
 import MusicTimeline from './MusicTimeline.vue';
 import GameSongClip from '../../components/GameSongClip.vue';
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
+import UiChoiceCard from '../../components/UiChoiceCard.vue';
 import RoomCountdown from '../../components/RoomCountdown.vue';
 import UiIcon from '../../components/UiIcon.vue';
 import '../../styles/stitch-party-content.scss';
@@ -437,6 +439,7 @@ const canSlot = (i: number) =>
         v-if="s.playback"
         :key="s.roundId + ':' + s.playback.stage"
         :playback="s.playback"
+        styled
         :active="(!!observer || room.connected) && !preparing"
         @playing="songPlaying = $event" />
       <template v-if="s.phase === 'pick'"
@@ -454,17 +457,17 @@ const canSlot = (i: number) =>
       /></template>
       <template v-if="s.phase === 'intro'"
         ><p>聽8秒，30秒內選擇；答對 +1前奏分與1枚標記。</p
-        ><div v-if="!s.submitted" class="mq-answer-choices"
-          ><button
+        ><MediaFrameSurface v-if="!s.submitted" class="mq-answer-choices" variant="choices"
+          ><UiChoiceCard
             v-for="choice in s.introChoices"
             :key="choice.id"
+            :label="choice.title"
+            action
             :title="translated(choice.title, choice.language)"
             :aria-label="songLabel(choice.title, choice.language)"
             :data-ui-hint="translated(choice.title, choice.language) ? '' : undefined"
             :disabled="blocked"
-            @click="actions.command('guess', { choiceId: choice.id })"
-            >{{ choice.title }}</button
-          ></div
+            @click="actions.command('guess', { choiceId: choice.id })" /></MediaFrameSurface
         ><UiButton
           v-if="!observer && !s.submitted"
           label="略過前奏"

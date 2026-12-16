@@ -315,3 +315,56 @@ test('practice AI and independent tutorial complete both first-round decoding an
   r.start();
   assert.equal(ai.botSupport(r).supported, true);
 });
+
+test('decisive interception opens in round three, stays sealed and can end the match after both guesses', () => {
+  const r = make();
+  r.start();
+  round(r);
+  submitClues(r);
+  assert.throws(() => act(r, r.decoders[1], 'intercept', { digits: r.codes[0], decisive: true }), {
+    code: 'DECISIVE_UNAVAILABLE',
+  });
+  guessTurn(r);
+  act(r, r.host, 'next');
+  guessTurn(r);
+  act(r, r.host, 'next');
+  submitClues(r);
+  assert.equal(r.view(r.decoders[1]).decisiveAvailable, true);
+  assert.equal(r.view(r.decoders[0]).decisiveAvailable, false);
+  assert.throws(() => act(r, r.decoders[1], 'intercept', { digits: [1, 1, 2], decisive: true }), {
+    code: 'INVALID_CODE',
+  });
+  act(r, r.decoders[1], 'intercept', { digits: r.codes[0], decisive: true });
+  assert.equal(r.phase, 'guessing');
+  assert.equal(r.view(r.decoders[0]).myGuess, null);
+  assert.ok(!r.view(r.decoders[0]).results.some((result) => result.decisive));
+  assert.ok(!JSON.stringify(spectatorView(r)).includes('decisive'));
+  act(r, r.decoders[0], 'decode', { digits: r.codes[0] });
+  assert.equal(r.phase, 'finished');
+  assert.equal(r.winner.reason, '決勝截碼');
+  assert.deepEqual(r.winner.teams, [1]);
+  assert.equal(r.results.at(-1).decisive, true);
+});
+test('a missed decisive interception spends only that team chance and keeps regular scoring', () => {
+  const r = make();
+  r.start();
+  round(r);
+  round(r);
+  submitClues(r);
+  act(r, r.decoders[1], 'intercept', { digits: wrong(r.codes[0]), decisive: true });
+  act(r, r.decoders[0], 'decode', { digits: r.codes[0] });
+  assert.equal(r.phase, 'reveal');
+  assert.equal(r.teams[1].interceptions, 0);
+  assert.equal(r.results.at(-1).decisive, true);
+  act(r, r.host, 'next');
+  assert.equal(r.view(r.decoders[0]).decisiveAvailable, true);
+  guessTurn(r);
+  act(r, r.host, 'next');
+  submitClues(r);
+  assert.equal(r.view(r.decoders[1]).decisiveAvailable, false);
+  assert.throws(() => act(r, r.decoders[1], 'intercept', { digits: r.codes[0], decisive: true }), {
+    code: 'DECISIVE_UNAVAILABLE',
+  });
+  guessTurn(r, { intercept: true });
+  assert.equal(r.teams[1].interceptions, 1);
+});

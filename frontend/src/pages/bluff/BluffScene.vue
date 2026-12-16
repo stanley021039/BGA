@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaFrameSurface from '../../components/MediaFrameSurface.vue';
 import RoomWaitingTemplate from '../../components/RoomWaitingTemplate.vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoomStore } from '../../stores/room';
@@ -256,11 +257,16 @@ function rank(index: number) {
               ? '本輪想想：' + thinker?.name + ' · 私人三選一'
               : '本輪想想：' + (thinker?.name || '想想')
           }}</p
-          ><div v-if="isThinker" class="vue-bluff-candidates" data-private
+          ><MediaFrameSurface
+            v-if="isThinker"
+            class="vue-bluff-candidates"
+            variant="choices"
+            data-private
             ><article
               v-for="choice in state.choices"
               :key="choice.id"
               class="vue-bluff-question-card"
+              data-media-choice
               ><span class="vue-bluff-level" :data-level="choice.level"
                 >難度 {{ choice.level }} 級</span
               ><h3>{{ choice.title }}</h3
@@ -270,8 +276,9 @@ function rank(index: number) {
                 :aria-label="'選擇題目：' + choice.title"
                 :disabled="blocked"
                 :pending="actions.pending"
-                @click="actions.command('choose', { questionId: choice.id })" /></article></div
-          ><div v-else class="vue-bluff-waiting-choice"
+                @click="actions.command('choose', { questionId: choice.id })" /></article
+          ></MediaFrameSurface>
+          <div v-else class="vue-bluff-waiting-choice"
             ><strong>等 {{ thinker?.name || '想想' }} 從三張題卡選出這輪題目。</strong
             ><p>只有本輪想想可以查看與選擇題卡。</p></div
           ></template

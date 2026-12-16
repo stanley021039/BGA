@@ -188,6 +188,8 @@ function mount(engine, id) {
   const page = load(path.resolve(__dirname, '../src/pages/decrypto/DecryptoScene.vue'), {
     '../../stores/room': { useRoomStore: () => room },
     '../../stores/decrypto': { useDecryptoStore: () => game },
+    '../stores/preferences': { usePreferencesStore: () => ({ media: 'default' }) },
+    '../engines/barrage-frames.js': { default: null },
   }).default;
   const host = document.createElement('div');
   document.body.append(host);

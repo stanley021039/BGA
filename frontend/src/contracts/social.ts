@@ -5,6 +5,7 @@ export interface ChatMessage {
   name: string;
   message: string;
   at: number;
+  frame?: BuiltinFrame;
 }
 export interface ChatReceipt {
   channel: 'table';
@@ -79,7 +80,16 @@ export function readChatMessages(value: unknown): ChatMessage[] {
         !Number.isFinite(new Date(item.at).getTime())
       )
         throw Error('聊天訊息資料格式不正確');
-      return { id: text(item.id), name: item.name, message: item.message, at: item.at };
+      const frame = item.frame && typeof item.frame === 'object' ? record(item.frame) : null;
+      return {
+        id: text(item.id),
+        name: item.name,
+        message: item.message,
+        at: item.at,
+        ...(frame?.kind === 'builtin' && frame.version === 1 && text(frame.id)
+          ? { frame: { kind: 'builtin' as const, version: 1 as const, id: text(frame.id) } }
+          : {}),
+      };
     });
 }
 export function readEmojis(value: unknown): string[] {
