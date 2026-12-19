@@ -8,6 +8,7 @@ const ts = require('typescript'),
   pinia = require('pinia');
 const { withEngineImports } = require('../../tests/helpers/browser-modules.cjs');
 const { createLobby } = require('../../src/rooms/lobby');
+const { sceneStateDelta } = require('../../src/rooms/scene-state-delta');
 const flush = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
@@ -160,6 +161,27 @@ test('live player and boss snapshots continue during a delayed move; old HTTP ca
   f.pending.find((r) => r.url === '/api/lobby/move').resolve(f.frame(1100, 'Old'));
   await flush();
   assert.equal(f.store.snapshot.serverNow, 1600);
+});
+
+test('delta frames keep a stream-only baseline when HTTP advances and reconnect on a bad tag', async (t) => {
+  const f = fixture(t);
+  await f.start();
+  const source = f.streams[0];
+  const first = { ...f.frame(1100, 'Stream'), stateTag: 'a' };
+  const second = { ...f.frame(1200, 'Second'), stateTag: 'b' };
+  const third = { ...f.frame(1600, 'Third'), stateTag: 'c' };
+  source.emit('state', first);
+  f.store.move({ x: 70, y: 70 });
+  await flush();
+  f.pending.find((r) => r.url === '/api/lobby/move').resolve(f.frame(1500, 'HTTP'));
+  await flush();
+  source.emit('state-delta', sceneStateDelta(first, second));
+  assert.equal(f.store.snapshot.visitors[0].name, 'HTTP');
+  source.emit('state-delta', sceneStateDelta(second, third));
+  assert.equal(f.store.snapshot.visitors[0].name, 'Third');
+  source.emit('state-delta', { ...sceneStateDelta(second, third), baseTag: 'bad' });
+  assert.equal(source.readyState, 2);
+  assert.equal(f.store.snapshot.visitors[0].name, 'Third');
 });
 
 test('open headers and heartbeats cannot delay fallback before a validated state arrives', async (t) => {

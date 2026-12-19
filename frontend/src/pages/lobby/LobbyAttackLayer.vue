@@ -177,15 +177,7 @@ function play(event: LobbyAttack) {
     const box = (avatar.querySelector('.scene-avatar-portrait') || avatar).getBoundingClientRect();
     // SVG viewBox and live head/torso transforms determine the real muzzle,
     // including facing and letterboxing; portrait rectangles alone cannot.
-    const matrices = Object.fromEntries(
-      ['head', 'torso', 'lower'].map((part) => {
-        const svg =
-          avatar.querySelector<SVGSVGElement>(
-            '.boss-puppet[data-animated] [data-boss-part="' + part + '"] svg',
-          ) || avatar.querySelector<SVGSVGElement>('.boss-still');
-        return [part, svg?.getScreenCTM?.()];
-      }),
-    );
+    const matrices = new Map<string, DOMMatrix | null | undefined>();
     return {
       x: box.left - origin.left + box.width / 2,
       y: box.top - origin.top + box.height / 2,
@@ -193,7 +185,14 @@ function play(event: LobbyAttack) {
       height: box.height,
       facingLeft: visitor.facing === 'left',
       bossPoint: (x: number, y: number, part: string) => {
-        const m = matrices[part];
+        if (!matrices.has(part)) {
+          const svg =
+            avatar.querySelector<SVGSVGElement>(
+              '.boss-puppet[data-animated] [data-boss-part="' + part + '"] svg',
+            ) || avatar.querySelector<SVGSVGElement>('.boss-still');
+          matrices.set(part, svg?.getScreenCTM?.());
+        }
+        const m = matrices.get(part);
         return m
           ? {
               x: m.a * x * 256 + m.c * y * 256 + m.e - origin.left,

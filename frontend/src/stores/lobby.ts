@@ -27,6 +27,7 @@ import type { InteractionSource } from '../services/interaction-source';
 import type { BarrageEvent } from '../contracts/social';
 import { entranceEffect } from '../services/entrance-effects';
 import { sceneApiPath } from '../services/scene-scope';
+import { applySceneDelta } from '../services/scene-state-delta';
 import type { SceneEdge } from '../engines/scene-path.js';
 type AttackSlot = 'q' | 'w' | 'e' | 'r';
 type Movement = { x: number; y: number } | { dx: number; dy: number } | { edge: SceneEdge };
@@ -226,11 +227,14 @@ export const useLobbyStore = defineStore('lobby', () => {
     const epoch = generation,
       account = identity.value,
       source = new EventSource(
-        sceneApiPath('/api/lobby/events?entrance=' + encodeURIComponent(entranceEffect.value)),
+        sceneApiPath(
+          '/api/lobby/events?delta=1&entrance=' + encodeURIComponent(entranceEffect.value),
+        ),
       );
     stream = source;
     let hasState = false,
-      heartbeatCapable = false;
+      heartbeatCapable = false,
+      streamBase: unknown = null;
     function received(state: boolean) {
       if (stream !== source || !current(epoch, account)) return;
       if (state) hasState = true;
@@ -256,6 +260,7 @@ export const useLobbyStore = defineStore('lobby', () => {
       if (streamWatchdog) clearTimeout(streamWatchdog);
       streamWatchdog = null;
       hasState = heartbeatCapable = streamLive = false;
+      streamBase = null;
       // Headers alone do not prove delivery through a proxy. Keep the fast
       // fallback until an actual, validated state frame has reached this tab.
       if (!presenceJob && !queued) schedulePresence(backoff);
@@ -274,10 +279,26 @@ export const useLobbyStore = defineStore('lobby', () => {
       // freeze live players, hits or boss intent; consume rejects older views.
       if (stream !== source || !current(epoch, account)) return;
       try {
-        consume(JSON.parse((event as MessageEvent<string>).data));
+        const frame = JSON.parse((event as MessageEvent<string>).data);
+        consume(frame);
+        streamBase = frame;
         received(true);
       } catch {
+        streamBase = null;
         /* A malformed frame is skipped; the next push or poll replaces it. */
+      }
+    });
+    source.addEventListener('state-delta', (event) => {
+      if (stream !== source || !current(epoch, account)) return;
+      try {
+        const frame = applySceneDelta(streamBase, JSON.parse((event as MessageEvent<string>).data));
+        consume(frame);
+        streamBase = frame;
+        received(true);
+      } catch {
+        // Reconnect for a fresh complete view; never apply a patch to HTTP state.
+        closeStream();
+        if (!presenceJob) schedulePresence(0);
       }
     });
     source.addEventListener('heartbeat', () => received(false));
