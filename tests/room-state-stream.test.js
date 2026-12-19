@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createStateStream, stateTag } = require('../src/rooms/state-stream');
+const { sceneStateDelta } = require('../src/rooms/scene-state-delta');
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function connection() {
@@ -53,6 +54,40 @@ test('a subscriber receives its own view at once, tagged without the server cloc
   assert.equal(first.me, 'p1');
   assert.equal(a.res.headers['Content-Type'], 'text/event-stream; charset=utf-8');
   assert.equal(first.stateTag, stateTag({ ...first, stateTag: undefined, serverNow: 1 }));
+  stream.close();
+});
+
+test('scene deltas are negotiated per connection and detach mutable rows', async () => {
+  const visitor = { id: 'p1', x: 1, appearance: 'x'.repeat(500), emote: 'hi' };
+  const other = { id: 'p2', x: 2, appearance: 'y'.repeat(500) };
+  let visitors = [visitor, other];
+  const { room, stream } = setup({
+    project: () => ({ visitors, attacks: [], serverNow: 100 }),
+    diffView: sceneStateDelta,
+  });
+  const a = connection(),
+    b = connection();
+  stream.subscribe(room, { ...a, user: { id: 'u1' }, context: { delta: true } });
+  stream.subscribe(room, { ...b, user: { id: 'u2' } });
+  const [first] = a.events('state');
+  visitor.x = 4;
+  delete visitor.emote;
+  visitors = [visitor];
+  stream.notify(room);
+  await tick();
+  const [patch] = a.events('state-delta');
+  assert.equal(patch.baseTag, first.stateTag);
+  assert.deepEqual(patch.lists.visitors, {
+    rows: [{ id: 'p1', set: { x: 4 }, unset: ['emote'] }],
+    order: ['p1'],
+  });
+  assert.equal(b.events('state').length, 2);
+  assert.equal(b.events('state-delta').length, 0);
+  assert.equal(b.events('state')[1].visitors[0].x, 4);
+  a.req.emit('close');
+  const c = connection();
+  stream.subscribe(room, { ...c, user: { id: 'u1' }, context: { delta: true } });
+  assert.equal(c.events('state')[0].visitors.length, 1);
   stream.close();
 });
 

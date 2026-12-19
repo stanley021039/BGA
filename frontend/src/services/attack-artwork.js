@@ -1097,6 +1097,9 @@ export function createAttackScene(context, options) {
       spaceCuts,
     ])
       if (pool.length > poolLimit) pool.splice(0, pool.length - poolLimit);
+    // Existing sparks respond to later attacks and adaptive quality too.
+    const sparkLimit = Math.min(poolLimit, Math.round(220 * fx.density));
+    if (particles.length > sparkLimit) particles.splice(0, particles.length - sparkLimit);
     ctx.save();
     for (const clip of options.coverClips || []) ctx.clip(clip, 'evenodd');
     if (anchor) ctx.translate(anchor.x - from.x, anchor.y - from.y);
@@ -1523,6 +1526,7 @@ const DEVICE_DETAIL = [
   { scale: 0.5, density: 0.6, glow: 0 },
 ];
 const SLOW_FRAME_MS = 34,
+  DRAW_BUDGET_MS = 12,
   SAMPLE_FRAMES = 30,
   SLOW_FRAMES_TO_DROP = 5;
 // Every attack in a scene shares one canvas and one frame loop, so three
@@ -1538,6 +1542,7 @@ export function createAttackStage(surface, { readCamera } = {}) {
     frame = 0,
     last = -Infinity,
     previous = 0,
+    lastDrawTime = 0,
     sampled = 0,
     slow = 0,
     releaseMotion = null;
@@ -1589,10 +1594,10 @@ export function createAttackStage(surface, { readCamera } = {}) {
     idle();
   }
   // A device that keeps missing frames while attacks play draws them smaller from then on.
-  function measure(now) {
+  function measure(now, drawTime) {
     if (previous) {
       sampled++;
-      if (now - previous > SLOW_FRAME_MS) slow++;
+      if (now - previous > SLOW_FRAME_MS || drawTime > DRAW_BUDGET_MS) slow++;
     }
     previous = now;
     if (sampled < SAMPLE_FRAMES) return;
@@ -1605,11 +1610,13 @@ export function createAttackStage(surface, { readCamera } = {}) {
   function tick(now) {
     frame = 0;
     if (document.hidden) return clear();
-    measure(now);
     if (now - last >= 1000 / 60 - 1) {
       last = now;
+      measure(now, lastDrawTime);
+      const started = performance.now();
       clearFrame();
       for (const [id, scene] of scenes) if (!scene.draw(now)) scenes.delete(id);
+      lastDrawTime = performance.now() - started;
       settle();
     }
     if (scenes.size) frame = requestAnimationFrame(tick);
@@ -1628,6 +1635,7 @@ export function createAttackStage(surface, { readCamera } = {}) {
     scenes.set(id, createAttackScene(ctx, { ...options, fx }));
     if (!frame) {
       previous = 0;
+      lastDrawTime = 0;
       frame = requestAnimationFrame(tick);
       releaseMotion ||= watchMotionCancellation(clear);
     }

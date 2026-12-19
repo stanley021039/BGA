@@ -1346,8 +1346,9 @@ function initializeApp(config, dataLock, acquired) {
       return view;
     },
     valid: (entry) => !!auth.sessionFrom(entry.req),
-    sweepMs: 250,
-    minGapMs: 400,
+    sweepMs: 100,
+    minGapMs: (entry) => (entry.context?.delta ? 150 : 400),
+    diffView: require('./rooms/scene-state-delta').sceneStateDelta,
     heartbeatMs: 1000,
     heartbeatEvents: true,
     roomLimit: 500,
@@ -1931,6 +1932,7 @@ function initializeApp(config, dataLock, acquired) {
             entrance: url.searchParams.get('entrance'),
             arena: url.searchParams.has('arena'),
             training: url.searchParams.has('training'),
+            delta: url.searchParams.get('delta') === '1',
           };
           if (!lobbyStream.subscribe(LOBBY_CHANNEL, { req, res, user, context }))
             throw new HttpError(429, 'STREAM_LIMIT', '大廳連線太多，請關閉舊分頁');

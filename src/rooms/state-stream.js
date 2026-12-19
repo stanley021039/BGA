@@ -35,6 +35,7 @@ function createStateStream({
   roomLimit = 64,
   userLimit = 3,
   minGapMs = 0,
+  diffView,
 }) {
   const rooms = new Map(),
     pending = new Map();
@@ -58,7 +59,8 @@ function createStateStream({
     if (!project) return;
     // A busy channel can change faster than anyone needs to see: within the gap
     // the view is not even built, and the next sweep sends what waited.
-    if (minGapMs && Date.now() - entry.sentAt < minGapMs) return;
+    const gap = typeof minGapMs === 'function' ? minGapMs(entry) : minGapMs;
+    if (gap && Date.now() - entry.sentAt < gap) return;
     let view;
     try {
       view = project(entry.room, entry.playerId, entry);
@@ -67,7 +69,23 @@ function createStateStream({
     }
     const tag = stateTag(view);
     if (tag === entry.tag) return;
-    if (write(entry, event('state', JSON.stringify({ ...view, stateTag: tag })))) {
+    const full = JSON.stringify({ ...view, stateTag: tag });
+    let kind = 'state';
+    let data = full;
+    if (diffView && entry.context?.delta) {
+      // Parse the serialized view to detach the baseline from mutable combat objects.
+      const next = JSON.parse(full);
+      if (entry.baseline && entry.tag && Date.now() - entry.fullAt < 10000) {
+        const patch = JSON.stringify(diffView(entry.baseline, next));
+        if (patch.length < full.length) {
+          kind = 'state-delta';
+          data = patch;
+        }
+      }
+      entry.baseline = next;
+      if (kind === 'state') entry.fullAt = Date.now();
+    }
+    if (write(entry, event(kind, data))) {
       entry.tag = tag;
       entry.sentAt = Date.now();
     }
@@ -170,6 +188,8 @@ function createStateStream({
       playerId,
       context,
       tag: null,
+      baseline: null,
+      fullAt: 0,
       sentAt: 0,
       closed: false,
       close() {
@@ -244,6 +264,7 @@ function createStateStream({
       if (entry.room === previous) {
         entry.room = next;
         entry.tag = null;
+        entry.baseline = null;
       }
     notify(next);
   }
