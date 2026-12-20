@@ -4,9 +4,9 @@
 
 ## 固定情境
 
-`lobby-ten-effects-v3`：10 個獨立登入 session／BrowserContext，1920×1080、動態開啟。先同時冷載大廳、同一 context 重載，再量 10 秒閒置及兩波 10 人同時 Q／E 特效與移動（波距 2500ms，最後再觀察 1500ms）。使用實際瀏覽器 fetch、正式 REST 與 renderer；不是 UI 鍵盤輸入時間測試。所有頁面必須維持可見且觀察到十位 benchmark 玩家，十位都要成功發動至少一次特效，事件投遞率至少 95%，每頁須在可見的攻擊 canvas 發生至少一筆實際繪製呼叫。
+`lobby-ten-effects-v4`：10 個獨立登入 session／BrowserContext，1920×1080、動態開啟。先同時冷載大廳、同一 context 重載，再量 10 秒閒置及兩波 10 人同時 Q／E 特效與移動（波距 2500ms，最後再觀察 1500ms）。使用實際瀏覽器 fetch、正式 REST 與 renderer；不是 UI 鍵盤輸入時間測試。所有頁面必須維持可見且觀察到十位 benchmark 玩家，十位都要成功發動至少一次特效，事件投遞率至少 95%，每頁須在可見的攻擊 canvas 發生至少一筆實際繪製呼叫。
 
-每頁最多三個同時特效是既有顯示契約。事件投遞仍逐事件計算；visual 改為每個 client 第一筆可見攻擊 Canvas 繪製，從第一個成功出招起算，預期 10 筆。支援舊個別 canvas 與 #322 共用 canvas，排除空畫布、清除呼叫與隱藏頁面；首筆繪製後立即恢復原生方法。共用畫布無法直接歸因每個事件，因此不把此數值當作逐事件的渲染延遲。v2 與 v3 報告不相互比較。409 `SCENE_RESPAWNING`／`NO_ATTACK_TARGET` 保留為玩法拒絕，HTTP 總拒絕率仍包含它們；另外列出非預期錯誤，不能把 429、500 或網路失敗當成正常玩法。特效後截圖在量測窗口外拍攝。
+每頁最多三個同時特效是既有顯示契約。事件投遞將 HTTP 與 SSE 的完整／增量狀態按事件 ID 去重，保留首筆到達時間；visual 改為每個 client 第一筆可見攻擊 Canvas 繪製，從第一個成功出招起算，預期 10 筆。支援舊個別 canvas 與 #322 共用 canvas，排除空畫布、清除呼叫與隱藏頁面；首筆繪製後立即恢復原生方法。共用畫布無法直接歸因每個事件，因此不把此數值當作逐事件的渲染延遲。v2、v3 與 v4 報告不相互比較。409 `SCENE_RESPAWNING`／`NO_ATTACK_TARGET` 保留為玩法拒絕，HTTP 總拒絕率仍包含它們；另外列出非預期錯誤，不能把 429、500 或網路失敗當成正常玩法。特效後截圖在量測窗口外拍攝。
 
 ## 執行
 
@@ -70,3 +70,9 @@ GitHub 3.63.0、3.64.0 的失敗報告仍有 20/20 筆攻擊成功，事件投�
 | 3.64.0 | 20/20 | 200/200 | 10/10 | 0 | 112.8 ms |
 
 三份報告有效且成功產生 summary.json。單輪時間只能提供觀察值，尚未執行 GitHub 修正分支的三輪交替比較；未更動正式站。首次 Edge 複驗已有 10/10 首筆繪製，但多次 `/favicon.ico` 404，該輪維持無效判定；改用 CI 同版本的 Chromium headless shell 後未出現。原始資料保存在本機 ignored work/benchmark/489-chromium。
+
+## #491 即時投遞複驗（2026-12-20）
+
+#490 合併後 GitHub benchmark run 50635006530 的首組有效繪製回到 10/10，但事件投遞為 171/200（85.5%）。原因為原 HTTP fetch observer 未追蹤 `/api/lobby/events` 的 SSE state/state-delta。v4 probe 保留 HTTP 與 SSE 首次到達時間，以各 EventSource 的獨立基準 tag 及 ID order 追蹤增量；基準不匹配或未知 row ID 時放棄該增量，等待有效完整狀態。既有 95% 投遞門檻維持。
+
+Windows Chromium 151.0.7922.34 隔離 fixture 同一 harness、固定 3.63.0（bc49f0c4）及 3.64.0（02989ab5）各三輪交替比較，六份報告全部 valid=true。各輪 20/20 攻擊、200/200 投遞、10/10 首筆繪製、0 非預期 HTTP 錯誤，成功產生 summary.json。API P95 三輪中位數 152.9 ms／172.4 ms，事件投遞 P95 中位數 207 ms／236 ms；屬該次本機量測，GitHub 修正分支三輪待驗。

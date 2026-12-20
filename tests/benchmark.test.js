@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runInNewContext } = require('node:vm');
 const { installAttackPaintProbe } = require('../tools/benchmark/paint-probe.cjs');
+const { installLobbyDeliveryProbe } = require('../tools/benchmark/delivery-probe.cjs');
 const { distribution, compare, assertSourceStable } = require('../tools/benchmark/stats.cjs');
 function report() {
   const phase = () => ({
@@ -157,4 +158,69 @@ test('attack paint probe only records a real visible draw and restores native ca
     assert.ok(Number.isFinite(probe.stop()));
   }
   assert.equal(drawn, 9);
+});
+
+test('delivery probe counts HTTP, full SSE and valid delta updates once per ID', async () => {
+  class Source {
+    listeners = {};
+    addEventListener(type, callback) {
+      this.listeners[type] = callback;
+    }
+    emit(type, frame) {
+      this.listeners[type]?.({ data: JSON.stringify(frame) });
+    }
+  }
+  let now = 100;
+  const state = { ids: ['a'], incoming: {}, phase: 'effects', otherVisitorsPeak: 0 };
+  const response = {
+    clone: () => ({
+      json: async () => ({ attacks: [{ id: 'http' }, { id: 'sse' }], visitors: [{ id: 'a' }] }),
+    }),
+  };
+  const window = { __benchmark: state, EventSource: Source, fetch: async () => response };
+  runInNewContext('(' + installLobbyDeliveryProbe.toString() + ')()', {
+    window,
+    Request,
+    Date: { now: () => now },
+  });
+  const source = new window.EventSource('/api/lobby/events?delta=1');
+  source.emit('state', { stateTag: 'a', attacks: [{ id: 'sse' }], visitors: [{ id: 'a' }] });
+  now = 200;
+  assert.equal(await window.fetch('/api/lobby/attack'), response);
+  await Promise.resolve();
+  assert.deepEqual(state.incoming, { sse: 100, http: 200 });
+  now = 300;
+  source.emit('state-delta', {
+    baseTag: 'a',
+    stateTag: 'b',
+    lists: {
+      attacks: { rows: [{ id: 'new', set: { id: 'new' }, unset: [] }], order: ['sse', 'new'] },
+      visitors: { rows: [{ id: 'other', set: { id: 'other' }, unset: [] }], order: ['a', 'other'] },
+    },
+  });
+  assert.equal(state.incoming.new, 300);
+  assert.equal(state.otherVisitorsPeak, 1);
+  source.emit('state-delta', {
+    baseTag: 'bad',
+    stateTag: 'c',
+    lists: {
+      attacks: { rows: [{ id: 'invalid', set: { id: 'invalid' }, unset: [] }], order: ['invalid'] },
+    },
+  });
+  assert.equal(state.incoming.invalid, undefined);
+  source.emit('state', {
+    stateTag: 'c',
+    attacks: [{ id: 'reconnected' }],
+    visitors: [{ id: 'a' }],
+  });
+  source.emit('state-delta', {
+    baseTag: 'c',
+    stateTag: 'd',
+    lists: { attacks: { rows: [], order: ['unknown'] } },
+  });
+  assert.equal(state.incoming.unknown, undefined);
+  assert.equal(state.incoming.reconnected, 300);
+  const unrelated = new window.EventSource('/api/gacha/events');
+  unrelated.emit('state', { attacks: [{ id: 'unrelated' }] });
+  assert.equal(state.incoming.unrelated, undefined);
 });
