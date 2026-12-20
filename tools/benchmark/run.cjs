@@ -7,6 +7,7 @@ const readline = require('node:readline');
 const { chromium } = require('playwright');
 const { distribution, compare, harnessDigest, assertSourceStable } = require('./stats.cjs');
 const { processProbe, gpuDeviceSample } = require('./telemetry.cjs');
+const { installAttackPaintProbe } = require('./paint-probe.cjs');
 function options(argv) {
   const allowed = [
     'root',
@@ -260,7 +261,7 @@ async function main() {
         }),
       ),
       scenario: {
-        id: 'lobby-ten-effects-v2',
+        id: 'lobby-ten-effects-v3',
         users: 10,
         viewport: { width: 1920, height: 1080 },
         motion: true,
@@ -285,6 +286,7 @@ async function main() {
       await context.addCookies([
         { name: 'ah-session', value: session.token, url: base, httpOnly: true, sameSite: 'Lax' },
       ]);
+      await context.addInitScript(installAttackPaintProbe);
       await context.addInitScript(
         (ids) => {
           localStorage.setItem(
@@ -298,7 +300,6 @@ async function main() {
           const state = (window.__benchmark = {
             ids,
             incoming: {},
-            rendered: {},
             frames: [],
             longTasks: [],
             visibilityChanges: 0,
@@ -326,20 +327,6 @@ async function main() {
             }
             return response;
           };
-          const observer = new MutationObserver(() => {
-            for (const node of document.querySelectorAll('.lobby-attack[data-attack-id]')) {
-              const id = node.dataset.attackId;
-              const canvas = node.querySelector('canvas');
-              if (
-                !state.rendered[id] &&
-                canvas?.width > 0 &&
-                canvas.getBoundingClientRect().width > 0 &&
-                !node.querySelector('.is-still')
-              )
-                state.rendered[id] = Date.now();
-            }
-          });
-          observer.observe(document, { childList: true, subtree: true });
           try {
             new PerformanceObserver((list) => {
               if (state.phase) state.longTasks.push(...list.getEntries().map((e) => e.duration));
@@ -495,7 +482,7 @@ async function main() {
             s.otherVisitorsPeak = 0;
             s.previous = 0;
             s.incoming = {};
-            s.rendered = {};
+            if (phase === 'effects') window.__benchmarkAttackPaint.start();
           }, phase),
         ),
       );
@@ -565,7 +552,7 @@ async function main() {
               frames: s.frames,
               longTasks: s.longTasks,
               incoming: s.incoming,
-              rendered: s.rendered,
+              firstAttackPaintAt: window.__benchmarkAttackPaint.stop(),
               hidden: document.hidden,
               visibilityChanges: s.visibilityChanges,
               otherVisitorsPeak: s.otherVisitorsPeak,
@@ -619,7 +606,7 @@ async function main() {
           visibilityChanges: s.visibilityChanges,
           otherVisitorsPeak: s.otherVisitorsPeak,
           frames: s.frames.length,
-          renderedEffects: Object.keys(s.rendered).length,
+          firstAttackPaintAt: s.firstAttackPaintAt,
         })),
         server,
       });
@@ -670,12 +657,15 @@ async function main() {
         });
       if (phase === 'effects') {
         const accepted = actions.filter((a) => a.status === 200 && a.eventId);
-        const deliveries = [],
-          visuals = [];
+        const deliveries = [];
+        const firstActionAt = accepted.length ? Math.min(...accepted.map((a) => a.at)) : Infinity;
+        const visuals = samples
+          .map((s) => s.firstAttackPaintAt)
+          .filter((at) => Number.isFinite(at) && at >= firstActionAt)
+          .map((at) => at - firstActionAt);
         for (const action of accepted)
           for (const s of samples) {
             if (s.incoming[action.eventId]) deliveries.push(s.incoming[action.eventId] - action.at);
-            if (s.rendered[action.eventId]) visuals.push(s.rendered[action.eventId] - action.at);
           }
         value.actions = {
           attempted: actions.length,
@@ -690,14 +680,15 @@ async function main() {
           latencyMs: distribution(deliveries),
         };
         value.visual = {
+          expected: 10,
           observed: visuals.length,
           latencyMs: distribution(visuals),
-          note: 'Display cap is 3 concurrent effects per client; not all accepted events must create DOM.',
+          note: 'First visible attack canvas draw per client, relative to the first accepted action. Shared canvas cannot attribute draws to individual events.',
         };
         if (
           new Set(accepted.map((a) => a.client)).size !== 10 ||
           value.delivery.ratio < 0.95 ||
-          samples.some((s) => !Object.keys(s.rendered).length)
+          visuals.length !== 10
         )
           errors.push({
             type: 'scenario',
