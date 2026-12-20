@@ -3,6 +3,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { BrainwaveRoom, DramaBarRoom, brainwaveScoring } = require('../src/games/voice-party');
 const { DrawGuessRoom } = require('../src/games/draw-guess');
 const { captureRoom, restoreRoom } = require('../src/rooms/persistence');
@@ -141,10 +145,7 @@ test('戲精酒吧同一句在新局重新抽六個情境，恢復房間時保�
     action,
   } = table(DramaBarRoom, 3);
   const { dramaQuestions } = require('../src/games/voice-party-questions');
-  assert.equal(dramaQuestions.length, 32);
-  assert.ok(
-    dramaQuestions.every(({ options }) => options.length === 9 && new Set(options).size === 9),
-  );
+  assert.ok(dramaQuestions.length >= 25);
   room.start();
   const first = room.view(host);
   assert.equal(new Set(first.question.options).size, 6);
@@ -162,12 +163,83 @@ test('戲精酒吧同一句在新局重新抽六個情境，恢復房間時保�
     else advance();
   }
   returnToWaiting(room, host);
-  room.rng = (size) => (size >= 4 && size <= 9 ? size - 1 : 0);
+  room.rng = (size) => (size < dramaQuestions.length ? size - 1 : 0);
   room.start();
   const second = room.view(host);
   assert.equal(second.question.phrase, first.question.phrase);
   assert.equal(new Set(second.question.options).size, 6);
   assert.notDeepEqual(second.question.options.toSorted(), first.question.options.toSorted());
+});
+
+test('戲精酒吧八人三圈重抽耗盡題庫及舊版房間恢復不重複已完成題卡', () => {
+  const { dramaQuestions } = require('../src/games/voice-party-questions');
+  const {
+    room,
+    seats: [host],
+    advance,
+    action,
+  } = table(DramaBarRoom, 8);
+  room.configure(host, { cycles: 3 });
+  room.start();
+  advance();
+  advance();
+  // Persisted pre-upgrade games contain indices from the previous bank.
+  room.deck = [0, 1, 2, 31];
+  action(host, 'next');
+  const first = room.results[0].question.phrase;
+  for (let index = 0; index < dramaQuestions.length + 2; index++) {
+    const previous = room.question.phrase;
+    action(host, 'restart');
+    assert.notEqual(room.question.phrase, previous);
+    assert.notEqual(room.question.phrase, first);
+  }
+  while (room.phase !== 'finished') {
+    if (room.phase === 'reveal') action(host, 'next');
+    else advance();
+  }
+  assert.equal(room.results.length, 24);
+  assert.equal(new Set(room.results.map(({ question }) => question.phrase)).size, 24);
+});
+
+test('戲精酒吧從伺服器私有題庫每組抽一項，拒絕無效題卡', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drama-bank-'));
+  try {
+    const filename = path.join(dir, 'bank.json');
+    const bank = Array.from({ length: 25 }, (_, n) => ({
+      phrase: 'Test phrase ' + n,
+      groups: Array.from({ length: 6 }, (_, g) => ['Group ' + g + ' A', 'Group ' + g + ' B']),
+    }));
+    fs.writeFileSync(filename, JSON.stringify(bank));
+    const code = `
+      const assert = require('node:assert/strict');
+      const { DramaBarRoom } = require('./src/games/voice-party');
+      const { dramaQuestions } = require('./src/games/voice-party-questions');
+      assert.equal(dramaQuestions.length, 25);
+      for (const card of dramaQuestions) {
+        for (const rng of [() => 0, (size) => size - 1]) {
+          const room = new DramaBarRoom('ABCDEF', 'Test', rng);
+          room.deck = [card.phrase];
+          room.drawQuestion();
+          assert.equal(room.question.phrase, card.phrase);
+          assert.equal(room.question.options.length, 6);
+          for (const group of card.groups) {
+            assert.equal(room.question.options.filter((option) => group.includes(option)).length, 1);
+          }
+          assert.equal(room.question.groups, undefined);
+        }
+      }
+    `;
+    execFileSync(process.execPath, ['-e', code], {
+      cwd: path.resolve(__dirname, '..'),
+      env: { ...process.env, DRAMA_BAR_QUESTION_BANK: filename },
+    });
+    bank[0].groups[0].push(bank[0].groups[1][0]);
+    fs.writeFileSync(filename, JSON.stringify(bank));
+    const { loadDramaQuestions } = require('../src/games/voice-party-questions');
+    assert.throws(() => loadDramaQuestions(filename), /Duplicate drama bank option/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 for (const count of [2, 3, 4, 8]) {
