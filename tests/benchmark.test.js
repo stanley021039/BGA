@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { runInNewContext } = require('node:vm');
+const { installAttackPaintProbe } = require('../tools/benchmark/paint-probe.cjs');
 const { distribution, compare, assertSourceStable } = require('../tools/benchmark/stats.cjs');
 function report() {
   const phase = () => ({
@@ -88,4 +90,71 @@ test('a rebuild during a run invalidates its source evidence', () => {
   assert.doesNotThrow(() => assertSourceStable(before, { ...before }));
   assert.throws(() => assertSourceStable(before, { ...before, frontendManifestSha256: 'new' }));
   assert.throws(() => assertSourceStable(before, { ...before, sourcePatchSha256: 'changed' }));
+});
+
+test('attack paint probe only records a real visible draw and restores native calls', () => {
+  let drawn = 0;
+  class CanvasContext {
+    clearRect() {}
+  }
+  for (const name of [
+    'fill',
+    'stroke',
+    'fillRect',
+    'strokeRect',
+    'drawImage',
+    'fillText',
+    'strokeText',
+    'putImageData',
+  ]) {
+    CanvasContext.prototype[name] = function () {
+      drawn++;
+      return 7;
+    };
+  }
+  const original = CanvasContext.prototype.fill;
+  const window = {},
+    document = { hidden: false };
+  const sandbox = {
+    window,
+    document,
+    CanvasRenderingContext2D: CanvasContext,
+    getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
+  };
+  runInNewContext('(' + installAttackPaintProbe.toString() + ')()', sandbox);
+  const probe = window.__benchmarkAttackPaint;
+  const context = new CanvasContext();
+  const canvas = {
+    isConnected: true,
+    width: 100,
+    height: 100,
+    matches: () => false,
+    closest: () => null,
+    getBoundingClientRect: () => ({ width: 100, height: 100 }),
+  };
+  Object.assign(context, { canvas, globalAlpha: 1, globalCompositeOperation: 'source-over' });
+  probe.start();
+  context.clearRect();
+  context.fill();
+  assert.equal(probe.stop(), null);
+  assert.equal(CanvasContext.prototype.fill, original);
+
+  for (const selector of ['.lobby-attack-layer > canvas', '.lobby-attack[data-attack-id] canvas']) {
+    probe.start();
+    canvas.matches = (value) => value.includes(selector);
+    document.hidden = true;
+    context.fill();
+    document.hidden = false;
+    context.globalAlpha = 0;
+    context.fill();
+    context.globalAlpha = 1;
+    context.globalCompositeOperation = 'destination-out';
+    context.fill();
+    context.globalCompositeOperation = 'source-over';
+    assert.notEqual(CanvasContext.prototype.fill, original);
+    assert.equal(context.fill(), 7);
+    assert.equal(CanvasContext.prototype.fill, original);
+    assert.ok(Number.isFinite(probe.stop()));
+  }
+  assert.equal(drawn, 9);
 });

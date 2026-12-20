@@ -4,9 +4,9 @@
 
 ## 固定情境
 
-`lobby-ten-effects-v2`：10 個獨立登入 session／BrowserContext，1920×1080、動態開啟。先同時冷載大廳、同一 context 重載，再量 10 秒閒置及兩波 10 人同時 Q／E 特效與移動（波距 2500ms，最後再觀察 1500ms）。使用實際瀏覽器 fetch、正式 REST 與 renderer；不是 UI 鍵盤輸入時間測試。所有頁面必須維持可見且觀察到十位 benchmark 玩家，十位都要成功發動至少一次特效，事件投遞率至少 95%，每頁須建立可見的動畫 canvas。
+`lobby-ten-effects-v3`：10 個獨立登入 session／BrowserContext，1920×1080、動態開啟。先同時冷載大廳、同一 context 重載，再量 10 秒閒置及兩波 10 人同時 Q／E 特效與移動（波距 2500ms，最後再觀察 1500ms）。使用實際瀏覽器 fetch、正式 REST 與 renderer；不是 UI 鍵盤輸入時間測試。所有頁面必須維持可見且觀察到十位 benchmark 玩家，十位都要成功發動至少一次特效，事件投遞率至少 95%，每頁須在可見的攻擊 canvas 發生至少一筆實際繪製呼叫。
 
-每頁最多三個同時特效是既有顯示契約，因此「所有事件都收到」與「實際建立特效」分別報告。409 `SCENE_RESPAWNING`／`NO_ATTACK_TARGET` 保留為玩法拒絕，HTTP 總拒絕率仍包含它們；另外列出非預期錯誤，不能把 429、500 或網路失敗當成正常玩法。特效後截圖在量測窗口外拍攝。
+每頁最多三個同時特效是既有顯示契約。事件投遞仍逐事件計算；visual 改為每個 client 第一筆可見攻擊 Canvas 繪製，從第一個成功出招起算，預期 10 筆。支援舊個別 canvas 與 #322 共用 canvas，排除空畫布、清除呼叫與隱藏頁面；首筆繪製後立即恢復原生方法。共用畫布無法直接歸因每個事件，因此不把此數值當作逐事件的渲染延遲。v2 與 v3 報告不相互比較。409 `SCENE_RESPAWNING`／`NO_ATTACK_TARGET` 保留為玩法拒絕，HTTP 總拒絕率仍包含它們；另外列出非預期錯誤，不能把 429、500 或網路失敗當成正常玩法。特效後截圖在量測窗口外拍攝。
 
 ## 執行
 
@@ -58,3 +58,15 @@ SSH 模式只將 loopback 服務轉送到本機；不重啟既有站台。測試
 2026-10-27 已透過同一Windows Chrome client與SSH，在VM隔離測試站依序切換3.6.0、3.7.0、3.8.0、3.9.0、3.11.1，各三輪正／反／正序。十五輪來源及情境有效、投遞100%、非預期HTTP錯誤0；完整數值與同步輪詢波動限制見[近期版本比較](specs/PERFORMANCE-BENCHMARK-HISTORY-311.md)。此為實際跨版本測試站批次證據；單機`perf:history`命令及GitHub workflow尚未實際執行。
 
 [共用 Google 試算表與八張圖表](https://docs.google.com/spreadsheets/d/1r5XVEMSVoY-4glURUqH9qAYbae7xhfx6SjKtMiSvzQI/edit)（知道連結即可檢視），保留十五輪量測、公式與不可取得的 server GPU／VRAM 說明。
+
+## #489 量測修正及複驗（2026-12-20）
+
+GitHub 3.63.0、3.64.0 的失敗報告仍有 20/20 筆攻擊成功，事件投遞率為 96.5% 與 100%，但舊 selector 的 visual 為零。改用 v3 Canvas 實際繪製偵測。Windows/Chromium 151.0.7922.34 同一台 client 與隔離 loopback fixture，固定 Git archive 各一輪：
+
+| 版本 | 攻擊成功 | 投遞 | 首筆繪製客戶端 | HTTP 錯誤 | API P95 |
+| --- | --- | --- | --- | --- | --- |
+| 3.62.1 | 20/20 | 200/200 | 10/10 | 0 | 105.1 ms |
+| 3.63.0 | 20/20 | 200/200 | 10/10 | 0 | 97.3 ms |
+| 3.64.0 | 20/20 | 200/200 | 10/10 | 0 | 112.8 ms |
+
+三份報告有效且成功產生 summary.json。單輪時間只能提供觀察值，尚未執行 GitHub 修正分支的三輪交替比較；未更動正式站。首次 Edge 複驗已有 10/10 首筆繪製，但多次 `/favicon.ico` 404，該輪維持無效判定；改用 CI 同版本的 Chromium headless shell 後未出現。原始資料保存在本機 ignored work/benchmark/489-chromium。
