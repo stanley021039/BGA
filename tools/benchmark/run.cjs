@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
 const { distribution, compare, harnessDigest, assertSourceStable } = require('./stats.cjs');
 const { processProbe, gpuDeviceSample } = require('./telemetry.cjs');
 const { installAttackPaintProbe } = require('./paint-probe.cjs');
+const { installLobbyDeliveryProbe } = require('./delivery-probe.cjs');
 function options(argv) {
   const allowed = [
     'root',
@@ -261,7 +262,7 @@ async function main() {
         }),
       ),
       scenario: {
-        id: 'lobby-ten-effects-v3',
+        id: 'lobby-ten-effects-v4',
         users: 10,
         viewport: { width: 1920, height: 1080 },
         motion: true,
@@ -287,6 +288,7 @@ async function main() {
         { name: 'ah-session', value: session.token, url: base, httpOnly: true, sameSite: 'Lax' },
       ]);
       await context.addInitScript(installAttackPaintProbe);
+      await context.addInitScript(installLobbyDeliveryProbe);
       await context.addInitScript(
         (ids) => {
           localStorage.setItem(
@@ -307,26 +309,6 @@ async function main() {
             phase: '',
             previous: 0,
           });
-          const original = window.fetch;
-          window.fetch = async (...args) => {
-            const response = await original(...args);
-            const url = String(args[0] instanceof Request ? args[0].url : args[0]);
-            if (/\/api\/lobby(?:[/?]|$)/.test(url)) {
-              response
-                .clone()
-                .json()
-                .then((data) => {
-                  for (const event of data.attacks || []) state.incoming[event.id] ??= Date.now();
-                  if (state.phase && Array.isArray(data.visitors))
-                    state.otherVisitorsPeak = Math.max(
-                      state.otherVisitorsPeak,
-                      data.visitors.filter((v) => !state.ids.includes(v.id)).length,
-                    );
-                })
-                .catch(() => {});
-            }
-            return response;
-          };
           try {
             new PerformanceObserver((list) => {
               if (state.phase) state.longTasks.push(...list.getEntries().map((e) => e.duration));
