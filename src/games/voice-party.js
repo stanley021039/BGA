@@ -98,7 +98,7 @@ class VoicePartyRoom extends PartyRoom {
     this.roundId = randomUUID();
     this.receipts.clear();
     this.guesses = [];
-    this.drawQuestion();
+    this.drawQuestion(restart);
     this.openTurn();
     this.event('round', '第 ' + this.round + ' 回合');
   }
@@ -264,15 +264,22 @@ class DramaBarRoom extends VoicePartyRoom {
   start() {
     this.begin(this.options.cycles, 0);
   }
-  drawQuestion() {
-    super.drawQuestion();
-    const { phrase, options } = this.question;
-    const remaining = [...options];
-    const selected = Array.from({ length: this.optionsCount }, () => {
-      const [option] = remaining.splice(this.rng(remaining.length), 1);
-      return option;
+  drawQuestion(restart = false) {
+    const bank = new Map(dramaQuestions.map((card) => [card.phrase, card]));
+    const played = new Set(this.results.map(({ question }) => question.phrase));
+    if (restart && this.question) played.add(this.question.phrase);
+    // Old saved rooms stored numeric indices. Rebuild their deck against the current bank.
+    this.deck = this.deck.filter((phrase) => bank.has(phrase) && !played.has(phrase));
+    if (!this.deck.length) this.deck = [...bank.keys()].filter((phrase) => !played.has(phrase));
+    const [phrase] = this.deck.splice(this.rng(this.deck.length), 1);
+    const card = bank.get(phrase);
+    const remaining = [...(card.groups ?? card.options.map((option) => [option]))];
+    const options = Array.from({ length: this.optionsCount }, () => {
+      const [group] = remaining.splice(this.rng(remaining.length), 1);
+      return group.length === 1 ? group[0] : group[this.rng(group.length)];
     });
-    this.question = { phrase, options: selected };
+    this.question = { phrase, options };
+    this.correct = null;
   }
   openTurn() {
     this.correct = this.rng(this.optionsCount);

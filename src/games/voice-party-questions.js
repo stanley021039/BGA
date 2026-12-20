@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+
 const brainwaveQuestions = [
   '熊貓、河馬、無尾熊、棕熊、水豚',
   '雪橇、獨輪車、滑板車、輪椅、購物車',
@@ -38,7 +40,7 @@ const brainwaveQuestions = [
   '氣球、葡萄串、肥皂泡、棉花糖、爆米花',
 ].map((question) => question.split('、'));
 
-const dramaQuestions = [
+const defaultDramaQuestions = [
   [
     '你到了嗎？',
     '準備突襲慶生',
@@ -425,4 +427,35 @@ const dramaQuestions = [
   ],
 ].map(([phrase, ...options]) => ({ phrase, options }));
 
-module.exports = { brainwaveQuestions, dramaQuestions };
+function loadDramaQuestions(filename) {
+  if (!filename) return defaultDramaQuestions;
+  const bank = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const phrases = new Set();
+  if (!Array.isArray(bank) || bank.length < 25) throw new Error('Invalid drama bank size');
+  for (const card of bank) {
+    const { phrase, groups } = card ?? {};
+    if (
+      typeof phrase !== 'string' ||
+      !phrase.trim() ||
+      phrases.has(phrase) ||
+      !Array.isArray(groups) ||
+      groups.length !== 6 ||
+      groups.some(
+        (group) =>
+          !Array.isArray(group) ||
+          !group.length ||
+          group.some((option) => typeof option !== 'string' || !option.trim()),
+      )
+    ) {
+      throw new Error('Invalid drama bank card');
+    }
+    const options = groups.flat();
+    if (new Set(options).size !== options.length) throw new Error('Duplicate drama bank option');
+    phrases.add(phrase);
+  }
+  return bank;
+}
+
+const dramaQuestions = loadDramaQuestions(process.env.DRAMA_BAR_QUESTION_BANK);
+
+module.exports = { brainwaveQuestions, dramaQuestions, loadDramaQuestions };
