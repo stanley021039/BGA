@@ -3,6 +3,16 @@ const { randomUUID } = require('node:crypto');
 const { PartyRoom, fail, clone, text, normalize } = require('./party-base');
 const { WORDS } = require('./decrypto-catalog');
 const TEAM_NAMES = ['白隊', '黑隊'];
+const THEMES = [
+  '有聲音的日常',
+  '夜市印象',
+  '童年回憶',
+  '台灣校園',
+  '差點出糗',
+  '出門旅行',
+  '下雨的時候',
+  '想送人的東西',
+];
 const CODES = [];
 for (let a = 1; a <= 4; a++)
   for (let b = 1; b <= 4; b++)
@@ -37,6 +47,11 @@ class DecryptoRoom extends PartyRoom {
     this.tieGuesses = {};
     this.roundLimit = 8;
     this.deadline = null;
+    this.themeTracking = false;
+    this.themeDeck = [];
+    this.theme = null;
+    this.themeMarks = [null, null];
+    this.challengeWord = null;
   }
   teamOf(id) {
     return this.teams.findIndex((t) => t.members.includes(id));
@@ -90,6 +105,7 @@ class DecryptoRoom extends PartyRoom {
     this.usedClues = [];
     this.decks = [[], []];
     this.tieGuesses = {};
+    this.themeDeck = this.themeTracking ? [...THEMES] : [];
     this.nextRound();
   }
   nextRound() {
@@ -103,6 +119,11 @@ class DecryptoRoom extends PartyRoom {
     this.clues = [null, null];
     this.guesses = {};
     this.decisiveIntercept = false;
+    this.theme = this.themeTracking
+      ? this.themeDeck.splice(this.index(this.themeDeck.length), 1)[0]
+      : null;
+    this.themeMarks = [null, null];
+    this.challengeWord = null;
     this.phase = 'clues';
     this.event('round', '第 ' + this.round + ' 輪：雙方出題者準備三條線索。');
   }
@@ -111,11 +132,40 @@ class DecryptoRoom extends PartyRoom {
       this.round >= 3 && !this.results.some((result) => result.decisive && result.team !== team)
     );
   }
+  canKeywordChallenge(team) {
+    return (
+      this.themeTracking &&
+      this.round >= 3 &&
+      !this.results.some((result) => result.challenge && result.team !== team)
+    );
+  }
+  visibleThemeMarks(id) {
+    const team = this.teamOf(id);
+    const finished = this.phase === 'finished' && !this.interrupted;
+    if (this.interrupted) return [null, null];
+    return this.themeMarks.map((mark, t) =>
+      this.phase === 'clues'
+        ? team === t && this.encryptors[t] === id
+          ? mark
+          : null
+        : t <= this.turn || finished
+          ? mark
+          : null,
+    );
+  }
   act(id, action, data = {}) {
     return this.command(id, action, data, () => {
       const team = this.teamOf(id);
       if (['decode', 'intercept', 'next'].includes(action) && data.turn !== this.turn)
         fail('STALE_TURN', '通訊回合已更新，請重新查看畫面');
+      if (action === 'theme-tracking') {
+        if (id !== this.host) fail('HOST_ONLY', '只有房主可以設定模式', 403);
+        if (this.phase !== 'waiting') fail('MATCH_STARTED', '開局後不能變更模式');
+        if (typeof data.enabled !== 'boolean') fail('INVALID_MODE', '模式設定不正確', 400);
+        this.themeTracking = data.enabled;
+        this.event('settings', data.enabled ? '已開啟主題追蹤。' : '已切換一般模式。');
+        return;
+      }
       if (action === 'team') {
         this.assign(id, data.team);
         return;
@@ -135,6 +185,11 @@ class DecryptoRoom extends PartyRoom {
           normalized.some((s) => this.usedClues.includes(s) || forbidden.some((w) => s.includes(w)))
         )
           fail('INVALID_CLUES', '不能重用已公布線索或直接包含己方關鍵詞', 400);
+        if (this.themeTracking) {
+          if (!Number.isInteger(data.themeMark) || data.themeMark < 0 || data.themeMark > 2)
+            fail('INVALID_THEME_MARK', '請選擇一條符合主題的線索', 400);
+          this.themeMarks[team] = data.themeMark;
+        }
         this.clues[team] = clues;
         if (this.clues.every(Boolean)) {
           // Reserve together: simultaneous duplicates across teams are harmless;
@@ -154,8 +209,19 @@ class DecryptoRoom extends PartyRoom {
         const decisive = data.decisive === true;
         if (decisive && (action !== 'intercept' || !this.canDecisiveIntercept(team)))
           fail('DECISIVE_UNAVAILABLE', '本輪無法使用決勝截碼');
+        const challenge = data.challengeWord !== undefined;
+        let challengeWord = null;
+        if (challenge) {
+          if (decisive || action !== 'intercept' || !this.canKeywordChallenge(team))
+            fail('CHALLENGE_UNAVAILABLE', '本輪無法使用關鍵詞挑戰');
+          challengeWord = text(data.challengeWord, 40);
+          if (!normalize(challengeWord)) fail('INVALID_WORDS', '請填寫關鍵詞', 400);
+        }
         this.guesses[action] = code(data.digits);
-        if (action === 'intercept') this.decisiveIntercept = decisive;
+        if (action === 'intercept') {
+          this.decisiveIntercept = decisive;
+          this.challengeWord = challengeWord;
+        }
         this.event('guess', TEAM_NAMES[team] + '已鎖定答案。');
         if (this.guesses.decode && (this.round === 1 || this.guesses.intercept)) this.reveal();
       } else if (action === 'next') {
@@ -165,6 +231,7 @@ class DecryptoRoom extends PartyRoom {
           this.turn = 1;
           this.guesses = {};
           this.decisiveIntercept = false;
+          this.challengeWord = null;
           this.phase = 'guessing';
           this.event('turn', '換黑隊通訊。');
         } else if (!this.resolveRound()) this.nextRound();
@@ -193,8 +260,15 @@ class DecryptoRoom extends PartyRoom {
     const right = (guess) => JSON.stringify(guess) === JSON.stringify(this.codes[this.turn]);
     const decoded = right(this.guesses.decode),
       intercepted = this.round > 1 && right(this.guesses.intercept);
+    const mark = this.themeTracking ? this.themeMarks[this.turn] : null;
+    const challenge = this.themeTracking && this.challengeWord !== null;
+    const digit = mark === null ? null : this.codes[this.turn][mark];
+    const challengeHit =
+      challenge &&
+      this.guesses.intercept[mark] === digit &&
+      normalize(this.challengeWord) === normalize(this.keywords[this.turn][digit - 1]);
     if (!decoded) this.teams[this.turn].failures++;
-    if (intercepted) this.teams[1 - this.turn].interceptions++;
+    if (intercepted || challengeHit) this.teams[1 - this.turn].interceptions++;
     this.results.push({
       round: this.round,
       team: this.turn,
@@ -206,6 +280,14 @@ class DecryptoRoom extends PartyRoom {
       decoded,
       intercepted,
       ...(this.decisiveIntercept ? { decisive: true } : {}),
+      ...(mark !== null ? { theme: this.theme, themeMark: mark } : {}),
+      ...(challenge
+        ? {
+            challenge: true,
+            challengeHit,
+            ...(challengeHit ? { challengeKeyword: this.keywords[this.turn][digit - 1] } : {}),
+          }
+        : {}),
     });
     this.phase = 'reveal';
     this.event(
@@ -263,8 +345,9 @@ class DecryptoRoom extends PartyRoom {
       myTeam: team,
       keywords: finished ? this.keywords : this.keywords.map((w, i) => (i === team ? w : [])),
       secretCode: this.phase === 'clues' && this.encryptors[team] === id ? this.codes[team] : null,
-      clues:
-        this.phase === 'clues'
+      clues: this.interrupted
+        ? [null, null]
+        : this.phase === 'clues'
           ? this.clues.map((c, i) => (i === team && this.encryptors[team] === id ? c : null))
           : this.clues.map((c, i) => (i <= this.turn || finished ? c : null)),
       clueReady: this.clues.map(Boolean),
@@ -273,6 +356,19 @@ class DecryptoRoom extends PartyRoom {
       turn: this.turn,
       history,
       guessReady: { decode: !!this.guesses.decode, intercept: !!this.guesses.intercept },
+      themeTracking: this.themeTracking,
+      theme: this.theme,
+      themeMarks: this.visibleThemeMarks(id),
+      challengeAvailable:
+        this.phase === 'guessing' &&
+        team === 1 - this.turn &&
+        this.decoders[team] === id &&
+        !this.guesses.intercept &&
+        this.canKeywordChallenge(team),
+      myChallengeGuess:
+        !this.interrupted && team === 1 - this.turn && ['guessing', 'reveal'].includes(this.phase)
+          ? this.challengeWord
+          : null,
       decisiveAvailable:
         this.phase === 'guessing' &&
         team === 1 - this.turn &&

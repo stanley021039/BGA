@@ -13,6 +13,7 @@ import UiList from '../../components/UiList.vue';
 import UiListRow from '../../components/UiListRow.vue';
 import UiHeading from '../../components/UiHeading.vue';
 import UiTabs from '../../components/UiTabs.vue';
+import UiDialog from '../../components/UiDialog.vue';
 import '../../styles/decrypto.scss';
 const props = defineProps<{ observer?: DecryptoSnapshot; focus?: string }>();
 const room = useRoomStore(),
@@ -28,6 +29,9 @@ const clues = ref(['', '', '']),
   digits = ref(['', '', '']),
   words = ref(['', '', '', '']),
   decisive = ref(false),
+  challenge = ref(false),
+  challengeWord = ref(''),
+  themeMark = ref(''),
   decisiveHintId = useId();
 const context = computed(() =>
   [room.scope, s.value?.roundId, s.value?.turn, s.value?.me].join(':'),
@@ -37,6 +41,15 @@ watch(context, () => {
   digits.value = ['', '', ''];
   words.value = ['', '', '', ''];
   decisive.value = false;
+  challenge.value = false;
+  challengeWord.value = '';
+  themeMark.value = '';
+});
+watch(decisive, (value) => {
+  if (value) challenge.value = false;
+});
+watch(challenge, (value) => {
+  if (value) decisive.value = false;
 });
 const active = computed(
   () => !props.observer && !!s.value && !room.busy && room.connected && !s.value.interrupted,
@@ -67,6 +80,7 @@ const validDigits = computed(
   () => !duplicateDigits.value && digits.value.every((d) => ['1', '2', '3', '4'].includes(d)),
 );
 const latest = computed(() => s.value?.results.at(-1));
+const notesDialog = ref<InstanceType<typeof UiDialog> | null>(null);
 const notesId = useId(),
   noteTeam = ref('1');
 watch(
@@ -113,13 +127,26 @@ const phaseHint = computed(() => {
 });
 const name = (id: string) => s.value?.players.find((p) => p.id === id)?.name || '等待玩家';
 async function sendClues() {
-  await game?.act('clues', { clues: clues.value.slice() });
+  if (s.value?.themeTracking && themeMark.value === '') return;
+  await game?.act('clues', {
+    clues: clues.value.slice(),
+    ...(s.value?.themeTracking ? { themeMark: Number(themeMark.value) } : {}),
+  });
 }
 async function sendGuess() {
-  if (!active.value || !canGuess.value || !validDigits.value) return;
+  if (
+    !active.value ||
+    !canGuess.value ||
+    !validDigits.value ||
+    (challenge.value && !challengeWord.value.trim())
+  )
+    return;
   await game?.act(guessing.value, {
     digits: digits.value.map(Number),
     ...(s.value?.decisiveAvailable && decisive.value ? { decisive: true } : {}),
+    ...(s.value?.challengeAvailable && challenge.value
+      ? { challengeWord: challengeWord.value.trim() }
+      : {}),
   });
 }
 const digitOptions = [
@@ -132,7 +159,8 @@ const digitOptions = [
     <div v-if="s.phase !== 'waiting'" class="decrypto-summary"
       ><UiBadge>{{ s.teams[s.myTeam].name }} · {{ observer ? '觀戰視角' : myRole }}</UiBadge
       ><span v-if="s.round">第 {{ s.round }}／8 輪</span
-      ><span v-if="s.round === 1">第一輪不截碼</span></div
+      ><span v-if="s.round === 1">第一輪不截碼</span
+      ><UiBadge v-if="s.theme">主題 · {{ s.theme }}</UiBadge></div
     >
     <ol v-if="s.phase !== 'waiting'" class="decrypto-flow" aria-label="本輪流程"
       ><li
@@ -144,6 +172,15 @@ const digitOptions = [
         ></li
       ></ol
     >
+    <UiPanel v-if="s.phase === 'waiting'" density="hud" title="玩法模式">
+      <UiCheckbox
+        :model-value="!!s.themeTracking"
+        label="主題追蹤"
+        :disabled="!active || !room.host"
+        @update:model-value="game?.act('theme-tracking', { enabled: $event })"
+      />
+      <p>每輪標記主題線索；第三輪起可挑戰關鍵詞一次。</p>
+    </UiPanel>
     <template v-if="s.phase !== 'waiting'">
       <UiPanel
         class="decrypto-secret"
@@ -179,7 +216,12 @@ const digitOptions = [
           <p v-else class="decrypto-private-note">{{ s.teams[t].name }}的 4 個關鍵詞未公開</p>
         </div>
       </UiPanel>
-      <UiPanel v-if="s.phase === 'clues'" class="decrypto-action" title="準備三條線索">
+      <UiPanel
+        v-if="s.phase === 'clues'"
+        class="decrypto-action"
+        density="hud"
+        title="準備三條線索"
+      >
         <template v-if="s.secretCode && !s.clueReady[s.myTeam]">
           <p class="decrypto-instruction">{{ phaseHint }}</p>
           <MediaFrameSurface variant="choices"
@@ -189,13 +231,25 @@ const digitOptions = [
             ></MediaFrameSurface
           >
           <form class="decrypto-form" @submit.prevent="sendClues">
+            <div class="decrypto-clue-fields"
+              ><UiField
+                v-for="(digit, i) in s.secretCode"
+                :key="i"
+                v-model="clues[i]"
+                :label="`線索 ${i + 1} · 對應 ${digit} 號「${s.keywords[s.myTeam][digit - 1]}」`"
+                maxlength="40"
+                required
+                :disabled="!active"
+            /></div>
             <UiField
-              v-for="(digit, i) in s.secretCode"
-              :key="i"
-              v-model="clues[i]"
-              :label="`線索 ${i + 1} · 對應 ${digit} 號「${s.keywords[s.myTeam][digit - 1]}」`"
-              maxlength="40"
-              required
+              v-if="s.themeTracking"
+              v-model="themeMark"
+              control="select"
+              :label="'符合主題：' + s.theme"
+              :options="[
+                { value: '', label: '請選線索' },
+                ...[0, 1, 2].map((i) => ({ value: String(i), label: '線索 ' + (i + 1) })),
+              ]"
               :disabled="!active"
             />
             <p>只用詞義聯想，不可直說、翻譯、諧音或暗號。不能重用線索；送出後不能修改。</p>
@@ -203,7 +257,9 @@ const digitOptions = [
               type="submit"
               variant="primary"
               label="確認三條線索"
-              :disabled="!active || clues.some((c) => !c.trim())"
+              :disabled="
+                !active || clues.some((c) => !c.trim()) || (s.themeTracking && themeMark === '')
+              "
             />
           </form>
         </template>
@@ -220,12 +276,14 @@ const digitOptions = [
       <UiPanel
         v-if="s.phase === 'guessing'"
         class="decrypto-action"
+        density="hud"
         :title="s.teams[s.turn].name + '通訊'"
       >
         <p class="decrypto-instruction">{{ phaseHint }}</p>
         <UiList
           ><UiListRow v-for="(clue, i) in s.clues[s.turn]" :key="i"
-            >線索 {{ i + 1 }} · {{ clue }}</UiListRow
+            >線索 {{ i + 1 }} · {{ clue }}
+            <UiBadge v-if="s.themeMarks?.[s.turn] === i">主題線索</UiBadge></UiListRow
           ></UiList
         >
         <form v-if="canGuess" class="decrypto-form" @submit.prevent="sendGuess">
@@ -252,6 +310,17 @@ const digitOptions = [
             />
             <p :id="decisiveHintId">每隊一場限用一次。猜中立即獲勝，猜錯就用掉機會。</p>
           </template>
+          <template v-if="s.challengeAvailable">
+            <UiCheckbox v-model="challenge" label="關鍵詞挑戰" :disabled="!active" />
+            <UiField
+              v-if="challenge"
+              v-model="challengeWord"
+              label="猜對方主題線索的秘密詞"
+              maxlength="40"
+              :disabled="!active"
+            />
+            <p>猜中標記線索的秘密詞與位置，獲得一枚截碼。每隊一場限用一次。</p>
+          </template>
           <p v-if="duplicateDigits" role="status">三個數字不能重複。</p>
           <UiButton
             type="submit"
@@ -261,9 +330,11 @@ const digitOptions = [
                 ? '鎖定解碼答案'
                 : decisive && s.decisiveAvailable
                   ? '鎖定決勝截碼'
-                  : '鎖定截碼答案'
+                  : challenge && s.challengeAvailable
+                    ? '鎖定關鍵詞挑戰'
+                    : '鎖定截碼答案'
             "
-            :disabled="!active || !validDigits"
+            :disabled="!active || !validDigits || (challenge && !challengeWord.trim())"
           />
         </form>
         <MediaFrameSurface v-if="s.myGuess"
@@ -277,6 +348,7 @@ const digitOptions = [
       <UiPanel
         v-if="s.phase === 'reveal' && latest"
         class="decrypto-action"
+        density="hud"
         :title="s.teams[latest.team].name + '揭曉'"
       >
         <MediaFrameSurface
@@ -290,6 +362,16 @@ const digitOptions = [
             ? `對手截碼 ${latest.intercept.join('－')} · ${latest.intercepted ? '截碼成功 +1' : '未截中'}`
             : '第一輪不截碼'
         }}</p>
+        <p v-if="latest.challenge">{{
+          latest.challengeHit
+            ? '關鍵詞挑戰成功 · ' +
+              latest.challengeKeyword +
+              (latest.intercepted ? '（同輪只計一枚）' : ' · 截碼 +1')
+            : '關鍵詞挑戰未中'
+        }}</p>
+        <p v-if="s.myChallengeGuess && latest.challenge && !latest.challengeHit"
+          >本隊猜測：{{ s.myChallengeGuess }}</p
+        >
         <p v-if="latest.decisive">對手的決勝截碼未猜中，已用掉機會。</p>
         <p>雙方都完成本輪才判定勝負。</p
         ><UiButton
@@ -300,7 +382,12 @@ const digitOptions = [
           @click="game?.act('next')"
         /><p v-else>等待房主繼續。</p>
       </UiPanel>
-      <UiPanel v-if="s.phase === 'tiebreak'" class="decrypto-action" title="平手決勝：猜對方關鍵詞">
+      <UiPanel
+        v-if="s.phase === 'tiebreak'"
+        class="decrypto-action"
+        density="hud"
+        title="平手決勝：猜對方關鍵詞"
+      >
         <p
           >淨分相同，各隊秘密猜四個詞，不計順序。相同詞只計一次；目前採完整詞比對（忽略空白、標點與大小寫），同義詞請用你認為的完整名稱。仍同分則共同獲勝。</p
         >
@@ -325,6 +412,7 @@ const digitOptions = [
       <UiPanel
         v-if="s.phase === 'finished'"
         class="decrypto-action"
+        density="hud"
         :tone="s.interrupted ? 'surface' : 'raised'"
         :title="
           s.interrupted
@@ -354,52 +442,60 @@ const digitOptions = [
         />
         <p v-else>等待房主或管理者返回等待室。</p>
       </UiPanel>
-      <UiPanel class="decrypto-history" title="公開線索筆記" density="compact"
-        ><UiTabs
-          v-model="noteTeam"
-          :items="
-            s.teams.map((t, i) => ({
-              id: String(i),
-              label: t.name + (i === s.myTeam ? '（本隊）' : '（對手）'),
-            }))
-          "
-          label="選擇隊伍的公開線索"
-          :panel-prefix="notesId"
-          :id-prefix="notesId + '-tab'"
-        /><div
-          :id="notesId + '-' + noteTeam"
-          role="tabpanel"
-          :aria-labelledby="notesId + '-tab-' + noteTeam"
-          tabindex="0"
-          class="decrypto-notes-body"
-          ><p v-if="!s.results.some((r) => r.team === Number(noteTeam))"
-            >還沒有公開線索。第一輪揭曉後，系統會依正確編號累積在這裡。</p
-          ><UiList v-else
-            ><UiListRow v-for="(entries, i) in s.history[Number(noteTeam)]" :key="i"
-              ><UiBadge counter>{{ i + 1 }} 號</UiBadge
-              ><span>{{ entries.join('、') || '尚無公開線索' }}</span></UiListRow
+      <UiButton
+        class="decrypto-history"
+        icon="book"
+        label="公開線索與通訊紀錄"
+        @click="notesDialog?.open()"
+      />
+      <UiDialog ref="notesDialog" title="公開筆記" wide>
+        <UiPanel title="公開線索筆記" density="compact"
+          ><UiTabs
+            v-model="noteTeam"
+            :items="
+              s.teams.map((t, i) => ({
+                id: String(i),
+                label: t.name + (i === s.myTeam ? '（本隊）' : '（對手）'),
+              }))
+            "
+            label="選擇隊伍的公開線索"
+            :panel-prefix="notesId"
+            :id-prefix="notesId + '-tab'"
+          /><div
+            :id="notesId + '-' + noteTeam"
+            role="tabpanel"
+            :aria-labelledby="notesId + '-tab-' + noteTeam"
+            tabindex="0"
+            class="decrypto-notes-body"
+            ><p v-if="!s.results.some((r) => r.team === Number(noteTeam))"
+              >還沒有公開線索。第一輪揭曉後，系統會依正確編號累積在這裡。</p
+            ><UiList v-else
+              ><UiListRow v-for="(entries, i) in s.history[Number(noteTeam)]" :key="i"
+                ><UiBadge counter>{{ i + 1 }} 號</UiBadge
+                ><span>{{ entries.join('、') || '尚無公開線索' }}</span></UiListRow
+              ></UiList
+            ></div
+          ></UiPanel
+        >
+        <details v-if="s.results.length" class="decrypto-review"
+          ><summary>已揭曉通訊紀錄（{{ s.results.length }}）</summary
+          ><UiList
+            ><UiListRow v-for="r in s.results" :key="r.round + ':' + r.team"
+              >第 {{ r.round }} 輪 {{ s.teams[r.team].name }} · {{ r.clues.join('／') }} →
+              {{ r.code.join('－') }} · {{ r.decoded ? '隊內猜中' : '溝通失誤' }} ·
+              {{
+                r.decisive
+                  ? r.intercepted
+                    ? '決勝截碼成功'
+                    : '決勝截碼未中'
+                  : r.intercepted
+                    ? '被截碼'
+                    : '未被截碼'
+              }}</UiListRow
             ></UiList
-          ></div
-        ></UiPanel
-      >
-      <details v-if="s.results.length" class="decrypto-review"
-        ><summary>已揭曉通訊紀錄（{{ s.results.length }}）</summary
-        ><UiList
-          ><UiListRow v-for="r in s.results" :key="r.round + ':' + r.team"
-            >第 {{ r.round }} 輪 {{ s.teams[r.team].name }} · {{ r.clues.join('／') }} →
-            {{ r.code.join('－') }} · {{ r.decoded ? '隊內猜中' : '溝通失誤' }} ·
-            {{
-              r.decisive
-                ? r.intercepted
-                  ? '決勝截碼成功'
-                  : '決勝截碼未中'
-                : r.intercepted
-                  ? '被截碼'
-                  : '未被截碼'
-            }}</UiListRow
-          ></UiList
-        ></details
-      >
+          ></details
+        >
+      </UiDialog>
     </template>
     <div class="decrypto-teams decrypto-scoreboards">
       <UiPanel
@@ -415,11 +511,11 @@ const digitOptions = [
               ? '（本隊）'
               : '（對手）')
         "
-        density="compact"
+        density="hud"
       >
         <div v-if="s.phase !== 'waiting'" class="decrypto-summary"
-          ><UiBadge tone="success">截碼成功 {{ team.interceptions }}／2</UiBadge
-          ><UiBadge tone="danger">溝通失誤 {{ team.failures }}／2</UiBadge></div
+          ><UiBadge tone="success">截碼 {{ team.interceptions }}／2</UiBadge
+          ><UiBadge tone="danger">失誤 {{ team.failures }}／2</UiBadge></div
         >
         <p class="decrypto-members">{{
           team.members

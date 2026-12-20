@@ -29,6 +29,7 @@ function returnToWaiting(room, actor) {
     for (const key of ['target', 'customPercent', 'includeAdult']) keep.add(key);
   if (room.type === 'quacks') keep.add('bookChoices');
   if (room.type === 'majority') keep.add('pairOrder');
+  if (room.type === 'decrypto') keep.add('themeTracking');
   const version = room.version || 0;
   const players = room.players
     .filter((player) => !player.kicked)

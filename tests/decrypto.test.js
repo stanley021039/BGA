@@ -26,6 +26,7 @@ function submitClues(r) {
   for (let t = 0; t < 2; t++)
     act(r, r.encryptors[t], 'clues', {
       clues: [0, 1, 2].map((i) => `線索組${r.round}隊${t}條${i}`),
+      ...(r.themeTracking ? { themeMark: 0 } : {}),
     });
 }
 const wrong = (c) => [c[1], c[0], c[2]];
@@ -367,4 +368,100 @@ test('a missed decisive interception spends only that team chance and keeps regu
   });
   guessTurn(r, { intercept: true });
   assert.equal(r.teams[1].interceptions, 1);
+});
+
+test('theme tracking is optional, flags stay sealed, and challenge scores once with regular interception', () => {
+  const r = make();
+  assert.throws(() => act(r, r.players[1].id, 'theme-tracking', { enabled: true }), {
+    code: 'HOST_ONLY',
+  });
+  act(r, r.host, 'theme-tracking', { enabled: true });
+  r.start();
+  assert.ok(r.theme);
+  assert.throws(() => act(r, r.host, 'theme-tracking', { enabled: false }), {
+    code: 'MATCH_STARTED',
+  });
+  const themes = [r.theme];
+  for (let i = 0; i < 2; i++) {
+    round(r);
+    assert.ok(!themes.includes(r.theme));
+    themes.push(r.theme);
+  }
+  assert.throws(() => act(r, r.encryptors[0], 'clues', { clues: ['測試甲', '測試乙', '測試丙'] }), {
+    code: 'INVALID_THEME_MARK',
+  });
+  act(r, r.encryptors[1], 'clues', { clues: ['密封甲', '密封乙', '密封丙'], themeMark: 2 });
+  assert.deepEqual(r.view(r.encryptors[0]).themeMarks, [null, null]);
+  assert.deepEqual(spectatorView(r).decryptoScene.themeMarks, [null, null]);
+  act(r, r.encryptors[0], 'clues', { clues: ['公開甲', '公開乙', '公開丙'], themeMark: 0 });
+  assert.deepEqual(r.view(r.decoders[1]).themeMarks, [0, null]);
+  const keyword = r.keywords[0][r.codes[0][0] - 1];
+  const defender = r.decoders[0],
+    attacker = r.decoders[1];
+  assert.equal(r.view(attacker).challengeAvailable, true);
+  assert.throws(
+    () =>
+      act(r, attacker, 'intercept', { digits: r.codes[0], challengeWord: keyword, decisive: true }),
+    { code: 'CHALLENGE_UNAVAILABLE' },
+  );
+  const locked = act(r, attacker, 'intercept', { digits: r.codes[0], challengeWord: keyword });
+  assert.equal(r.view(defender).myChallengeGuess, null);
+  assert.equal(r.view(attacker).myChallengeGuess, keyword);
+  assert.ok(!JSON.stringify(spectatorView(r)).includes(keyword));
+  r.act(attacker, 'intercept', locked);
+  act(r, defender, 'decode', { digits: r.codes[0] });
+  assert.equal(r.teams[1].interceptions, 1);
+  assert.equal(r.results.at(-1).challengeHit, true);
+  assert.equal(r.results.at(-1).challengeKeyword, keyword);
+  assert.equal(r.canKeywordChallenge(1), false);
+  act(r, r.host, 'next');
+  const wrongWord = '不可能命中的私人猜測';
+  act(r, r.decoders[0], 'intercept', { digits: wrong(r.codes[1]), challengeWord: wrongWord });
+  act(r, r.decoders[1], 'decode', { digits: r.codes[1] });
+  assert.equal(r.results.at(-1).challengeHit, false);
+  assert.equal(r.view(r.decoders[0]).myChallengeGuess, wrongWord);
+  assert.ok(!JSON.stringify(r.view(r.decoders[1])).includes(wrongWord));
+  assert.ok(!JSON.stringify(spectatorView(r)).includes(wrongWord));
+  assert.equal(r.canKeywordChallenge(0), false);
+});
+test('theme-track challenge can earn one interception even if the full three-digit code is wrong', () => {
+  const r = make();
+  act(r, r.host, 'theme-tracking', { enabled: true });
+  r.start();
+  round(r);
+  round(r);
+  submitClues(r);
+  const [a, b, c] = r.codes[0];
+  act(r, r.decoders[1], 'intercept', { digits: [a, c, b], challengeWord: r.keywords[0][a - 1] });
+  act(r, r.decoders[0], 'decode', { digits: r.codes[0] });
+  assert.equal(r.results.at(-1).intercepted, false);
+  assert.equal(r.results.at(-1).challengeHit, true);
+  assert.equal(r.teams[1].interceptions, 1);
+});
+
+test('theme tracking restores sealed challenge state and retains the selected mode on rematch', () => {
+  const r = make();
+  act(r, r.host, 'theme-tracking', { enabled: true });
+  r.start();
+  round(r);
+  round(r);
+  submitClues(r);
+  const attacker = r.decoders[1],
+    defender = r.decoders[0];
+  const word = r.keywords[0][r.codes[0][0] - 1];
+  const input = act(r, attacker, 'intercept', { digits: r.codes[0], challengeWord: word });
+  const saved = require('node:v8').deserialize(require('node:v8').serialize(captureRoom(r)));
+  const restored = restoreRoom(saved, (s) => new DecryptoRoom(s.code, s.name, (n) => 0)).room;
+  assert.deepEqual(restored.view(attacker), r.view(attacker));
+  assert.equal(restored.view(defender).myChallengeGuess, null);
+  assert.equal(restored.view(defender).theme, r.theme);
+  restored.act(attacker, 'intercept', input);
+  act(restored, defender, 'decode', { digits: restored.codes[0] });
+  assert.equal(restored.teams[1].interceptions, 1);
+  restored.kick(restored.host, restored.players[3].id);
+  assert.deepEqual(restored.view(restored.host).themeMarks, [null, null]);
+  returnToWaiting(restored, restored.host);
+  assert.equal(restored.view(restored.host).themeTracking, true);
+  assert.equal(restored.view(restored.host).theme, null);
+  assert.deepEqual(restored.view(restored.host).themeMarks, [null, null]);
 });

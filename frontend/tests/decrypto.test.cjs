@@ -6,6 +6,14 @@ const fs = require('node:fs'),
 const { window } = require('linkedom').parseHTML('<html><body></body></html>');
 for (const k of ['window', 'document', 'Document', 'Element', 'HTMLElement', 'SVGElement', 'Event'])
   global[k] = k === 'window' ? window : window[k];
+window.HTMLElement.prototype.focus = function () {};
+window.HTMLElement.prototype.showModal = function () {
+  this.open = true;
+};
+window.HTMLElement.prototype.close = function () {
+  this.open = false;
+  this.dispatchEvent(new window.Event('close'));
+};
 const vue = require('vue'),
   ts = require('typescript'),
   { parse, compileScript } = require('vue/compiler-sfc');
@@ -30,6 +38,8 @@ function load(file, overrides = {}, cache = new Map()) {
       setTimeout,
       clearTimeout,
       Intl,
+      document: window.document,
+      HTMLElement: window.HTMLElement,
       require: (id) =>
         id in overrides
           ? overrides[id]
@@ -299,6 +309,8 @@ test('word cards, phase steps and keyboard-readable team notes keep unrevealed c
     assert.equal(f.host.querySelectorAll('.decrypto-word-card').length, 4);
     assert.equal(f.host.querySelectorAll('.decrypto-flow li').length, 4);
     assert.equal(f.host.querySelectorAll('[aria-current="step"]').length, 1);
+    f.host.querySelector('.decrypto-history').click();
+    await vue.nextTick();
     assert.match(f.host.querySelector('[role="tabpanel"]').textContent, /還沒有公開線索/);
     const tabs = f.host.querySelectorAll('[role="tab"]');
     assert.equal(tabs.length, 2);

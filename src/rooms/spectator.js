@@ -238,8 +238,13 @@ function spectatorView(room, gameAudio) {
           })),
           keywords: done && !room.interrupted ? room.keywords : [[], []],
           clues: room.clues.map((clues, team) =>
-            room.phase !== 'clues' && (team <= room.turn || done) ? clues : null,
+            !room.interrupted && room.phase !== 'clues' && (team <= room.turn || done)
+              ? clues
+              : null,
           ),
+          themeTracking: room.themeTracking,
+          theme: room.theme,
+          themeMarks: room.visibleThemeMarks(null),
           clueReady: room.clues.map(Boolean),
           history: [0, 1].map((team) =>
             [1, 2, 3, 4].map((digit) =>
@@ -263,7 +268,7 @@ function spectatorView(room, gameAudio) {
           `截碼成功 ${team.interceptions}／2 · 溝通失誤 ${team.failures}／2`,
         ]);
       }
-      if (room.phase !== 'clues')
+      if (!room.interrupted && room.phase !== 'clues')
         for (const [t, clues] of room.clues.entries())
           if (t <= room.turn && clues) section((t === 0 ? '白隊' : '黑隊') + '公開線索', clues);
       for (const r of room.results)
