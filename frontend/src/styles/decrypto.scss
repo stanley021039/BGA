@@ -8,6 +8,15 @@
   gap: var(--stitch-gap-section);
   min-width: 0;
   width: 100%;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.decrypto-scene > *,
+.decrypto-keyword-group,
+.decrypto-form > *,
+.decrypto-digits > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .decrypto-teams {
   display: grid;
@@ -28,10 +37,10 @@
   gap: var(--stitch-space-8);
   min-width: 0;
 }
-@container decrypto (min-width: 56rem) {
+@container decrypto (min-width: 36rem) {
   .decrypto-scene:not([data-phase='waiting']) {
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    grid-template-areas: 'summary summary' 'flow flow' 'secret action' 'teams action' 'history action' 'review review';
+    grid-template-areas: 'summary summary' 'flow flow' 'secret action' 'teams action' 'history action';
     align-items: start;
   }
   .decrypto-scene > .decrypto-summary {
@@ -81,7 +90,7 @@
 .decrypto-instruction {
   min-height: 2.75rem;
 }
-.decrypto-word-card {
+:root body .decrypto-word-card.ui-panel {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -100,10 +109,11 @@
 .decrypto-notes-body {
   min-height: 10rem;
   max-height: 20rem;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overflow-wrap: anywhere;
 }
-.decrypto-code-card {
+:root body .decrypto-code-card.ui-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -120,7 +130,7 @@
 }
 .decrypto-digits {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
   gap: var(--stitch-space-16);
 }
 .decrypto-code {
@@ -130,7 +140,8 @@
 }
 .decrypto-review {
   max-height: 20rem;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   overflow-wrap: anywhere;
 }
 .decrypto-scene .ui-stitch-list-row {
@@ -145,5 +156,109 @@
 @container decrypto (min-width: 42rem) {
   .decrypto-flow {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1181px) and (max-width: 1920px) and (min-height: 640px) and (pointer: fine) {
+  // The desktop shell reserves 12px beside the stage. Let the grid use that
+  // space so the viewport-aligned side panels no longer extend outside it.
+  .vue-game-workspace.vue-room-shell.has-room-space[data-room-kind='decrypto'] > .vue-game-grid {
+    margin-inline: calc(-1 * var(--room-shell-inline-padding));
+  }
+}
+
+// A room owns one viewport. The waiting room uses the same fixed-height
+// settings/start composition as the other board games. In unusually short
+// viewports or with long text, the content itself can still scroll.
+@media (min-width: 1181px) and (min-height: 640px) and (pointer: fine) {
+  :root body[data-visual-theme].vue-decrypto-document:has(.vue-room-shell) {
+    .vue-game-document {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      block-size: 100dvh;
+      padding-block-end: var(--stitch-space-8);
+    }
+    :is(#decrypto-app, .vue-game-workspace, .vue-game-grid) {
+      min-block-size: 0;
+    }
+    .vue-game-workspace {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      gap: var(--stitch-space-12);
+    }
+    .vue-game-grid {
+      flex: 1 1 0;
+      min-block-size: 0;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .vue-game-main {
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .decrypto-scene {
+      gap: var(--stitch-space-12);
+      align-content: start;
+    }
+    .decrypto-summary,
+    .decrypto-instruction,
+    .decrypto-notes-body {
+      min-block-size: 0;
+    }
+    .decrypto-form {
+      gap: var(--stitch-space-12);
+    }
+    .decrypto-keyword-group {
+      gap: var(--stitch-space-8);
+    }
+    .decrypto-word-card {
+      min-block-size: 0;
+    }
+    .decrypto-notes-body {
+      max-block-size: 9rem;
+    }
+    .decrypto-teams {
+      gap: var(--stitch-space-8);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .decrypto-clue-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+      gap: var(--stitch-space-12);
+    }
+    .vue-room-waiting-template[data-waiting-game='decrypto']:not(.is-flow) {
+      grid-template-rows: minmax(120px, min(18dvh, 220px)) minmax(0, 1fr);
+      .vue-waiting-hero {
+        grid-template-rows: minmax(0, 1fr);
+        padding: var(--stitch-space-12);
+        gap: var(--stitch-space-16);
+      }
+      .vue-waiting-art {
+        grid-template-rows: minmax(0, 1fr);
+      }
+      .vue-waiting-art > img {
+        min-block-size: 0;
+        min-inline-size: 0;
+        inline-size: auto;
+        max-inline-size: 100%;
+        block-size: 100%;
+        max-block-size: 100%;
+      }
+      .vue-waiting-hero-copy {
+        gap: var(--stitch-space-8);
+      }
+    }
+    .decrypto-scene[data-phase='waiting'] {
+      gap: var(--stitch-space-8);
+    }
+    .decrypto-summary .ui-stitch-badge {
+      max-inline-size: 100%;
+    }
+  }
+}
+
+@container decrypto (min-width: 52rem) {
+  .decrypto-scene:not([data-phase='waiting']) {
+    grid-template-areas: 'summary flow' 'secret action' 'teams action' 'history action';
   }
 }

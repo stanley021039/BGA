@@ -41,7 +41,8 @@
 
 @media (min-width: 1181px) and (min-height: 640px) and (pointer: fine) {
   :root body[data-visual-theme] :is(.vue-game-document, .vue-draw-document):has(.vue-room-shell) {
-    padding-inline: 12px;
+    --room-shell-inline-padding: 12px;
+    padding-inline: var(--room-shell-inline-padding);
   }
 
   :root

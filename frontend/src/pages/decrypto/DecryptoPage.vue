@@ -54,12 +54,12 @@ const canStart = computed(
     :setup="!s || ['waiting', 'finished'].includes(s.phase)"
     :can-start="canStart"
     :show-metrics="false"
+    :phase-row="false"
     @start="room.command('start', {})"
   >
     <RoomWaitingTemplate
       v-if="s?.phase === 'waiting'"
       type="decrypto"
-      flow
       title="截碼戰"
       description="讓隊友聽懂線索，同時避免對手截走密碼。"
       notice="房間聊天全桌可見，請用各隊自己的討論方式保護秘密。"

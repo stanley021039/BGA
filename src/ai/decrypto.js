@@ -101,7 +101,7 @@ module.exports = {
           value += ['', '的聯想', '的情境'][i];
         return value;
       });
-      return op('clues', { clues });
+      return op('clues', { clues, ...(s.themeTracking ? { themeMark: 0 } : {}) });
     }
     if (s.phase === 'guessing' && s.decoders[t] === player.id) {
       const action = t === s.turn ? 'decode' : 'intercept';

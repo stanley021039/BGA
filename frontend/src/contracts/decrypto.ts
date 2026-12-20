@@ -17,6 +17,11 @@ export interface DecryptoResult {
   decoded: boolean;
   intercepted: boolean;
   decisive?: boolean;
+  theme?: string;
+  themeMark?: number;
+  challenge?: boolean;
+  challengeHit?: boolean;
+  challengeKeyword?: string;
 }
 export interface DecryptoSnapshot extends RoomSnapshot {
   type: 'decrypto';
@@ -35,6 +40,11 @@ export interface DecryptoSnapshot extends RoomSnapshot {
   history: string[][][];
   guessReady: { decode: boolean; intercept: boolean };
   decisiveAvailable?: boolean;
+  themeTracking?: boolean;
+  theme?: string | null;
+  themeMarks?: (number | null)[];
+  challengeAvailable?: boolean;
+  myChallengeGuess?: string | null;
   myGuess: number[] | null;
   tieReady: boolean[];
   results: DecryptoResult[];
@@ -90,6 +100,14 @@ export function readDecryptoSnapshot(value: unknown): DecryptoSnapshot {
     typeof g.decode !== 'boolean' ||
     typeof g.intercept !== 'boolean' ||
     (s.decisiveAvailable !== undefined && typeof s.decisiveAvailable !== 'boolean') ||
+    (s.themeTracking !== undefined && typeof s.themeTracking !== 'boolean') ||
+    (s.theme !== undefined && s.theme !== null && typeof s.theme !== 'string') ||
+    (s.themeMarks !== undefined &&
+      (!list(s.themeMarks, 2) || !s.themeMarks.every((mark) => mark === null || int(mark, 2)))) ||
+    (s.challengeAvailable !== undefined && typeof s.challengeAvailable !== 'boolean') ||
+    (s.myChallengeGuess !== undefined &&
+      s.myChallengeGuess !== null &&
+      typeof s.myChallengeGuess !== 'string') ||
     !(s.myGuess === null || validCode(s.myGuess)) ||
     !list(s.history, 2) ||
     !s.history.every((t) => list(t, 4) && t.every(strings)) ||
@@ -107,7 +125,13 @@ export function readDecryptoSnapshot(value: unknown): DecryptoSnapshot {
         (r.intercept === null || validCode(r.intercept)) &&
         typeof r.decoded === 'boolean' &&
         typeof r.intercepted === 'boolean' &&
-        (r.decisive === undefined || typeof r.decisive === 'boolean')
+        (r.decisive === undefined || typeof r.decisive === 'boolean') &&
+        (r.theme === undefined || typeof r.theme === 'string') &&
+        (r.themeMark === undefined || int(r.themeMark, 2)) &&
+        (r.challenge === undefined || typeof r.challenge === 'boolean') &&
+        (r.challengeHit === undefined || typeof r.challengeHit === 'boolean') &&
+        (r.challengeKeyword === undefined ||
+          (r.challengeHit === true && typeof r.challengeKeyword === 'string'))
       );
     }) ||
     typeof s.interrupted !== 'boolean'
