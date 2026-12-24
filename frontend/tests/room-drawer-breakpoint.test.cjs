@@ -72,6 +72,7 @@ test('resizing a wide room closes both drawers without blocking play, while expl
           };
         if (id.endsWith('.vue')) return { default: { render: () => null } };
         if (id.endsWith('.scss')) return {};
+        if (id.endsWith('composables/scene-body')) return { useSceneBody() {} };
         throw Error('Unexpected import ' + id);
       },
     },

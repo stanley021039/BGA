@@ -149,6 +149,13 @@
   },
   "attackCooldownMs": 1200,
   "maximumAreaTargets": 32,
+  "extraHit": {
+    "effects": ["quicksand_trap", "venom_thorn"],
+    "chance": 0.15,
+    "delayMs": 300,
+    "weight": 0.5,
+    "phase": "extra"
+  },
   "chains": {
     "immobilizeChance": 0.2,
     "immobilizeMs": 1000,

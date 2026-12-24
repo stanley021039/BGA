@@ -198,8 +198,9 @@ function createAttackTimeline(combat, afterAdvance = () => {}, wallsFor = () => 
       : rules.maximumAreaTargets;
     event.hits = [];
     const phases = [...timing[effect]];
-    if (['quicksand_trap', 'venom_thorn'].includes(effect) && combat.rollChance(0.15))
-      phases.push([phases.at(-1)[0] + 300, 0.5, 'extra']);
+    const extra = rules.extraHit;
+    if (extra.effects.includes(effect) && combat.rollChance(extra.chance))
+      phases.push([phases.at(-1)[0] + extra.delayMs, extra.weight, extra.phase]);
     for (const [delay, weight, phase] of phases) {
       const radius =
         effect === 'susanoo'

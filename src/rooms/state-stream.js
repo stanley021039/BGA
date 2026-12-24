@@ -35,6 +35,8 @@ function createStateStream({
   roomLimit = 64,
   userLimit = 3,
   minGapMs = 0,
+  stallMs = 10000,
+  backlogBytes = 1024 * 1024,
   diffView,
 }) {
   const rooms = new Map(),
@@ -46,17 +48,38 @@ function createStateStream({
   function write(entry, text) {
     if (entry.closed) return false;
     try {
-      // A client that cannot keep up reconnects and receives a fresh view.
-      if (entry.res.write(text)) return true;
+      // `false` only means the buffer passed its high-water mark. One busy scene
+      // view (24 KB) does that on a healthy connection (#496), so wait for drain.
+      if (!entry.res.write(text) && !entry.blockedAt) {
+        entry.blockedAt = Date.now();
+        entry.res.once('drain', () => {
+          entry.blockedAt = 0;
+          if (entry.waiting && !entry.closed) send(entry);
+        });
+      }
+      if (!stalled(entry)) return true;
     } catch {
       /* The connection is already gone. */
     }
     entry.close();
     return false;
   }
+  // A client that cannot keep up reconnects and receives a fresh view.
+  function stalled(entry) {
+    return (
+      !!entry.blockedAt &&
+      (Date.now() - entry.blockedAt >= stallMs || entry.res.writableLength > backlogBytes)
+    );
+  }
   function send(entry) {
     if (!valid(entry)) return entry.close();
     if (!project) return;
+    // Never queue views behind an unread one; the newest is sent after drain.
+    entry.waiting = !!entry.blockedAt;
+    if (entry.waiting) {
+      if (stalled(entry)) entry.close();
+      return;
+    }
     // A busy channel can change faster than anyone needs to see: within the gap
     // the view is not even built, and the next sweep sends what waited.
     const gap = typeof minGapMs === 'function' ? minGapMs(entry) : minGapMs;
@@ -191,6 +214,8 @@ function createStateStream({
       baseline: null,
       fullAt: 0,
       sentAt: 0,
+      blockedAt: 0,
+      waiting: false,
       closed: false,
       close() {
         if (entry.closed) return;

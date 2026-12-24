@@ -878,6 +878,43 @@ test('authoritative area hits survive the Vue contract and reject malformed vict
   crowd.attacks[0].hits.push({ ...crowd.attacks[0].hits[0], toId: 'overflow' });
   assert.throws(() => read(crowd));
 });
+test('every ordinary attack stays readable through its whole life, with and without lucky rolls', () => {
+  const { createLobby } = require('../../src/rooms/lobby');
+  const { fitsSlot } = require('../../src/rooms/scene-energy');
+  const read = loader()(path.join(__dirname, '../src/contracts/lobby.ts')).readLobbySnapshot;
+  const phases = new Map();
+  for (const { id: effect } of require('../../public/shared/attack-effects.json')) {
+    if (!fitsSlot('q', effect)) continue;
+    for (const roll of [0.01, 0.5]) {
+      let now = 1000;
+      const lobby = createLobby(
+        () => now,
+        undefined,
+        () => roll,
+      );
+      const users = ['a', 'b', 'c'].map((id) => ({ id, display_name: id }));
+      users.forEach((user, index) => lobby.move(user, { x: 30 + index * 6, y: 50 }));
+      now += 10000;
+      users.forEach((user) => lobby.view(user));
+      lobby.attack(users[0], {
+        slot: 'q',
+        effect,
+        aspectRatio: 1,
+        requestId: 'readable-attack-001',
+      });
+      for (let step = 0; step <= 45; step++) {
+        const view = { ...lobby.view(users[1]), serverNow: now };
+        assert.doesNotThrow(() => read(view), effect + ' at ' + step * 100 + 'ms, roll ' + roll);
+        for (const event of view.attacks)
+          for (const hit of event.hits || [])
+            phases.set(effect, (phases.get(effect) || new Set()).add(hit.phase));
+        now += 100;
+      }
+    }
+  }
+  for (const effect of ['quicksand_trap', 'venom_thorn', 'venom_thorn_alt'])
+    assert.ok(phases.get(effect)?.has('extra'), effect + ' must exercise its extra hit');
+});
 test('three-ray geometry and the owning combat status survive the contract, while malformed fields are rejected', () => {
   const { createLobby } = require('../../src/rooms/lobby');
   let now = 1000;

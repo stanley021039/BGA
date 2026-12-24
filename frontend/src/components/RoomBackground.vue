@@ -6,6 +6,7 @@ import { entranceEffect } from '../services/entrance-effects';
 import ReactionPicker from './ReactionPicker.vue';
 import UiMoveMarker from './UiMoveMarker.vue';
 import { useRoomStore } from '../stores/room';
+import { useSceneBody } from '../composables/scene-body';
 import { record } from '../services/validation';
 import { readLobbySnapshot } from '../contracts/lobby';
 import LobbyVisitor from '../pages/lobby/LobbyVisitor.vue';
@@ -20,6 +21,7 @@ import SceneEdgeControls from './SceneEdgeControls.vue';
 import { sceneDirections, useSceneControls } from '../services/scene-controls';
 import type { Passage, Point, SceneEdge } from '../engines/scene-path.js';
 const props = defineProps<{ connected: boolean; focused: boolean; inert?: boolean }>();
+useSceneBody(() => ({ sceneMounted: '', roomBackground: '' }));
 const room = useRoomStore(),
   stage = ref<HTMLElement | null>(null),
   error = ref(''),

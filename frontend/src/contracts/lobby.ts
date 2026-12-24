@@ -385,6 +385,15 @@ function readMines(value: unknown): SceneMine[] {
     ];
   });
 }
+// Some attacks may roll one more hit after their regular schedule. The scene must
+// accept it, otherwise a single lucky roll rejects the whole lobby view (#496).
+function attackStages(kind: string): (string | number)[][] {
+  const stages: (string | number)[][] = attackTiming[kind as keyof typeof attackTiming] || [];
+  const { effects, delayMs, weight, phase } = combatRules.extraHit;
+  return effects.includes(kind) && stages.length
+    ? [...stages, [Number(stages.at(-1)![0]) + delayMs, weight, phase]]
+    : stages;
+}
 export function readLobbySnapshot(value: unknown): LobbySnapshot {
   const row = record(value);
   if (!text(row.selfId) || !finite(row.serverNow)) throw Error('大廳身分資料格式不正確。');
@@ -897,7 +906,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
             : {}),
           ...(a.hits !== undefined
             ? (() => {
-                const stages = attackTiming[kind as keyof typeof attackTiming] || [];
+                const stages = attackStages(kind);
                 if (
                   !Array.isArray(a.hits) ||
                   a.hits.length > Math.min(160, Math.max(1, stages.length) * 32)
@@ -931,9 +940,7 @@ export function readLobbySnapshot(value: unknown): LobbySnapshot {
                       hit.phase !== 'reflection' ||
                       !attackEffects.some((effect) => effect.id === reflectedEffect) ||
                       !isReflectableAttack(reflectedEffect) ||
-                      !attackTiming[reflectedKind as keyof typeof attackTiming]?.some(
-                        (stage) => stage[2] === reflectedPhase,
-                      ))
+                      !attackStages(reflectedKind).some((stage) => stage[2] === reflectedPhase))
                   )
                     throw Error('反彈招式資料格式不正確。');
                   if (

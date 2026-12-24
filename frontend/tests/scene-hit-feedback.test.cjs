@@ -367,3 +367,26 @@ test('many distinct hit actors share the six-pose and six-burst budget', (t) => 
   c.destroy();
   assert.equal(c.size().bursts, 0);
 });
+
+test('one batch reads every position before inserting any burst', (t) => {
+  const f = fixture(t);
+  const order = [];
+  const proto = f.window.HTMLElement.prototype;
+  const read = proto.getBoundingClientRect;
+  proto.getBoundingClientRect = function () {
+    order.push('read');
+    return read.call(this);
+  };
+  const append = proto.appendChild;
+  proto.appendChild = function (node) {
+    if (node.className === 'scene-hit-burst') order.push('write');
+    return append.call(this, node);
+  };
+  f.controller.update(snapshot(1000));
+  const hit = (toId) => ({ toId, toX: 50, toY: 50, damage: 20, phase: 'hit1', delayMs: 0 });
+  f.controller.update(
+    snapshot(1200, [event(1200, { hits: [hit('target'), hit('other'), hit('self')] })]),
+  );
+  assert.equal(order.filter((step) => step === 'write').length, 3);
+  assert.ok(order.lastIndexOf('read') < order.indexOf('write'), order.join(' '));
+});
