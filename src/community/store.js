@@ -42,7 +42,8 @@ class CommunityStore {
   }
   banBluff(id, audit) {
     const { QUESTIONS } = require('../games/bluff-catalog');
-    if (!QUESTIONS.some((q) => q.id === id)) throw Error('未知瞎掰題目');
+    const pictures = require('../games/bluff-picture-catalog.json');
+    if (![...QUESTIONS, ...pictures].some((q) => q.id === id)) throw Error('未知瞎掰題目');
     if (this.bluffBanned(id)) return;
     const previous = this.data.bluffBans;
     this.data.bluffBans = { ...previous, [id]: { at: new Date().toISOString(), ...audit } };

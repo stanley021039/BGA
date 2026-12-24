@@ -21,6 +21,11 @@ const TOURNAMENT_ART = Object.fromEntries([
     'assets/majority-tournament/20261018/' + id + '.svg',
   ]),
 ]);
+const BLUFF_PICTURE_ASSETS = Object.fromEntries(
+  require('./games/bluff-picture-catalog.json').flatMap((q) =>
+    Object.values(q.image).map((url) => [url, url.slice(1)]),
+  ),
+);
 const FREEHAND_ASSETS = Object.freeze({
   ...CRUEL_ASSETS,
   '/assets/quacks/fortune-back.svg': 'assets/quacks/fortune-back.svg',
@@ -3573,6 +3578,7 @@ function initializeApp(config, dataLock, acquired) {
         return sendImage(req, res, url, image, url.searchParams.get('v') === image.version);
       }
       const files = {
+        ...BLUFF_PICTURE_ASSETS,
         '/assets/arena/pickup-health.svg': 'assets/arena/pickup-health.svg',
         '/assets/arena/pickup-speed.svg': 'assets/arena/pickup-speed.svg',
         '/assets/arena/pickup-shield.svg': 'assets/arena/pickup-shield.svg',

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { bluffRoles, type BluffSnapshot } from '../../contracts/bluff';
 import UiButton from '../../components/UiButton.vue';
+import BluffPicture from './BluffPicture.vue';
 const props = defineProps<{ state: BluffSnapshot; modelValue: string; disabled: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string]; ban: [id: string] }>();
 const result = computed(
@@ -24,7 +25,9 @@ const result = computed(
     ><p v-if="!result">正在讀取已完成回合。</p
     ><article v-else class="vue-bluff-result"
       ><h3>{{ result.round }}. {{ result.title }}（{{ result.level }} 級）</h3
-      ><p>{{ result.answer }}</p
+      ><BluffPicture v-if="result.image" :image="result.image" :description="result.title" /><p
+        v-if="!result.image || result.answer !== result.title"
+        >{{ result.answer }}</p
       ><p
         >想想：{{ result.thinkerName }} · 選擇：{{ result.selectedName }} · 老實人：{{
           result.honestName
@@ -52,6 +55,17 @@ const result = computed(
         ></ul
       ><a :href="result.source.url" target="_blank" rel="noopener noreferrer"
         >查證來源：{{ result.source.title }}</a
+      ><div v-if="result.imageCredit" class="vue-bluff-picture-credit"
+        ><a :href="result.imageCredit.url" target="_blank" rel="noopener noreferrer"
+          >圖片：{{ result.imageCredit.artist }}</a
+        ><a
+          v-if="result.imageCredit.licenseUrl"
+          :href="result.imageCredit.licenseUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ result.imageCredit.license }}</a
+        ><span v-else>{{ result.imageCredit.license }}</span
+        ><span>已縮放及轉 WebP</span></div
       ><div v-if="result.ban" class="vue-bluff-ban"
         ><p>禁題票數 {{ result.ban.votes }}／{{ result.ban.required }}（本輪真人過半數）</p
         ><UiButton
@@ -64,3 +78,12 @@ const result = computed(
           @click="emit('ban', result.resultId)" /></div></article
   ></section>
 </template>
+
+<style scoped>
+.vue-bluff-picture-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--stitch-space-8);
+}
+</style>

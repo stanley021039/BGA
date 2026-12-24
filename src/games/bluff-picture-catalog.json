@@ -1,0 +1,2858 @@
+[
+  {
+    "id": "bp01",
+    "title": "圖片題",
+    "pictureTitle": "拉斯科洞穴岩畫",
+    "level": 2,
+    "category": "壁畫",
+    "answer": "拉斯科洞穴岩畫",
+    "explanation": {
+      "example": "畫師利用岩壁的天然曲面讓動物輪廓更有立體感。",
+      "clarification": "畫作的確切用途仍有不同學說。",
+      "detail": "法國舊石器時代的洞穴藝術，畫有野牛、馬與鹿等動物。"
+    },
+    "source": {
+      "title": "Lascaux",
+      "url": "https://en.wikipedia.org/wiki/Lascaux"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp01-small.webp",
+      "medium": "/assets/bluff-pictures/bp01-medium.webp",
+      "large": "/assets/bluff-pictures/bp01-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Prof saxx (original uploader); EU",
+      "url": "https://commons.wikimedia.org/wiki/File:Lascaux_painting.jpg"
+    }
+  },
+  {
+    "id": "bp02",
+    "title": "圖片題",
+    "pictureTitle": "納巴蒙獵鳥圖",
+    "level": 2,
+    "category": "壁畫",
+    "answer": "納巴蒙獵鳥圖",
+    "explanation": {
+      "example": "畫中有貓協助捕捉飛鳥。",
+      "clarification": "它是墓葬藝術，並非狩獵教學圖。",
+      "detail": "古埃及第十八王朝墓室彩繪，描繪墓主在紙莎草濕地捕鳥。"
+    },
+    "source": {
+      "title": "Nebamun",
+      "url": "https://en.wikipedia.org/wiki/Nebamun"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp02-small.webp",
+      "medium": "/assets/bluff-pictures/bp02-medium.webp",
+      "large": "/assets/bluff-pictures/bp02-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "anonymous",
+      "url": "https://commons.wikimedia.org/wiki/File:Tomb_of_Nebamun.jpg"
+    }
+  },
+  {
+    "id": "bp03",
+    "title": "圖片題",
+    "pictureTitle": "敦煌西魏飛天",
+    "level": 2,
+    "category": "壁畫",
+    "answer": "敦煌西魏飛天",
+    "explanation": {
+      "example": "飛天常見於佛教藝術。",
+      "clarification": "畫中人物的飛翔不依靠翅膀。",
+      "detail": "莫高窟第285窟的飛天形象，以飄帶與姿態表現凌空飛行。"
+    },
+    "source": {
+      "title": "Mogao Caves",
+      "url": "https://en.wikipedia.org/wiki/Mogao_Caves"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp03-small.webp",
+      "medium": "/assets/bluff-pictures/bp03-medium.webp",
+      "large": "/assets/bluff-pictures/bp03-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unknown author",
+      "url": "https://commons.wikimedia.org/wiki/File:Dunhuang_mural_flying_apsarasa.jpg"
+    }
+  },
+  {
+    "id": "bp04",
+    "title": "圖片題",
+    "pictureTitle": "波南帕克瑪雅壁畫",
+    "level": 3,
+    "category": "壁畫",
+    "answer": "波南帕克瑪雅壁畫",
+    "explanation": {
+      "example": "第三室的圖像與慶典活動有關。",
+      "clarification": "這是瑪雅文明的作品，不是阿茲特克祭祀圖。",
+      "detail": "墨西哥境內瑪雅遺址的彩色壁畫，記錄貴族、儀式與軍事活動。"
+    },
+    "source": {
+      "title": "Bonampak",
+      "url": "https://en.wikipedia.org/wiki/Bonampak"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp04-small.webp",
+      "medium": "/assets/bluff-pictures/bp04-medium.webp",
+      "large": "/assets/bluff-pictures/bp04-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Jami Dwyer",
+      "url": "https://commons.wikimedia.org/wiki/File:Bonampakmural3.jpg"
+    }
+  },
+  {
+    "id": "bp05",
+    "title": "圖片題",
+    "pictureTitle": "龐貝秘儀別墅壁畫",
+    "level": 3,
+    "category": "壁畫",
+    "answer": "龐貝秘儀別墅壁畫",
+    "explanation": {
+      "example": "人物接近真人比例。",
+      "clarification": "具體儀式含義仍見不同解釋。",
+      "detail": "羅馬時代別墅的大型紅底人物壁畫，常被解讀為酒神崇拜相關的入會儀式。"
+    },
+    "source": {
+      "title": "Villa of the Mysteries",
+      "url": "https://en.wikipedia.org/wiki/Villa_of_the_Mysteries"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp05-small.webp",
+      "medium": "/assets/bluff-pictures/bp05-medium.webp",
+      "large": "/assets/bluff-pictures/bp05-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Lord Pheasant at English Wikipedia",
+      "url": "https://commons.wikimedia.org/wiki/File:Roman_fresco_Villa_dei_Misteri_Pompeii_011.jpg"
+    }
+  },
+  {
+    "id": "bp06",
+    "title": "圖片題",
+    "pictureTitle": "死亡之舞",
+    "level": 3,
+    "category": "壁畫",
+    "answer": "死亡之舞",
+    "explanation": {
+      "example": "畫中不同身分的人都面對同樣的命運。",
+      "clarification": "這是一種中世紀宗教與寓意藝術題材。",
+      "detail": "斯洛維尼亞聖三一教堂的十五世紀壁畫，描繪骷髏引領各階層人物走向死亡。"
+    },
+    "source": {
+      "title": "Danse Macabre",
+      "url": "https://en.wikipedia.org/wiki/Danse_Macabre"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp06-small.webp",
+      "medium": "/assets/bluff-pictures/bp06-medium.webp",
+      "large": "/assets/bluff-pictures/bp06-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "license": "CC BY-SA 2.0",
+      "artist": "János Korom Dr. from Wien, Austria",
+      "url": "https://commons.wikimedia.org/wiki/File:Dance_of_Death_-_Hrastovlje_fresco.jpg"
+    }
+  },
+  {
+    "id": "bp07",
+    "title": "圖片題",
+    "pictureTitle": "錫吉里耶壁畫",
+    "level": 3,
+    "category": "壁畫",
+    "answer": "錫吉里耶壁畫",
+    "explanation": {
+      "example": "畫中人物常被稱作天女，但身分解讀不一。",
+      "clarification": "並非敦煌石窟的畫作。",
+      "detail": "斯里蘭卡獅子岩古代宮堡岩壁的女性形象，色彩與姿態精緻。"
+    },
+    "source": {
+      "title": "Sigiriya",
+      "url": "https://en.wikipedia.org/wiki/Sigiriya"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp07-small.webp",
+      "medium": "/assets/bluff-pictures/bp07-medium.webp",
+      "large": "/assets/bluff-pictures/bp07-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Prof Ranga Sai",
+      "url": "https://commons.wikimedia.org/wiki/File:Frescoes_at_Sigiriya_SriLanka_3.jpg"
+    }
+  },
+  {
+    "id": "bp08",
+    "title": "圖片題",
+    "pictureTitle": "阿旃陀持蓮菩薩",
+    "level": 3,
+    "category": "壁畫",
+    "answer": "阿旃陀持蓮菩薩",
+    "explanation": {
+      "example": "蓮花是辨識人物的重要圖像特徵。",
+      "clarification": "畫作位於印度岩鑿洞窟。",
+      "detail": "印度阿旃陀第一窟的佛教壁畫，描繪手持蓮花的菩薩。"
+    },
+    "source": {
+      "title": "Ajanta Caves",
+      "url": "https://en.wikipedia.org/wiki/Ajanta_Caves"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp08-small.webp",
+      "medium": "/assets/bluff-pictures/bp08-medium.webp",
+      "large": "/assets/bluff-pictures/bp08-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unknown author",
+      "url": "https://commons.wikimedia.org/wiki/File:Bodhisattva_Padmapani,_cave_1,_Ajanta,_India.jpg"
+    }
+  },
+  {
+    "id": "bp09",
+    "title": "圖片題",
+    "pictureTitle": "伏尼契手稿",
+    "level": 3,
+    "category": "文學",
+    "answer": "伏尼契手稿",
+    "explanation": {
+      "example": "許多圖像與現實植物難以直接對應。",
+      "clarification": "未知文字的確切意義目前仍未達共識。",
+      "detail": "一部以尚未確定解讀方式的文字寫成的十五世紀手稿，含植物等插畫。"
+    },
+    "source": {
+      "title": "Voynich manuscript",
+      "url": "https://en.wikipedia.org/wiki/Voynich_manuscript"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp09-small.webp",
+      "medium": "/assets/bluff-pictures/bp09-medium.webp",
+      "large": "/assets/bluff-pictures/bp09-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unknown author",
+      "url": "https://commons.wikimedia.org/wiki/File:Voynich_Manuscript_(32).jpg"
+    }
+  },
+  {
+    "id": "bp10",
+    "title": "圖片題",
+    "pictureTitle": "凱爾經",
+    "level": 2,
+    "category": "文學",
+    "answer": "凱爾經",
+    "explanation": {
+      "example": "此頁為基督端坐的圖像。",
+      "clarification": "它是手抄的宗教文本。",
+      "detail": "中世紀愛爾蘭傳統的拉丁文福音書手稿，以繁複裝飾與彩色插圖聞名。"
+    },
+    "source": {
+      "title": "Book of Kells",
+      "url": "https://en.wikipedia.org/wiki/Book_of_Kells"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp10-small.webp",
+      "medium": "/assets/bluff-pictures/bp10-medium.webp",
+      "large": "/assets/bluff-pictures/bp10-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unattributed",
+      "url": "https://commons.wikimedia.org/wiki/File:KellsFol032vChristEnthroned.jpg"
+    }
+  },
+  {
+    "id": "bp11",
+    "title": "圖片題",
+    "pictureTitle": "源氏物語繪卷",
+    "level": 2,
+    "category": "文學",
+    "answer": "源氏物語繪卷",
+    "explanation": {
+      "example": "畫面常採移除屋頂的視角呈現室內。",
+      "clarification": "繪卷是小說的圖像化表現。",
+      "detail": "日本平安時代末期以《源氏物語》為題材的繪卷，將宮廷故事化為圖像。"
+    },
+    "source": {
+      "title": "Genji Monogatari Emaki",
+      "url": "https://en.wikipedia.org/wiki/Genji_Monogatari_Emaki"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp11-small.webp",
+      "medium": "/assets/bluff-pictures/bp11-medium.webp",
+      "large": "/assets/bluff-pictures/bp11-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Imperial court in Kyoto",
+      "url": "https://commons.wikimedia.org/wiki/File:Genji_emaki_azumaya.jpg"
+    }
+  },
+  {
+    "id": "bp12",
+    "title": "圖片題",
+    "pictureTitle": "貝葉掛毯",
+    "level": 2,
+    "category": "文學",
+    "answer": "貝葉掛毯",
+    "explanation": {
+      "example": "畫中人物與拉丁文題記串起歷史敘事。",
+      "clarification": "製作技法是刺繡。",
+      "detail": "以刺繡長卷描繪諾曼征服英格蘭的事件。"
+    },
+    "source": {
+      "title": "Bayeux Tapestry",
+      "url": "https://en.wikipedia.org/wiki/Bayeux_Tapestry"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp12-small.webp",
+      "medium": "/assets/bluff-pictures/bp12-medium.webp",
+      "large": "/assets/bluff-pictures/bp12-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unknown medieval embroiderers",
+      "url": "https://commons.wikimedia.org/wiki/File:Odo_bayeux_tapestry.png"
+    }
+  },
+  {
+    "id": "bp13",
+    "title": "圖片題",
+    "pictureTitle": "巨人堤道",
+    "level": 2,
+    "category": "地質",
+    "answer": "巨人堤道",
+    "explanation": {
+      "example": "柱體呈多邊形，彼此緊密排列。",
+      "clarification": "不是古代人鋪設的石板道路。",
+      "detail": "北愛爾蘭海岸由火山玄武岩冷卻收縮形成的柱狀節理。"
+    },
+    "source": {
+      "title": "Giant's Causeway",
+      "url": "https://en.wikipedia.org/wiki/Giant%27s_Causeway"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp13-small.webp",
+      "medium": "/assets/bluff-pictures/bp13-medium.webp",
+      "large": "/assets/bluff-pictures/bp13-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "license": "CC BY-SA 2.0",
+      "artist": "code poet on flickr.",
+      "url": "https://commons.wikimedia.org/wiki/File:Causeway-code_poet-4.jpg"
+    }
+  },
+  {
+    "id": "bp14",
+    "title": "圖片題",
+    "pictureTitle": "摩拉基巨石",
+    "level": 2,
+    "category": "地質",
+    "answer": "摩拉基巨石",
+    "explanation": {
+      "example": "海岸侵蝕使圓形岩石露出。",
+      "clarification": "不是恐龍蛋或人工水泥球。",
+      "detail": "紐西蘭海灘上的球形結核，由沉積物中的礦物逐漸膠結形成。"
+    },
+    "source": {
+      "title": "Moeraki Boulders",
+      "url": "https://en.wikipedia.org/wiki/Moeraki_Boulders"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp14-small.webp",
+      "medium": "/assets/bluff-pictures/bp14-medium.webp",
+      "large": "/assets/bluff-pictures/bp14-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "license": "CC BY-SA 3.0",
+      "artist": "Beast from the Bush",
+      "url": "https://commons.wikimedia.org/wiki/File:Moeraki_Boulders.jpg"
+    }
+  },
+  {
+    "id": "bp15",
+    "title": "圖片題",
+    "pictureTitle": "棋盤狀岩床",
+    "level": 2,
+    "category": "地質",
+    "answer": "棋盤狀岩床",
+    "explanation": {
+      "example": "潮水與乾濕交替使格狀地形凸顯。",
+      "clarification": "不是人造地磚。",
+      "detail": "塔斯馬尼亞海岸岩石沿裂隙侵蝕，呈現像棋盤的規則格狀。"
+    },
+    "source": {
+      "title": "Tessellated pavement",
+      "url": "https://en.wikipedia.org/wiki/Tessellated_pavement"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp15-small.webp",
+      "medium": "/assets/bluff-pictures/bp15-medium.webp",
+      "large": "/assets/bluff-pictures/bp15-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "license": "CC BY-SA 3.0",
+      "artist": "Felix Andrews ( Floybix )",
+      "url": "https://commons.wikimedia.org/wiki/File:Tessellated-Pavement_Tasmania_closeup.jpg"
+    }
+  },
+  {
+    "id": "bp16",
+    "title": "圖片題",
+    "pictureTitle": "捕風塔",
+    "level": 2,
+    "category": "建築",
+    "answer": "捕風塔",
+    "explanation": {
+      "example": "將風吹入室內，協助降溫與通風。",
+      "clarification": "不是單純排煙的煙囪。",
+      "detail": "乾熱地區傳統建築中用來引導自然氣流的塔狀設計。"
+    },
+    "source": {
+      "title": "Windcatcher",
+      "url": "https://en.wikipedia.org/wiki/Windcatcher"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp16-small.webp",
+      "medium": "/assets/bluff-pictures/bp16-medium.webp",
+      "large": "/assets/bluff-pictures/bp16-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Diego Delso",
+      "url": "https://commons.wikimedia.org/wiki/File:Edificios_en_Yazd,_Ir%C3%A1n,_2016-09-21,_DD_17.jpg"
+    }
+  },
+  {
+    "id": "bp17",
+    "title": "圖片題",
+    "pictureTitle": "金繼",
+    "level": 2,
+    "category": "工藝",
+    "answer": "金繼",
+    "explanation": {
+      "example": "修復痕跡被保留，成為器物外觀的一部分。",
+      "clarification": "不是原本就畫在陶器上的金線。",
+      "detail": "以漆等材料修補破裂陶器，並可讓接縫呈現金色的修復工藝。"
+    },
+    "source": {
+      "title": "Kintsugi",
+      "url": "https://en.wikipedia.org/wiki/Kintsugi"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp17-small.webp",
+      "medium": "/assets/bluff-pictures/bp17-medium.webp",
+      "large": "/assets/bluff-pictures/bp17-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "license": "CC0",
+      "artist": "Daderot",
+      "url": "https://commons.wikimedia.org/wiki/File:Tea_bowl,_Korea,_Joseon_dynasty,_16th_century_AD,_Mishima-hakeme_type,_buncheong_ware,_stoneware_with_white_engobe_and_translucent,_greenish-gray_glaze,_gold_lacquer_-_Ethnological_Museum,_Berlin_-_DSC02061.JPG"
+    }
+  },
+  {
+    "id": "bp18",
+    "title": "圖片題",
+    "pictureTitle": "奇普結繩",
+    "level": 2,
+    "category": "歷史",
+    "answer": "奇普結繩",
+    "explanation": {
+      "example": "結的位置和形式可用於表示數量等資訊。",
+      "clarification": "不是單純的項鍊或裝飾編織。",
+      "detail": "安地斯文化用不同繩索、結與排列記錄資訊的工具。"
+    },
+    "source": {
+      "title": "Quipu",
+      "url": "https://en.wikipedia.org/wiki/Quipu"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp18-small.webp",
+      "medium": "/assets/bluff-pictures/bp18-medium.webp",
+      "large": "/assets/bluff-pictures/bp18-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "license": "CC BY-SA 3.0",
+      "artist": "Claus Ableiter nur hochgeladen aus enWiki",
+      "url": "https://commons.wikimedia.org/wiki/File:Inca_Quipu.jpg"
+    }
+  },
+  {
+    "id": "bp19",
+    "title": "圖片題",
+    "pictureTitle": "孔雀蜘蛛",
+    "level": 2,
+    "category": "動物",
+    "answer": "孔雀蜘蛛",
+    "explanation": {
+      "example": "牠們會配合動作與姿態向雌性展示。",
+      "clarification": "不是孔雀的幼體，而是一類蜘蛛。",
+      "detail": "部分雄性跳蛛有色彩鮮明的腹部，會在求偶時展示。"
+    },
+    "source": {
+      "title": "Maratus",
+      "url": "https://en.wikipedia.org/wiki/Maratus"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp19-small.webp",
+      "medium": "/assets/bluff-pictures/bp19-medium.webp",
+      "large": "/assets/bluff-pictures/bp19-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "license": "CC BY-SA 2.0",
+      "artist": "Jürgen Otto",
+      "url": "https://commons.wikimedia.org/wiki/File:MalePeacockSpider.jpg"
+    }
+  },
+  {
+    "id": "bp20",
+    "title": "圖片題",
+    "pictureTitle": "切葉蟻",
+    "level": 2,
+    "category": "動物",
+    "answer": "切葉蟻",
+    "explanation": {
+      "example": "搬葉是為了經營菌類食物來源。",
+      "clarification": "不是只把整片葉子直接當食物吃。",
+      "detail": "把葉片帶回巢中，用植物材料培育供食用的真菌。"
+    },
+    "source": {
+      "title": "Leafcutter ant",
+      "url": "https://en.wikipedia.org/wiki/Leafcutter_ant"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp20-small.webp",
+      "medium": "/assets/bluff-pictures/bp20-medium.webp",
+      "large": "/assets/bluff-pictures/bp20-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Pjt56",
+      "url": "https://commons.wikimedia.org/wiki/File:Atta_cephalotes-pjt.jpg"
+    }
+  },
+  {
+    "id": "bp21",
+    "title": "圖片題",
+    "pictureTitle": "菊石化石",
+    "level": 2,
+    "category": "地質",
+    "answer": "菊石化石",
+    "explanation": {
+      "example": "殼內原本具有分隔的室，用於調節浮力。",
+      "clarification": "不是盤起來的現生蝸牛。",
+      "detail": "已滅絕海生頭足類的化石，外殼常呈盤旋形。"
+    },
+    "source": {
+      "title": "Ammonoidea",
+      "url": "https://en.wikipedia.org/wiki/Ammonoidea"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp21-small.webp",
+      "medium": "/assets/bluff-pictures/bp21-medium.webp",
+      "large": "/assets/bluff-pictures/bp21-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "Llez (H. Zell) .",
+      "url": "https://commons.wikimedia.org/wiki/File:Pleuroceras_solare,_Little_Switzerland,_Bavaria,_Germany.jpg"
+    }
+  },
+  {
+    "id": "bp22",
+    "title": "圖片題",
+    "pictureTitle": "鸚鵡螺",
+    "level": 2,
+    "category": "動物",
+    "answer": "鸚鵡螺",
+    "explanation": {
+      "example": "透過殼內分室調節浮力。",
+      "clarification": "不是一般腹足類海螺。",
+      "detail": "現生海洋頭足類，具有外部盤旋且分室的殼。"
+    },
+    "source": {
+      "title": "Nautilus",
+      "url": "https://en.wikipedia.org/wiki/Nautilus"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp22-small.webp",
+      "medium": "/assets/bluff-pictures/bp22-medium.webp",
+      "large": "/assets/bluff-pictures/bp22-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "Manuae",
+      "url": "https://commons.wikimedia.org/wiki/File:Nautilus_belauensis_from_Palau.jpg"
+    }
+  },
+  {
+    "id": "bp23",
+    "title": "圖片題",
+    "pictureTitle": "鱟",
+    "level": 2,
+    "category": "動物",
+    "answer": "鱟",
+    "explanation": {
+      "example": "尾劍可協助翻身。",
+      "clarification": "名稱雖像蟹，親緣上更接近螯肢類。",
+      "detail": "外殼呈馬蹄形的海洋節肢動物，具有長尾劍。"
+    },
+    "source": {
+      "title": "Horseshoe crab",
+      "url": "https://en.wikipedia.org/wiki/Horseshoe_crab"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp23-small.webp",
+      "medium": "/assets/bluff-pictures/bp23-medium.webp",
+      "large": "/assets/bluff-pictures/bp23-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "Shubham Chatterjee",
+      "url": "https://commons.wikimedia.org/wiki/File:Tachypleus_gigas.JPG"
+    }
+  },
+  {
+    "id": "bp24",
+    "title": "圖片題",
+    "pictureTitle": "阿諾大花草",
+    "level": 2,
+    "category": "植物",
+    "answer": "阿諾大花草",
+    "explanation": {
+      "example": "花朵帶有腐肉般氣味，吸引某些蒼蠅。",
+      "clarification": "不是巨型塑膠花，也不是與魔芋同一物種。",
+      "detail": "寄生植物所開的大型花朵，氣味可吸引傳粉昆蟲。"
+    },
+    "source": {
+      "title": "Rafflesia arnoldii",
+      "url": "https://en.wikipedia.org/wiki/Rafflesia_arnoldii"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp24-small.webp",
+      "medium": "/assets/bluff-pictures/bp24-medium.webp",
+      "large": "/assets/bluff-pictures/bp24-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "LukeTriton",
+      "url": "https://commons.wikimedia.org/wiki/File:Rafflesia_arnoldii,_Sumatra.jpg"
+    }
+  },
+  {
+    "id": "bp25",
+    "title": "圖片題",
+    "pictureTitle": "安提基特拉機械",
+    "level": 3,
+    "category": "歷史",
+    "answer": "安提基特拉機械",
+    "explanation": {
+      "example": "齒輪的組合可呈現天體週期相關資訊。",
+      "clarification": "不是近代手錶的零件。",
+      "detail": "從古代沉船發現的齒輪機械，能推算天文週期。"
+    },
+    "source": {
+      "title": "Antikythera mechanism",
+      "url": "https://en.wikipedia.org/wiki/Antikythera_mechanism"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp25-small.webp",
+      "medium": "/assets/bluff-pictures/bp25-medium.webp",
+      "large": "/assets/bluff-pictures/bp25-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "license": "CC BY 4.0",
+      "artist": "Logg Tandy",
+      "url": "https://commons.wikimedia.org/wiki/File:Antikythera_Fragment_A_(Front).webp"
+    }
+  },
+  {
+    "id": "bp26",
+    "title": "圖片題",
+    "pictureTitle": "星盤",
+    "level": 3,
+    "category": "科技",
+    "answer": "星盤",
+    "explanation": {
+      "example": "圓盤上的刻度可輔助觀測天空。",
+      "clarification": "不是一般羅盤或裝飾吊牌。",
+      "detail": "古代天文與導航儀器，利用刻度和觀測位置解算天體高度等問題。"
+    },
+    "source": {
+      "title": "Astrolabe",
+      "url": "https://en.wikipedia.org/wiki/Astrolabe"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp26-small.webp",
+      "medium": "/assets/bluff-pictures/bp26-medium.webp",
+      "large": "/assets/bluff-pictures/bp26-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/igo/deed.en",
+      "license": "CC BY-SA 3.0 igo",
+      "artist": "Khalili Collections",
+      "url": "https://commons.wikimedia.org/wiki/File:Khalili_Collection_Islamic_Art_sci_0430_back.jpg"
+    }
+  },
+  {
+    "id": "bp27",
+    "title": "圖片題",
+    "pictureTitle": "暗箱成像",
+    "level": 3,
+    "category": "科技",
+    "answer": "暗箱成像",
+    "explanation": {
+      "example": "畫面可能因光路幾何而上下顛倒。",
+      "clarification": "不必有數位感光元件也能成像。",
+      "detail": "光線經小孔或鏡頭進入較暗空間，投射外部景象。"
+    },
+    "source": {
+      "title": "Camera obscura",
+      "url": "https://en.wikipedia.org/wiki/Camera_obscura"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp27-small.webp",
+      "medium": "/assets/bluff-pictures/bp27-medium.webp",
+      "large": "/assets/bluff-pictures/bp27-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Pitchayawat",
+      "url": "https://commons.wikimedia.org/wiki/File:%E0%B9%80%E0%B8%87%E0%B8%B2%E0%B8%AA%E0%B8%B0%E0%B8%97%E0%B9%89%E0%B8%AD%E0%B8%99%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%98%E0%B8%B2%E0%B8%95%E0%B8%B8%E0%B8%A5%E0%B8%B3%E0%B8%9B%E0%B8%B2%E0%B8%87%E0%B8%AB%E0%B8%A5%E0%B8%A7%E0%B8%87.jpg"
+    }
+  },
+  {
+    "id": "bp28",
+    "title": "圖片題",
+    "pictureTitle": "魔鬼塔",
+    "level": 3,
+    "category": "地質",
+    "answer": "魔鬼塔",
+    "explanation": {
+      "example": "岩體冷卻與後續侵蝕形成今日外觀。",
+      "clarification": "不是一根巨木殘留的樹樁。",
+      "detail": "美國懷俄明州的突起岩體，外部具有明顯柱狀節理。"
+    },
+    "source": {
+      "title": "Devils Tower",
+      "url": "https://en.wikipedia.org/wiki/Devils_Tower"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp28-small.webp",
+      "medium": "/assets/bluff-pictures/bp28-medium.webp",
+      "large": "/assets/bluff-pictures/bp28-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "license": "CC BY 4.0",
+      "artist": "James St. John",
+      "url": "https://commons.wikimedia.org/wiki/File:Columnar-jointed_porphyritic_phonolite_(Eocene,_49_Ma;_Devils_Tower,_Wyoming,_USA)_48.jpg"
+    }
+  },
+  {
+    "id": "bp29",
+    "title": "圖片題",
+    "pictureTitle": "雷擊石",
+    "level": 3,
+    "category": "地質",
+    "answer": "雷擊石",
+    "explanation": {
+      "example": "可沿放電路徑形成不規則管狀構造。",
+      "clarification": "不是普通的樹根或燒焦木頭。",
+      "detail": "雷電擊中富含二氧化矽的物質，使其熔融並快速凝固。"
+    },
+    "source": {
+      "title": "Fulgurite",
+      "url": "https://en.wikipedia.org/wiki/Fulgurite"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp29-small.webp",
+      "medium": "/assets/bluff-pictures/bp29-medium.webp",
+      "large": "/assets/bluff-pictures/bp29-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "John Alan Elson",
+      "url": "https://commons.wikimedia.org/wiki/File:Fulgsdcr.jpg"
+    }
+  },
+  {
+    "id": "bp30",
+    "title": "圖片題",
+    "pictureTitle": "矽藻",
+    "level": 3,
+    "category": "生物",
+    "answer": "矽藻",
+    "explanation": {
+      "example": "顯微鏡下可見幾何形外殼。",
+      "clarification": "不是人造晶片或首飾零件。",
+      "detail": "常見的微型藻類，具有形狀與花紋各異的矽質細胞壁。"
+    },
+    "source": {
+      "title": "Diatom",
+      "url": "https://en.wikipedia.org/wiki/Diatom"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp30-small.webp",
+      "medium": "/assets/bluff-pictures/bp30-medium.webp",
+      "large": "/assets/bluff-pictures/bp30-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "license": "Public domain",
+      "artist": "Prof. Gordon T. Taylor, Stony Brook University",
+      "url": "https://commons.wikimedia.org/wiki/File:Diatoms_through_the_microscope.jpg"
+    }
+  },
+  {
+    "id": "bp31",
+    "title": "圖片題",
+    "pictureTitle": "海樽",
+    "level": 3,
+    "category": "動物",
+    "answer": "海樽",
+    "explanation": {
+      "example": "部分個體會形成鏈狀群體。",
+      "clarification": "不是水母，屬不同的動物門類。",
+      "detail": "透明膠質的海洋尾索動物，藉由流水過濾食物。"
+    },
+    "source": {
+      "title": "Salp",
+      "url": "https://en.wikipedia.org/wiki/Salp"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp31-small.webp",
+      "medium": "/assets/bluff-pictures/bp31-medium.webp",
+      "large": "/assets/bluff-pictures/bp31-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "license": "CC BY-SA 2.0",
+      "artist": "Lars Plougmann from London, United Kingdom",
+      "url": "https://commons.wikimedia.org/wiki/File:Salp.jpg"
+    }
+  },
+  {
+    "id": "bp32",
+    "title": "圖片題",
+    "pictureTitle": "疊層石",
+    "level": 3,
+    "category": "地質",
+    "answer": "疊層石",
+    "explanation": {
+      "example": "長期累積形成一層層隆起的岩石。",
+      "clarification": "不是任意切出的人工層疊石材。",
+      "detail": "由微生物群落等因素促成的層狀沉積構造。"
+    },
+    "source": {
+      "title": "Stromatolite",
+      "url": "https://en.wikipedia.org/wiki/Stromatolite"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp32-small.webp",
+      "medium": "/assets/bluff-pictures/bp32-medium.webp",
+      "large": "/assets/bluff-pictures/bp32-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Didier Descouens",
+      "url": "https://commons.wikimedia.org/wiki/File:Stromatolithe_Pal%C3%A9oarch%C3%A9en_-_MNHT.PAL.2009.10.1.jpg"
+    }
+  },
+  {
+    "id": "bp33",
+    "title": "圖片題",
+    "pictureTitle": "水熊蟲",
+    "level": 3,
+    "category": "生物",
+    "answer": "水熊蟲",
+    "explanation": {
+      "example": "部分種類能在特定逆境下進入休眠狀態。",
+      "clarification": "並非完全不會死亡，也不是細菌。",
+      "detail": "具有八條短腳的微小動物，可在多種微棲地生活。"
+    },
+    "source": {
+      "title": "Tardigrade",
+      "url": "https://en.wikipedia.org/wiki/Tardigrade"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp33-small.webp",
+      "medium": "/assets/bluff-pictures/bp33-medium.webp",
+      "large": "/assets/bluff-pictures/bp33-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "license": "CC BY 2.5",
+      "artist": "Schokraie E, Warnken U, Hotz-Wagenblatt A, Grohme MA, Hengherr S, et al. (2012)",
+      "url": "https://commons.wikimedia.org/wiki/File:SEM_image_of_Milnesium_tardigradum_in_active_state_-_journal.pone.0045682.g001-2_(white_background).png"
+    }
+  },
+  {
+    "id": "bp34",
+    "title": "圖片題",
+    "pictureTitle": "三位一體玻璃",
+    "level": 3,
+    "category": "歷史",
+    "answer": "三位一體玻璃",
+    "explanation": {
+      "example": "名稱衍生自 Trinity 試驗場。",
+      "clarification": "不是一般火山黑曜岩。",
+      "detail": "1945 年美國首次核爆試驗時，地表物質受極高溫熔融而形成的玻璃狀物質。"
+    },
+    "source": {
+      "title": "Trinitite",
+      "url": "https://en.wikipedia.org/wiki/Trinitite"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp34-small.webp",
+      "medium": "/assets/bluff-pictures/bp34-medium.webp",
+      "large": "/assets/bluff-pictures/bp34-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "Scherff",
+      "url": "https://commons.wikimedia.org/wiki/File:Trinitite_from_Trinity_Site.jpg"
+    }
+  },
+  {
+    "id": "bp35",
+    "title": "圖片題",
+    "pictureTitle": "瓦勒邁杉",
+    "level": 3,
+    "category": "植物",
+    "answer": "瓦勒邁杉",
+    "explanation": {
+      "example": "它屬古老植物支系，辨識後受到保育重視。",
+      "clarification": "不是原先已滅絕而人工復活的生物。",
+      "detail": "現生的稀有針葉樹，1994 年在澳洲野外被辨識。"
+    },
+    "source": {
+      "title": "Wollemia",
+      "url": "https://en.wikipedia.org/wiki/Wollemia"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp35-small.webp",
+      "medium": "/assets/bluff-pictures/bp35-medium.webp",
+      "large": "/assets/bluff-pictures/bp35-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "AndyScott",
+      "url": "https://commons.wikimedia.org/wiki/File:Wakehurst_Place_woodland_Wollemi_pine.jpg"
+    }
+  },
+  {
+    "id": "bp36",
+    "title": "圖片題",
+    "pictureTitle": "玻璃海綿",
+    "level": 3,
+    "category": "生物",
+    "answer": "玻璃海綿",
+    "explanation": {
+      "example": "圖中是各種玻璃海綿形態的科學插圖。",
+      "clarification": "不是玻璃工藝品的設計圖。",
+      "detail": "一類具矽質骨針的海綿動物，部分構造呈精細網格。"
+    },
+    "source": {
+      "title": "Hexactinellid",
+      "url": "https://en.wikipedia.org/wiki/Hexactinellid"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp36-small.webp",
+      "medium": "/assets/bluff-pictures/bp36-medium.webp",
+      "large": "/assets/bluff-pictures/bp36-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "license": "Public domain",
+      "artist": "Ernst Haeckel",
+      "url": "https://commons.wikimedia.org/wiki/File:Haeckel_Hexactinellae.jpg"
+    }
+  },
+  {
+    "id": "bp37",
+    "title": "圖片題",
+    "pictureTitle": "貝奧武夫手稿",
+    "level": 3,
+    "category": "文學",
+    "answer": "貝奧武夫手稿",
+    "explanation": {
+      "example": "手稿曾在十八世紀火災中受損。",
+      "clarification": "這是古英語作品，而非中世紀法語傳奇。",
+      "detail": "古英語英雄史詩的存世手稿，故事涉及英雄與怪物的戰鬥。"
+    },
+    "source": {
+      "title": "Beowulf",
+      "url": "https://en.wikipedia.org/wiki/Beowulf"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp37-small.webp",
+      "medium": "/assets/bluff-pictures/bp37-medium.webp",
+      "large": "/assets/bluff-pictures/bp37-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "anonymous Anglo-Saxon poet",
+      "url": "https://commons.wikimedia.org/wiki/File:Beowulf_Cotton_MS_Vitellius_A_XV_f._132r.jpg"
+    }
+  },
+  {
+    "id": "bp38",
+    "title": "圖片題",
+    "pictureTitle": "霍爾拜因《大使們》",
+    "level": 2,
+    "category": "美術",
+    "answer": "霍爾拜因《大使們》",
+    "explanation": {
+      "example": "從斜側特定角度較容易認出骷髏。",
+      "clarification": "這種技法稱變形透視。",
+      "detail": "十六世紀雙人肖像畫，前景刻意畫出視角變形的骷髏。"
+    },
+    "source": {
+      "title": "The Ambassadors (Holbein)",
+      "url": "https://en.wikipedia.org/wiki/The_Ambassadors_(Holbein)"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp38-small.webp",
+      "medium": "/assets/bluff-pictures/bp38-medium.webp",
+      "large": "/assets/bluff-pictures/bp38-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Hans Holbein the Younger",
+      "url": "https://commons.wikimedia.org/wiki/File:Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg"
+    }
+  },
+  {
+    "id": "bp39",
+    "title": "圖片題",
+    "pictureTitle": "人間樂園",
+    "level": 2,
+    "category": "美術",
+    "answer": "人間樂園",
+    "explanation": {
+      "example": "右側畫板以陰暗地獄景象形成強烈對比。",
+      "clarification": "畫面並非對真實地理的描繪。",
+      "detail": "波希的三聯畫，以奇獸、人物與幻想景觀呈現不同場景。"
+    },
+    "source": {
+      "title": "The Garden of Earthly Delights",
+      "url": "https://en.wikipedia.org/wiki/The_Garden_of_Earthly_Delights"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp39-small.webp",
+      "medium": "/assets/bluff-pictures/bp39-medium.webp",
+      "large": "/assets/bluff-pictures/bp39-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Hieronymus Bosch",
+      "url": "https://commons.wikimedia.org/wiki/File:The_Garden_of_earthly_delights.jpg"
+    }
+  },
+  {
+    "id": "bp40",
+    "title": "圖片題",
+    "pictureTitle": "阿諾菲尼夫婦像",
+    "level": 2,
+    "category": "美術",
+    "answer": "阿諾菲尼夫婦像",
+    "explanation": {
+      "example": "鏡中反射出畫面外其他人。",
+      "clarification": "畫作中的具體事件含義仍有不同解讀。",
+      "detail": "揚・凡・艾克於1434年完成的油畫，室內有凸面鏡與雙人肖像。"
+    },
+    "source": {
+      "title": "Arnolfini Portrait",
+      "url": "https://en.wikipedia.org/wiki/Arnolfini_Portrait"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp40-small.webp",
+      "medium": "/assets/bluff-pictures/bp40-medium.webp",
+      "large": "/assets/bluff-pictures/bp40-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Jan van Eyck",
+      "url": "https://commons.wikimedia.org/wiki/File:The_Arnolfini_portrait_(1434).jpg"
+    }
+  },
+  {
+    "id": "bp41",
+    "title": "圖片題",
+    "pictureTitle": "戰艦無畏號",
+    "level": 3,
+    "category": "美術",
+    "answer": "戰艦無畏號",
+    "explanation": {
+      "example": "夕陽與帆船、蒸汽船對比呼應時代轉變。",
+      "clarification": "它描繪的是軍艦退役，而非海戰。",
+      "detail": "透納描繪老式軍艦被蒸汽拖船拖往拆解地點的畫作。"
+    },
+    "source": {
+      "title": "The Fighting Temeraire",
+      "url": "https://en.wikipedia.org/wiki/The_Fighting_Temeraire"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp41-small.webp",
+      "medium": "/assets/bluff-pictures/bp41-medium.webp",
+      "large": "/assets/bluff-pictures/bp41-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "J. M. W. Turner",
+      "url": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg"
+    }
+  },
+  {
+    "id": "bp42",
+    "title": "圖片題",
+    "pictureTitle": "馬市",
+    "level": 2,
+    "category": "美術",
+    "answer": "馬市",
+    "explanation": {
+      "example": "畫家仔細研究馬的肌肉與奔跑姿態。",
+      "clarification": "畫中的場景是城市的馬匹市場。",
+      "detail": "法國畫家羅莎・博納爾描繪馬匹交易場面的大型油畫。"
+    },
+    "source": {
+      "title": "The Horse Fair",
+      "url": "https://en.wikipedia.org/wiki/The_Horse_Fair"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp42-small.webp",
+      "medium": "/assets/bluff-pictures/bp42-medium.webp",
+      "large": "/assets/bluff-pictures/bp42-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Rosa Bonheur",
+      "url": "https://commons.wikimedia.org/wiki/File:Rosa_Bonheur,_The_Horse_Fair,_1852%E2%80%9355.jpg"
+    }
+  },
+  {
+    "id": "bp43",
+    "title": "圖片題",
+    "pictureTitle": "巴別塔",
+    "level": 2,
+    "category": "美術",
+    "answer": "巴別塔",
+    "explanation": {
+      "example": "龐大建築呈環形層層向上。",
+      "clarification": "這是想像中的建築，而非考古遺址照片。",
+      "detail": "老彼得・布勒哲爾根據聖經巴別塔故事創作的巨型建築畫面。"
+    },
+    "source": {
+      "title": "The Tower of Babel (Bruegel)",
+      "url": "https://en.wikipedia.org/wiki/The_Tower_of_Babel_(Bruegel)"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp43-small.webp",
+      "medium": "/assets/bluff-pictures/bp43-medium.webp",
+      "large": "/assets/bluff-pictures/bp43-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Pieter Bruegel the Elder",
+      "url": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_(Vienna)_-_Google_Art_Project_-_edited.jpg"
+    }
+  },
+  {
+    "id": "bp44",
+    "title": "圖片題",
+    "pictureTitle": "波斯冰窖",
+    "level": 3,
+    "category": "建築",
+    "answer": "波斯冰窖",
+    "explanation": {
+      "example": "冬季製成的冰可儲藏至較暖的季節。",
+      "clarification": "圓頂不是宗教禮拜場所。",
+      "detail": "伊朗等地傳統儲冰建築，厚牆與地下空間有助隔熱。"
+    },
+    "source": {
+      "title": "Yakhchāl",
+      "url": "https://en.wikipedia.org/wiki/Yakhch%C4%81l"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp44-small.webp",
+      "medium": "/assets/bluff-pictures/bp44-medium.webp",
+      "large": "/assets/bluff-pictures/bp44-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Zereshk",
+      "url": "https://commons.wikimedia.org/wiki/File:Yakhchal.jpg"
+    }
+  },
+  {
+    "id": "bp45",
+    "title": "圖片題",
+    "pictureTitle": "坎兒井",
+    "level": 3,
+    "category": "建築",
+    "answer": "坎兒井",
+    "explanation": {
+      "example": "地下渠道降低乾燥地區的蒸發損失。",
+      "clarification": "水流主要依靠重力。",
+      "detail": "利用緩坡地下水道引導水流的傳統灌溉技術，可見垂直維修井。"
+    },
+    "source": {
+      "title": "Qanat",
+      "url": "https://en.wikipedia.org/wiki/Qanat"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp45-small.webp",
+      "medium": "/assets/bluff-pictures/bp45-medium.webp",
+      "large": "/assets/bluff-pictures/bp45-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Tavasoli mohsen",
+      "url": "https://commons.wikimedia.org/wiki/File:Ghasabe_Qanats_of_Gonabad2.jpg"
+    }
+  },
+  {
+    "id": "bp46",
+    "title": "圖片題",
+    "pictureTitle": "齋浦爾風之宮",
+    "level": 2,
+    "category": "建築",
+    "answer": "齋浦爾風之宮",
+    "explanation": {
+      "example": "宮廷女性可以在不暴露身分的情況下觀看街道。",
+      "clarification": "外牆的蜂巢式窗格不是現代通風設備。",
+      "detail": "印度齋浦爾的宮殿立面，特色為大量帶格柵的小窗。"
+    },
+    "source": {
+      "title": "Hawa Mahal",
+      "url": "https://en.wikipedia.org/wiki/Hawa_Mahal"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp46-small.webp",
+      "medium": "/assets/bluff-pictures/bp46-medium.webp",
+      "large": "/assets/bluff-pictures/bp46-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Chainwit.",
+      "url": "https://commons.wikimedia.org/wiki/File:East_facade_Hawa_Mahal_Jaipur_from_ground_level_(July_2022)_-_img_01.jpg"
+    }
+  },
+  {
+    "id": "bp47",
+    "title": "圖片題",
+    "pictureTitle": "布茲盧賈紀念館",
+    "level": 3,
+    "category": "建築",
+    "answer": "布茲盧賈紀念館",
+    "explanation": {
+      "example": "它曾作為政治紀念會館。",
+      "clarification": "圓盤外觀並非航空器。",
+      "detail": "保加利亞山頂的二十世紀紀念建築，具有圓盤與高塔造型。"
+    },
+    "source": {
+      "title": "Buzludzha Monument",
+      "url": "https://en.wikipedia.org/wiki/Buzludzha_Monument"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp47-small.webp",
+      "medium": "/assets/bluff-pictures/bp47-medium.webp",
+      "large": "/assets/bluff-pictures/bp47-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Annboeva",
+      "url": "https://commons.wikimedia.org/wiki/File:Sunset_and_Buzludza.jpg"
+    }
+  },
+  {
+    "id": "bp48",
+    "title": "圖片題",
+    "pictureTitle": "哥貝克力石陣",
+    "level": 2,
+    "category": "建築",
+    "answer": "哥貝克力石陣",
+    "explanation": {
+      "example": "石柱常圍成圓形空間。",
+      "clarification": "它早於許多著名古代巨石建築。",
+      "detail": "土耳其早期新石器時代遺址，以大型T字形石柱及動物雕刻著稱。"
+    },
+    "source": {
+      "title": "Göbekli Tepe",
+      "url": "https://en.wikipedia.org/wiki/G%C3%B6bekli_Tepe"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp48-small.webp",
+      "medium": "/assets/bluff-pictures/bp48-medium.webp",
+      "large": "/assets/bluff-pictures/bp48-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "Teomancimit",
+      "url": "https://commons.wikimedia.org/wiki/File:G%C3%B6bekli_Tepe,_Urfa.jpg"
+    }
+  },
+  {
+    "id": "bp49",
+    "title": "圖片題",
+    "pictureTitle": "羅馬十二面體",
+    "level": 3,
+    "category": "歷史",
+    "answer": "羅馬十二面體",
+    "explanation": {
+      "example": "每個五邊形面都有開孔。",
+      "clarification": "其確切用途未獲一致確認。",
+      "detail": "羅馬時期出土的小型中空金屬十二面體，表面具有不同大小的圓孔。"
+    },
+    "source": {
+      "title": "Roman dodecahedron",
+      "url": "https://en.wikipedia.org/wiki/Roman_dodecahedron"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp49-small.webp",
+      "medium": "/assets/bluff-pictures/bp49-medium.webp",
+      "large": "/assets/bluff-pictures/bp49-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Gallo-Romeins Museum Tongeren",
+      "url": "https://commons.wikimedia.org/wiki/File:Pentagon-dodeca%C3%ABder_in_brons,_150_tot_400_NC,_vindplaats-_Tongeren,_Leopoldwal,_1939,_collectie_Gallo-Romeins_Museum_Tongeren,_4002.jpg"
+    }
+  },
+  {
+    "id": "bp50",
+    "title": "圖片題",
+    "pictureTitle": "萊庫古斯杯",
+    "level": 3,
+    "category": "工藝",
+    "answer": "萊庫古斯杯",
+    "explanation": {
+      "example": "透射光下呈紅色，反射光下偏綠。",
+      "clarification": "變色現象不靠電力。",
+      "detail": "古羅馬玻璃杯含奈米級金銀顆粒，在不同照明方式下呈現不同色彩。"
+    },
+    "source": {
+      "title": "Lycurgus Cup",
+      "url": "https://en.wikipedia.org/wiki/Lycurgus_Cup"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp50-small.webp",
+      "medium": "/assets/bluff-pictures/bp50-medium.webp",
+      "large": "/assets/bluff-pictures/bp50-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "license": "CC BY 4.0",
+      "artist": "Chappsnet",
+      "url": "https://commons.wikimedia.org/wiki/File:Front_of_4th_century_CE_Roman_Lycurgus_Cup,_British_Museum_(1958,1202.1).jpg"
+    }
+  },
+  {
+    "id": "bp51",
+    "title": "圖片題",
+    "pictureTitle": "費斯托斯圓盤",
+    "level": 3,
+    "category": "歷史",
+    "answer": "費斯托斯圓盤",
+    "explanation": {
+      "example": "同一類符號由印模重複壓入。",
+      "clarification": "符號意義仍未可靠解讀。",
+      "detail": "克里特島出土的陶土圓盤，兩面以螺旋排列印壓符號。"
+    },
+    "source": {
+      "title": "Phaistos Disc",
+      "url": "https://en.wikipedia.org/wiki/Phaistos_Disc"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp51-small.webp",
+      "medium": "/assets/bluff-pictures/bp51-medium.webp",
+      "large": "/assets/bluff-pictures/bp51-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Gleb Simonov",
+      "url": "https://commons.wikimedia.org/wiki/File:Phaistos_Disc_%E2%80%94_Side_A.jpg"
+    }
+  },
+  {
+    "id": "bp52",
+    "title": "圖片題",
+    "pictureTitle": "沙布提俑",
+    "level": 3,
+    "category": "歷史",
+    "answer": "沙布提俑",
+    "explanation": {
+      "example": "部分俑手持農具並刻有咒文。",
+      "clarification": "它並非墓主本人的完整雕像。",
+      "detail": "古埃及墓葬中放置的小型人形俑，象徵替亡者執行來世勞役。"
+    },
+    "source": {
+      "title": "Ushabti",
+      "url": "https://en.wikipedia.org/wiki/Ushabti"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp52-small.webp",
+      "medium": "/assets/bluff-pictures/bp52-medium.webp",
+      "large": "/assets/bluff-pictures/bp52-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "license": "CC0",
+      "artist": "Metropolitan Museum of Art",
+      "url": "https://commons.wikimedia.org/wiki/File:Shabti_of_Khabekhnet_and_Iineferty_MET_DT202025.jpg"
+    }
+  },
+  {
+    "id": "bp53",
+    "title": "圖片題",
+    "pictureTitle": "印籠",
+    "level": 2,
+    "category": "工藝",
+    "answer": "印籠",
+    "explanation": {
+      "example": "可收納印章或藥物等小物。",
+      "clarification": "它的多層構造有實際收納功能。",
+      "detail": "日本傳統服飾配件，用繩掛在腰帶上的分層小容器。"
+    },
+    "source": {
+      "title": "Inro",
+      "url": "https://en.wikipedia.org/wiki/Inro"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp53-small.webp",
+      "medium": "/assets/bluff-pictures/bp53-medium.webp",
+      "large": "/assets/bluff-pictures/bp53-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "license": "CC0",
+      "artist": "不明, Unknown",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%A3%BD%E5%AD%97%E5%90%89%E7%A5%A5%E6%96%87%E8%92%94%E7%B5%B5%E5%8D%B0%E7%B1%A0_-_Inr%C5%8D_with_the_Characters_for_Longevity_and_Good_Fortune_and_the_%E2%80%9CSeven_Lucky_Treasures%E2%80%9D_on_Checkerboard_Ground.jpg"
+    }
+  },
+  {
+    "id": "bp54",
+    "title": "圖片題",
+    "pictureTitle": "金剛杵",
+    "level": 2,
+    "category": "宗教",
+    "answer": "金剛杵",
+    "explanation": {
+      "example": "圖中金剛杵常與金剛鈴配合使用。",
+      "clarification": "日常使用多為法器。",
+      "detail": "印度及藏傳佛教傳統中的儀式器物，象徵堅固與雷電般的力量。"
+    },
+    "source": {
+      "title": "Vajra",
+      "url": "https://en.wikipedia.org/wiki/Vajra"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp54-small.webp",
+      "medium": "/assets/bluff-pictures/bp54-medium.webp",
+      "large": "/assets/bluff-pictures/bp54-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "license": "CC BY-SA 3.0",
+      "artist": "BabelStone",
+      "url": "https://commons.wikimedia.org/wiki/File:British_Museum_Tibetan_Bell_and_Vajra_B.jpg"
+    }
+  },
+  {
+    "id": "bp55",
+    "title": "圖片題",
+    "pictureTitle": "根付",
+    "level": 2,
+    "category": "工藝",
+    "answer": "根付",
+    "explanation": {
+      "example": "精緻造型可呈現動物或人物。",
+      "clarification": "原本具有實用固定功能。",
+      "detail": "日本和服配件上的小型雕刻扣件，用來固定懸掛在腰帶的物品。"
+    },
+    "source": {
+      "title": "Netsuke",
+      "url": "https://en.wikipedia.org/wiki/Netsuke"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp55-small.webp",
+      "medium": "/assets/bluff-pictures/bp55-medium.webp",
+      "large": "/assets/bluff-pictures/bp55-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "license": "CC BY-SA 4.0",
+      "artist": "Lostrobots",
+      "url": "https://commons.wikimedia.org/wiki/File:Ivory_netsuke_of_the_Hare_with_Amber_Eyes_2_(cropped).JPG"
+    }
+  },
+  {
+    "id": "bp56",
+    "title": "圖片題",
+    "pictureTitle": "指南車",
+    "level": 3,
+    "category": "科技",
+    "answer": "指南車",
+    "explanation": {
+      "example": "復原模型通常以齒輪機構呈現原理。",
+      "clarification": "與磁性指南針的原理不同。",
+      "detail": "古代中國的機械指向裝置，利用車輪轉動補償轉向，讓指示人偶維持方向。"
+    },
+    "source": {
+      "title": "South-pointing chariot",
+      "url": "https://en.wikipedia.org/wiki/South-pointing_chariot"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp56-small.webp",
+      "medium": "/assets/bluff-pictures/bp56-medium.webp",
+      "large": "/assets/bluff-pictures/bp56-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "license": "CC BY 3.0",
+      "artist": "Andy Dingley",
+      "url": "https://commons.wikimedia.org/wiki/File:South-pointing_chariot_(Science_Museum_model).jpg"
+    }
+  },
+  {
+    "id": "bp57",
+    "title": "圖片題",
+    "pictureTitle": "汽轉球",
+    "level": 3,
+    "category": "科技",
+    "answer": "汽轉球",
+    "explanation": {
+      "example": "球體會因噴氣反作用力轉動。",
+      "clarification": "它是一種早期蒸汽反作用裝置。",
+      "detail": "古代記載的蒸汽裝置，以蒸汽從彎曲噴嘴噴出產生旋轉。"
+    },
+    "source": {
+      "title": "Aeolipile",
+      "url": "https://en.wikipedia.org/wiki/Aeolipile"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp57-small.webp",
+      "medium": "/assets/bluff-pictures/bp57-medium.webp",
+      "large": "/assets/bluff-pictures/bp57-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "license": "Public domain",
+      "artist": "Unknown author",
+      "url": "https://commons.wikimedia.org/wiki/File:Aeolipile_illustration_alternate_scan.png"
+    }
+  },
+  {
+    "id": "bp58",
+    "title": "圖片題",
+    "pictureTitle": "走馬盤",
+    "level": 2,
+    "category": "科技",
+    "answer": "走馬盤",
+    "explanation": {
+      "example": "每一格圖像呈現略有變化的姿態。",
+      "clarification": "運轉時能形成動畫錯覺。",
+      "detail": "十九世紀常見的視覺玩具，轉動鼓形裝置並透過狹縫觀看連續圖像。"
+    },
+    "source": {
+      "title": "Zoetrope",
+      "url": "https://en.wikipedia.org/wiki/Zoetrope"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp58-small.webp",
+      "medium": "/assets/bluff-pictures/bp58-medium.webp",
+      "large": "/assets/bluff-pictures/bp58-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "license": "CC BY-SA 2.0",
+      "artist": "Andrew Dunn",
+      "url": "https://commons.wikimedia.org/wiki/File:Zoetrope.jpg"
+    }
+  },
+  {
+    "id": "bp59",
+    "title": "圖片題",
+    "pictureTitle": "烏賊",
+    "level": 2,
+    "category": "動物",
+    "answer": "烏賊",
+    "explanation": {
+      "example": "體內有具浮力作用的烏賊骨。",
+      "clarification": "不是所有俗稱魷魚的頭足類都具有相同構造。",
+      "detail": "頭足類海洋動物，可改變皮膚圖案與顏色。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Cuttlefish",
+      "title": "Cuttlefish"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp59-small.webp",
+      "medium": "/assets/bluff-pictures/bp59-medium.webp",
+      "large": "/assets/bluff-pictures/bp59-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Diego Delso",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Sepia_com%C3%BAn_(Sepia_officinalis),_Parque_natural_de_la_Arr%C3%A1bida,_Portugal,_2020-07-21,_DD_62.jpg"
+    }
+  },
+  {
+    "id": "bp60",
+    "title": "圖片題",
+    "pictureTitle": "大王具足蟲",
+    "level": 2,
+    "category": "動物",
+    "answer": "大王具足蟲",
+    "explanation": {
+      "example": "在海底利用食物沉降來源等維生。",
+      "clarification": "不是人工放大版的蟑螂。",
+      "detail": "深海大型等足類甲殼動物，與陸上的潮蟲有親緣關係。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Giant_isopod",
+      "title": "Giant isopod"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp60-small.webp",
+      "medium": "/assets/bluff-pictures/bp60-medium.webp",
+      "large": "/assets/bluff-pictures/bp60-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Tiouraren (Y.-C. Tsai)",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Bathynomus_kensleyi_and_Bathynomus_doederleinii_NMMBA.jpg"
+    }
+  },
+  {
+    "id": "bp61",
+    "title": "圖片題",
+    "pictureTitle": "裸鼴鼠",
+    "level": 2,
+    "category": "動物",
+    "answer": "裸鼴鼠",
+    "explanation": {
+      "example": "長門齒可協助挖掘土壤。",
+      "clarification": "不是生病脫毛的一般老鼠。",
+      "detail": "非洲地下生活的齧齒類，皮膚幾乎沒有毛且以群體生活。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Naked_mole-rat",
+      "title": "Naked mole-rat"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp61-small.webp",
+      "medium": "/assets/bluff-pictures/bp61-medium.webp",
+      "large": "/assets/bluff-pictures/bp61-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Kein keen",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Webs180130-rat.jpg"
+    }
+  },
+  {
+    "id": "bp62",
+    "title": "圖片題",
+    "pictureTitle": "藍海龍",
+    "level": 2,
+    "category": "動物",
+    "answer": "藍海龍",
+    "explanation": {
+      "example": "能利用從獵物獲得的刺絲胞進行防禦。",
+      "clarification": "外形像飛龍但並非魚或爬蟲類。",
+      "detail": "漂浮於海面的藍色裸鰓海蛞蝓，可攝食帶刺絲胞的生物。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Glaucus_atlanticus",
+      "title": "Glaucus atlanticus"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp62-small.webp",
+      "medium": "/assets/bluff-pictures/bp62-medium.webp",
+      "large": "/assets/bluff-pictures/bp62-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "artist": "Taro Taylor from Sydney, Australia",
+      "license": "CC BY 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Glaucus_atlanticus_1_cropped.jpg"
+    }
+  },
+  {
+    "id": "bp63",
+    "title": "圖片題",
+    "pictureTitle": "葉海龍",
+    "level": 2,
+    "category": "動物",
+    "answer": "葉海龍",
+    "explanation": {
+      "example": "這些外形有助在海藻環境中偽裝。",
+      "clarification": "突起主要並非用作快速游泳的鰭。",
+      "detail": "與海馬有親緣關係的魚，身上有像葉片的突起。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Leafy_seadragon",
+      "title": "Leafy seadragon"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp63-small.webp",
+      "medium": "/assets/bluff-pictures/bp63-medium.webp",
+      "large": "/assets/bluff-pictures/bp63-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "James Rosindell",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Leafy_Seadragon_on_Kangaroo_Island.jpg"
+    }
+  },
+  {
+    "id": "bp64",
+    "title": "圖片題",
+    "pictureTitle": "歐氏尖吻鮫",
+    "level": 2,
+    "category": "動物",
+    "answer": "歐氏尖吻鮫",
+    "explanation": {
+      "example": "其形態適於在深海捕食。",
+      "clarification": "不是滅絕的史前鯊魚。",
+      "detail": "具有突出長吻及可向前伸出顎部的深海鯊魚。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Goblin_shark",
+      "title": "Goblin shark"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp64-small.webp",
+      "medium": "/assets/bluff-pictures/bp64-medium.webp",
+      "large": "/assets/bluff-pictures/bp64-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "Michigan State University/USFWS",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Goblin_shark_(Mitsukurina_owstoni).jpg"
+    }
+  },
+  {
+    "id": "bp65",
+    "title": "圖片題",
+    "pictureTitle": "犀金龜類",
+    "level": 2,
+    "category": "動物",
+    "answer": "犀金龜類",
+    "explanation": {
+      "example": "角常用於雄性之間的競爭。",
+      "clarification": "並非所有個體都有一樣長的角。",
+      "detail": "金龜子科的甲蟲類群，部分雄蟲有大型角狀構造。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Dynastinae",
+      "title": "Dynastinae"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp65-small.webp",
+      "medium": "/assets/bluff-pictures/bp65-medium.webp",
+      "large": "/assets/bluff-pictures/bp65-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "artist": "Anaxibia",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Dynastinae.jpg"
+    }
+  },
+  {
+    "id": "bp66",
+    "title": "圖片題",
+    "pictureTitle": "威倫道夫的維納斯",
+    "level": 2,
+    "category": "歷史",
+    "answer": "威倫道夫的維納斯",
+    "explanation": {
+      "example": "以突出的身體特徵和小尺寸聞名。",
+      "clarification": "其原始用途仍有不同解釋。",
+      "detail": "奧地利出土的舊石器時代小型石雕人像。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Venus_of_Willendorf",
+      "title": "Venus of Willendorf"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp66-small.webp",
+      "medium": "/assets/bluff-pictures/bp66-medium.webp",
+      "large": "/assets/bluff-pictures/bp66-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "artist": "User:MatthiasKabel",
+      "license": "CC BY 2.5",
+      "url": "https://commons.wikimedia.org/wiki/File:Venus_von_Willendorf_01.jpg"
+    }
+  },
+  {
+    "id": "bp67",
+    "title": "圖片題",
+    "pictureTitle": "美索不達米亞塔廟",
+    "level": 2,
+    "category": "建築",
+    "answer": "美索不達米亞塔廟",
+    "explanation": {
+      "example": "平台層層向上堆疊。",
+      "clarification": "不同於作為墓葬使用的典型埃及金字塔。",
+      "detail": "古代兩河流域的階梯式大型宗教建築。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Ziggurat",
+      "title": "Ziggurat"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp67-small.webp",
+      "medium": "/assets/bluff-pictures/bp67-medium.webp",
+      "large": "/assets/bluff-pictures/bp67-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "artist": "tobeytravels",
+      "license": "CC BY-SA 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:White_Temple_ziggurat_in_Uruk.jpg"
+    }
+  },
+  {
+    "id": "bp68",
+    "title": "圖片題",
+    "pictureTitle": "莫比烏斯帶",
+    "level": 2,
+    "category": "科學",
+    "answer": "莫比烏斯帶",
+    "explanation": {
+      "example": "沿同一面行走可以繞到原先看似另一面的位置。",
+      "clarification": "不是兩個獨立環的拼接。",
+      "detail": "將帶狀物一端扭轉半圈並接合形成的曲面。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/M%C3%B6bius_strip",
+      "title": "Möbius strip"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp68-small.webp",
+      "medium": "/assets/bluff-pictures/bp68-medium.webp",
+      "large": "/assets/bluff-pictures/bp68-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "artist": "David Benbennick",
+      "license": "CC BY-SA 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:M%C3%B6bius_Strip.jpg"
+    }
+  },
+  {
+    "id": "bp69",
+    "title": "圖片題",
+    "pictureTitle": "黑曜岩",
+    "level": 2,
+    "category": "地質",
+    "answer": "黑曜岩",
+    "explanation": {
+      "example": "破裂時可形成銳利邊緣。",
+      "clarification": "不是經人工熔煉的普通黑色玻璃。",
+      "detail": "火山熔體快速冷卻所形成的天然玻璃。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Obsidian",
+      "title": "Obsidian"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp69-small.webp",
+      "medium": "/assets/bluff-pictures/bp69-medium.webp",
+      "large": "/assets/bluff-pictures/bp69-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "artist": "Ji-Elle It feels nice and warm It feels like a love storm",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Lipari-Obsidienne_(5).jpg"
+    }
+  },
+  {
+    "id": "bp70",
+    "title": "圖片題",
+    "pictureTitle": "岩柱（石林）",
+    "level": 2,
+    "category": "地質",
+    "answer": "岩柱（石林）",
+    "explanation": {
+      "example": "各部位抗風化能力不同，造成奇特形態。",
+      "clarification": "不是古代雕刻成的石像群。",
+      "detail": "由侵蝕作用所留下的細長岩柱，有些頂部覆蓋較耐侵蝕岩層。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Hoodoo_%28geology%29",
+      "title": "Hoodoo (geology)"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp70-small.webp",
+      "medium": "/assets/bluff-pictures/bp70-medium.webp",
+      "large": "/assets/bluff-pictures/bp70-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+      "artist": "Luca Galuzzi ( Lucag )",
+      "license": "CC BY-SA 2.5",
+      "url": "https://commons.wikimedia.org/wiki/File:USA_10654_Bryce_Canyon_Luca_Galuzzi_2007.jpg"
+    }
+  },
+  {
+    "id": "bp71",
+    "title": "圖片題",
+    "pictureTitle": "棉堡",
+    "level": 2,
+    "category": "地質",
+    "answer": "棉堡",
+    "explanation": {
+      "example": "富含礦物的水流經坡面並留下沉積。",
+      "clarification": "看起來像雪，其主要構造並非冰雪。",
+      "detail": "土耳其的溫泉鈣質沉積地形，形成白色階梯狀池。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Pamukkale",
+      "title": "Pamukkale"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp71-small.webp",
+      "medium": "/assets/bluff-pictures/bp71-medium.webp",
+      "large": "/assets/bluff-pictures/bp71-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Biologg",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Pamukkale,_Denizli_2026_68.jpg"
+    }
+  },
+  {
+    "id": "bp72",
+    "title": "圖片題",
+    "pictureTitle": "希利爾湖",
+    "level": 2,
+    "category": "地理",
+    "answer": "希利爾湖",
+    "explanation": {
+      "example": "顏色與鹽水中的微生物等因素有關。",
+      "clarification": "不是因人為倒入粉紅染料才著色。",
+      "detail": "澳洲一處以粉紅色水體聞名的鹽湖。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Lake_Hillier",
+      "title": "Lake Hillier"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp72-small.webp",
+      "medium": "/assets/bluff-pictures/bp72-medium.webp",
+      "large": "/assets/bluff-pictures/bp72-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Aussie Oc",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Lake_Hillier_2_Middle_Island_Recherche_Archipelago_NR_IV-2011.JPG"
+    }
+  },
+  {
+    "id": "bp73",
+    "title": "圖片題",
+    "pictureTitle": "大藍洞",
+    "level": 2,
+    "category": "地質",
+    "answer": "大藍洞",
+    "explanation": {
+      "example": "深淺不同的水域從上空呈現不同藍色。",
+      "clarification": "不是海水被吸入的巨大旋渦。",
+      "detail": "貝里斯外海的巨大圓形海底沉洞。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Great_Blue_Hole",
+      "title": "Great Blue Hole"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp73-small.webp",
+      "medium": "/assets/bluff-pictures/bp73-medium.webp",
+      "large": "/assets/bluff-pictures/bp73-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "U.S. Geological Survey (USGS)",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Great_Blue_Hole.jpg"
+    }
+  },
+  {
+    "id": "bp74",
+    "title": "圖片題",
+    "pictureTitle": "彩虹尤加利樹",
+    "level": 2,
+    "category": "植物",
+    "answer": "彩虹尤加利樹",
+    "explanation": {
+      "example": "新舊樹皮色彩變化形成條狀色紋。",
+      "clarification": "不需塗漆就能出現這種外觀。",
+      "detail": "樹幹外皮剝落後顯露不同顏色的尤加利樹。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Eucalyptus_deglupta",
+      "title": "Eucalyptus deglupta"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp74-small.webp",
+      "medium": "/assets/bluff-pictures/bp74-medium.webp",
+      "large": "/assets/bluff-pictures/bp74-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "artist": "Bruceanthro",
+      "license": "CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:EucalyptusDeglupta_TallTree.jpg"
+    }
+  },
+  {
+    "id": "bp75",
+    "title": "圖片題",
+    "pictureTitle": "龍虎塔",
+    "level": 2,
+    "category": "台灣",
+    "answer": "龍虎塔",
+    "explanation": {
+      "example": "建築與地方宗教及觀光文化相關。",
+      "clarification": "不是遊樂園的遊具。",
+      "detail": "位於高雄蓮池潭的雙塔，入口結合龍、虎造型。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Dragon_and_Tiger_Pagodas",
+      "title": "Dragon and Tiger Pagodas"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp75-small.webp",
+      "medium": "/assets/bluff-pictures/bp75-medium.webp",
+      "large": "/assets/bluff-pictures/bp75-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "artist": "Bernard Gagnon",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Dragon_and_Tiger_Pagodas_02.jpg"
+    }
+  },
+  {
+    "id": "bp76",
+    "title": "圖片題",
+    "pictureTitle": "野柳",
+    "level": 2,
+    "category": "台灣",
+    "answer": "野柳",
+    "explanation": {
+      "example": "海蝕及不同岩層耐蝕程度塑造岩形。",
+      "clarification": "不是工匠把岩石削成相似造型。",
+      "detail": "台灣北海岸的特殊地質地形，以風化侵蝕形成的岩石造型聞名。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Yehliu",
+      "title": "Yehliu"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp76-small.webp",
+      "medium": "/assets/bluff-pictures/bp76-medium.webp",
+      "large": "/assets/bluff-pictures/bp76-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "artist": "Balon Greyjoy",
+      "license": "CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:20190415_Yehliu_geopark_rock_formations-1.jpg"
+    }
+  },
+  {
+    "id": "bp77",
+    "title": "圖片題",
+    "pictureTitle": "眼鏡猴",
+    "level": 2,
+    "category": "動物",
+    "answer": "眼鏡猴",
+    "explanation": {
+      "example": "主要在夜間或光線較暗時活動。",
+      "clarification": "不是外形像猴子的鼠類。",
+      "detail": "小型靈長類，具有極大的眼睛與適合攀跳的肢體。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Tarsier",
+      "title": "Tarsier"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp77-small.webp",
+      "medium": "/assets/bluff-pictures/bp77-medium.webp",
+      "large": "/assets/bluff-pictures/bp77-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Charles J. Sharp",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Philippine_tarsier_(Carlito_syrichta_fraterculus)_Bohol_2.jpg"
+    }
+  },
+  {
+    "id": "bp78",
+    "title": "圖片題",
+    "pictureTitle": "飛魚",
+    "level": 2,
+    "category": "動物",
+    "answer": "飛魚",
+    "explanation": {
+      "example": "離水後靠速度與展開的鰭滑行。",
+      "clarification": "不像鳥一樣持續揮翼飛行。",
+      "detail": "具有特大胸鰭的海洋魚類，可躍出水面滑翔。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Flying_fish",
+      "title": "Flying fish"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp78-small.webp",
+      "medium": "/assets/bluff-pictures/bp78-medium.webp",
+      "large": "/assets/bluff-pictures/bp78-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "David Starr Jordan and Barton Warren Evermann",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Sailfin_flyingfish.jpg"
+    }
+  },
+  {
+    "id": "bp79",
+    "title": "圖片題",
+    "pictureTitle": "曬鹽田",
+    "level": 2,
+    "category": "工藝",
+    "answer": "曬鹽田",
+    "explanation": {
+      "example": "濃縮過程可形成鹽晶。",
+      "clarification": "不同顏色未必代表添加染料。",
+      "detail": "引入含鹽水，再利用日照及蒸發取得鹽分的池田。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Salt_evaporation_pond",
+      "title": "Salt evaporation pond"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp79-small.webp",
+      "medium": "/assets/bluff-pictures/bp79-medium.webp",
+      "large": "/assets/bluff-pictures/bp79-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "artist": "Anfecaro",
+      "license": "CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:Salt_evaporation_pond_in_Manaure.jpg"
+    }
+  },
+  {
+    "id": "bp80",
+    "title": "圖片題",
+    "pictureTitle": "間歇泉",
+    "level": 2,
+    "category": "地質",
+    "answer": "間歇泉",
+    "explanation": {
+      "example": "地下狹窄通道與加熱條件影響噴發。",
+      "clarification": "不是每座溫泉都會周期噴射。",
+      "detail": "地熱作用使地下水與蒸汽週期性噴出地表的泉。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Geyser",
+      "title": "Geyser"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp80-small.webp",
+      "medium": "/assets/bluff-pictures/bp80-medium.webp",
+      "large": "/assets/bluff-pictures/bp80-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Dietmar Rabich",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Yellowstone_National_Park_(WY,_USA),_Old_Faithful_Geyser_--_2022_--_2599.jpg"
+    }
+  },
+  {
+    "id": "bp81",
+    "title": "圖片題",
+    "pictureTitle": "克魯克斯輻射計",
+    "level": 3,
+    "category": "科技",
+    "answer": "克魯克斯輻射計",
+    "explanation": {
+      "example": "低壓氣體中的熱效應使葉片轉動。",
+      "clarification": "不能單純解釋為光像風吹動紙風車。",
+      "detail": "玻璃容器內裝有不同色面的葉片，受光時可旋轉。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Crookes_radiometer",
+      "title": "Crookes radiometer"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp81-small.webp",
+      "medium": "/assets/bluff-pictures/bp81-medium.webp",
+      "large": "/assets/bluff-pictures/bp81-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "artist": "The original uploader was Timeline at English Wikipedia .",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Crookes_radiometer.jpg"
+    }
+  },
+  {
+    "id": "bp82",
+    "title": "圖片題",
+    "pictureTitle": "溫氏起電機",
+    "level": 3,
+    "category": "科技",
+    "answer": "溫氏起電機",
+    "explanation": {
+      "example": "累積電荷後可在電極間產生火花。",
+      "clarification": "不是用來磨刀的砂輪機。",
+      "detail": "利用轉動圓盤產生高電壓靜電的演示裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Wimshurst_machine",
+      "title": "Wimshurst machine"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp82-small.webp",
+      "medium": "/assets/bluff-pictures/bp82-medium.webp",
+      "large": "/assets/bluff-pictures/bp82-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "No machine-readable author provided. Peedl~commonswiki assumed (based on copyright claims).",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Wimshurst.jpg"
+    }
+  },
+  {
+    "id": "bp83",
+    "title": "圖片題",
+    "pictureTitle": "萊頓瓶",
+    "level": 3,
+    "category": "科技",
+    "answer": "萊頓瓶",
+    "explanation": {
+      "example": "內外導體之間形成電容。",
+      "clarification": "不是普通保存液體的玻璃罐。",
+      "detail": "早期儲存電荷的電容器，以玻璃隔開導電材料。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Leyden_jar",
+      "title": "Leyden jar"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp83-small.webp",
+      "medium": "/assets/bluff-pictures/bp83-medium.webp",
+      "large": "/assets/bluff-pictures/bp83-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "W. Jerome Harrison",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Early_Layden_jar.png"
+    }
+  },
+  {
+    "id": "bp84",
+    "title": "圖片題",
+    "pictureTitle": "史特林引擎",
+    "level": 3,
+    "category": "科技",
+    "answer": "史特林引擎",
+    "explanation": {
+      "example": "熱端與冷端的溫差推動循環。",
+      "clarification": "不需要像一般內燃機在工作氣體中直接燃燒燃料。",
+      "detail": "以外部熱源改變封閉氣體體積和壓力而產生機械功。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Stirling_engine",
+      "title": "Stirling engine"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp84-small.webp",
+      "medium": "/assets/bluff-pictures/bp84-medium.webp",
+      "large": "/assets/bluff-pictures/bp84-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "artist": "The original uploader was Pedro Servera at German Wikipedia .",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:HPS_Eigenbau2.jpg"
+    }
+  },
+  {
+    "id": "bp85",
+    "title": "圖片題",
+    "pictureTitle": "光學電報",
+    "level": 3,
+    "category": "歷史",
+    "answer": "光學電報",
+    "explanation": {
+      "example": "相鄰觀測站可依約定編碼接力。",
+      "clarification": "不是依靠電線傳送電流的電報。",
+      "detail": "利用遠距可見的機械臂位置等訊號傳遞訊息的系統。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Optical_telegraph",
+      "title": "Optical telegraph"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp85-small.webp",
+      "medium": "/assets/bluff-pictures/bp85-medium.webp",
+      "large": "/assets/bluff-pictures/bp85-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "artist": "Lokilech at German Wikipedia",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:OptischerTelegraf.jpg"
+    }
+  },
+  {
+    "id": "bp86",
+    "title": "圖片題",
+    "pictureTitle": "太陽系機械模型",
+    "level": 3,
+    "category": "科技",
+    "answer": "太陽系機械模型",
+    "explanation": {
+      "example": "可以用來示範行星繞行。",
+      "clarification": "並非直接觀測天體的望遠鏡。",
+      "detail": "能以齒輪等機械方式呈現太陽系天體相對運動的模型。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Orrery",
+      "title": "Orrery"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp86-small.webp",
+      "medium": "/assets/bluff-pictures/bp86-medium.webp",
+      "large": "/assets/bluff-pictures/bp86-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "artist": "Kaptain Kobold",
+      "license": "CC BY 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Orrery_small.jpg"
+    }
+  },
+  {
+    "id": "bp87",
+    "title": "圖片題",
+    "pictureTitle": "魔燈",
+    "level": 3,
+    "category": "歷史",
+    "answer": "魔燈",
+    "explanation": {
+      "example": "在暗處可將小圖像投射成較大圖像。",
+      "clarification": "不是指魔法道具，而是早期投影工具。",
+      "detail": "利用光源、透鏡和玻璃影像投射畫面的早期光學裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Magic_lantern",
+      "title": "Magic lantern"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp87-small.webp",
+      "medium": "/assets/bluff-pictures/bp87-medium.webp",
+      "large": "/assets/bluff-pictures/bp87-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "artist": "Andrei Niemimäki",
+      "license": "CC BY-SA 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Magic_Lantern.jpg"
+    }
+  },
+  {
+    "id": "bp88",
+    "title": "圖片題",
+    "pictureTitle": "驗溫器",
+    "level": 3,
+    "category": "科技",
+    "answer": "驗溫器",
+    "explanation": {
+      "example": "可藉液柱或氣體體積變化觀察溫度變化。",
+      "clarification": "早期形式未必具現代溫度刻度。",
+      "detail": "利用物質隨溫度變化的性質指示冷熱的早期裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Thermoscope",
+      "title": "Thermoscope"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp88-small.webp",
+      "medium": "/assets/bluff-pictures/bp88-medium.webp",
+      "large": "/assets/bluff-pictures/bp88-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "artist": "Chatsam",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Mus%C3%A9e_des_Arts_et_M%C3%A9tiers_thermoscope_de_galil%C3%A9e_1592.JPG"
+    }
+  },
+  {
+    "id": "bp89",
+    "title": "圖片題",
+    "pictureTitle": "風速計",
+    "level": 3,
+    "category": "科技",
+    "answer": "風速計",
+    "explanation": {
+      "example": "轉速可用於推估風速。",
+      "clarification": "與主要判斷風向的風向標不同。",
+      "detail": "用來測量空氣流動速度的儀器，有些以旋轉構造量測風速。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Anemometer",
+      "title": "Anemometer"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp89-small.webp",
+      "medium": "/assets/bluff-pictures/bp89-medium.webp",
+      "large": "/assets/bluff-pictures/bp89-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "photographer: Archival Photograph by Mr. Sean Linehan, NOS, NGS",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Wea00920.jpg"
+    }
+  },
+  {
+    "id": "bp90",
+    "title": "圖片題",
+    "pictureTitle": "洞穴珍珠",
+    "level": 3,
+    "category": "地質",
+    "answer": "洞穴珍珠",
+    "explanation": {
+      "detail": "洞穴滴水環境中以礦物逐層包覆小核心形成的圓形結核。",
+      "example": "水流及小核心的移動可影響外形。",
+      "clarification": "不是貝類所形成的真正珍珠。"
+    },
+    "source": {
+      "title": "Cave pearl",
+      "url": "https://en.wikipedia.org/wiki/Cave_pearl"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp90-small.webp",
+      "medium": "/assets/bluff-pictures/bp90-medium.webp",
+      "large": "/assets/bluff-pictures/bp90-large.webp"
+    },
+    "imageCredit": {
+      "url": "https://commons.wikimedia.org/wiki/File:Cave_Pearls.JPG",
+      "license": "CC BY-SA 3.0",
+      "artist": "Original uploader was WTucker at en.wikipedia",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+    }
+  },
+  {
+    "id": "bp91",
+    "title": "圖片題",
+    "pictureTitle": "玻璃琴",
+    "level": 3,
+    "category": "工藝",
+    "answer": "玻璃琴",
+    "explanation": {
+      "example": "以手指接觸構件可產生聲音。",
+      "clarification": "不是將玻璃杯直接敲碎的表演。",
+      "detail": "使用多個不同大小的玻璃構件振動發出音高的樂器。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Glass_harmonica",
+      "title": "Glass harmonica"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp91-small.webp",
+      "medium": "/assets/bluff-pictures/bp91-medium.webp",
+      "large": "/assets/bluff-pictures/bp91-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "George Grove (editor)",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Page_674_(A_Dictionary_of_Music_and_Musicians-Volume_1).jpg"
+    }
+  },
+  {
+    "id": "bp92",
+    "title": "圖片題",
+    "pictureTitle": "水鐘",
+    "level": 3,
+    "category": "歷史",
+    "answer": "水鐘",
+    "explanation": {
+      "example": "水位或流量變化可對應經過時間。",
+      "clarification": "不必利用太陽照射來讀取時間。",
+      "detail": "藉由水流入或流出的過程計量時間的裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Water_clock",
+      "title": "Water clock"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp92-small.webp",
+      "medium": "/assets/bluff-pictures/bp92-medium.webp",
+      "large": "/assets/bluff-pictures/bp92-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+      "artist": "Marsyas",
+      "license": "CC BY-SA 2.5",
+      "url": "https://commons.wikimedia.org/wiki/File:AGMA_Clepsydre.jpg"
+    }
+  },
+  {
+    "id": "bp93",
+    "title": "圖片題",
+    "pictureTitle": "冰芯",
+    "level": 3,
+    "category": "科學",
+    "answer": "冰芯",
+    "explanation": {
+      "example": "冰層中可能保存氣泡與沉積物資訊。",
+      "clarification": "不是由現代冰箱製造的普通冰柱。",
+      "detail": "從冰川或冰蓋鑽取的柱形冰樣，可用來研究過去環境。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Ice_core",
+      "title": "Ice core"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp93-small.webp",
+      "medium": "/assets/bluff-pictures/bp93-medium.webp",
+      "large": "/assets/bluff-pictures/bp93-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "Photo by Lonnie Thompson, Byrd Polar Research Center, Ohio State University.",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Icecore_4.jpg"
+    }
+  },
+  {
+    "id": "bp94",
+    "title": "圖片題",
+    "pictureTitle": "樹輪年代學",
+    "level": 3,
+    "category": "科學",
+    "answer": "樹輪年代學",
+    "explanation": {
+      "example": "可比對年輪寬窄排列的特徵。",
+      "clarification": "並非每棵樹的年輪都同樣容易辨識。",
+      "detail": "根據木材生長年輪研究年代與環境變化的方法。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Dendrochronology",
+      "title": "Dendrochronology"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp94-small.webp",
+      "medium": "/assets/bluff-pictures/bp94-medium.webp",
+      "large": "/assets/bluff-pictures/bp94-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "Arpingstone",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Tree.ring.arp.jpg"
+    }
+  },
+  {
+    "id": "bp95",
+    "title": "圖片題",
+    "pictureTitle": "磁性流體",
+    "level": 3,
+    "category": "科學",
+    "answer": "磁性流體",
+    "explanation": {
+      "example": "磁場分布可使液面凸起成尖峰。",
+      "clarification": "不是一般黑色墨水自己長出刺。",
+      "detail": "含微小磁性粒子的液體，在磁場下會形成特殊形狀。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Ferrofluid",
+      "title": "Ferrofluid"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp95-small.webp",
+      "medium": "/assets/bluff-pictures/bp95-medium.webp",
+      "large": "/assets/bluff-pictures/bp95-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+      "artist": "Gregory F. Maxwell < gmaxwell@gmail.com > PGP : 0xB0413BFA",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Ferrofluid_Magnet_under_glass_edit.jpg"
+    }
+  },
+  {
+    "id": "bp96",
+    "title": "圖片題",
+    "pictureTitle": "氣凝膠",
+    "level": 3,
+    "category": "材料",
+    "answer": "氣凝膠",
+    "explanation": {
+      "example": "高孔隙率可使部分類型具有良好隔熱性能。",
+      "clarification": "外形像霧，但仍是固體材料。",
+      "detail": "多孔、極低密度的固體材料，由凝膠結構製成。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Aerogel",
+      "title": "Aerogel"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp96-small.webp",
+      "medium": "/assets/bluff-pictures/bp96-medium.webp",
+      "large": "/assets/bluff-pictures/bp96-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "Courtesy NASA/JPL-Caltech",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Aerogel_hand.jpg"
+    }
+  },
+  {
+    "id": "bp97",
+    "title": "圖片題",
+    "pictureTitle": "沙漠玫瑰結晶",
+    "level": 3,
+    "category": "地質",
+    "answer": "沙漠玫瑰結晶",
+    "explanation": {
+      "example": "沙粒可能嵌於晶體構造中。",
+      "clarification": "不是真花乾燥後變成石頭。",
+      "detail": "石膏或重晶石等礦物在特定環境形成花瓣狀晶簇。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Desert_rose_%28crystal%29",
+      "title": "Desert rose (crystal)"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp97-small.webp",
+      "medium": "/assets/bluff-pictures/bp97-medium.webp",
+      "large": "/assets/bluff-pictures/bp97-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Didier Descouens",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Roses_des_Sables_Tunisie.jpg"
+    }
+  },
+  {
+    "id": "bp98",
+    "title": "圖片題",
+    "pictureTitle": "鮞粒岩",
+    "level": 3,
+    "category": "地質",
+    "answer": "鮞粒岩",
+    "explanation": {
+      "example": "部分鮞粒由礦物逐層包覆核心形成。",
+      "clarification": "外形像魚卵但並非真的卵化石。",
+      "detail": "由多個小球形鮞粒膠結形成的沉積岩。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Oolite",
+      "title": "Oolite"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp98-small.webp",
+      "medium": "/assets/bluff-pictures/bp98-medium.webp",
+      "large": "/assets/bluff-pictures/bp98-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": null,
+      "artist": "Wilson44691",
+      "license": "Public domain",
+      "url": "https://commons.wikimedia.org/wiki/File:Ooids,_Joulter_Cays,_Bahamas.jpg"
+    }
+  },
+  {
+    "id": "bp99",
+    "title": "圖片題",
+    "pictureTitle": "海冰霜花",
+    "level": 3,
+    "category": "地質",
+    "answer": "海冰霜花",
+    "explanation": {
+      "detail": "寒冷條件下在新海冰表面形成的細緻冰晶構造。",
+      "example": "溫差和水汽凝結可以促成結晶成長。",
+      "clarification": "不是植物開花。"
+    },
+    "source": {
+      "title": "Frost flower (sea ice)",
+      "url": "https://en.wikipedia.org/wiki/Frost_flower_%28sea_ice%29"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp99-small.webp",
+      "medium": "/assets/bluff-pictures/bp99-medium.webp",
+      "large": "/assets/bluff-pictures/bp99-large.webp"
+    },
+    "imageCredit": {
+      "url": "https://commons.wikimedia.org/wiki/File:Frostflowers2.png",
+      "license": "Public domain",
+      "artist": "Triboy123",
+      "licenseUrl": null
+    }
+  },
+  {
+    "id": "bp100",
+    "title": "圖片題",
+    "pictureTitle": "驗電器",
+    "level": 3,
+    "category": "科技",
+    "answer": "驗電器",
+    "explanation": {
+      "detail": "利用帶電物體引起的靜電作用判斷是否存在電荷的裝置。",
+      "example": "圖中是早期指針式驗電器，帶電物體靠近時會吸引可自由轉動的金屬指針。",
+      "clarification": "指針沒有磁化，與以磁場指示方向的羅盤不同。"
+    },
+    "source": {
+      "title": "Electroscope",
+      "url": "https://en.wikipedia.org/wiki/Electroscope"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp100-small.webp",
+      "medium": "/assets/bluff-pictures/bp100-medium.webp",
+      "large": "/assets/bluff-pictures/bp100-large.webp"
+    },
+    "imageCredit": {
+      "url": "https://commons.wikimedia.org/wiki/File:Gilberts_versorium_needle_electroscope.png",
+      "license": "Public domain",
+      "artist": "Sylvanus Phillips Thompson",
+      "licenseUrl": null
+    }
+  },
+  {
+    "id": "bp101",
+    "title": "圖片題",
+    "pictureTitle": "傅科擺",
+    "level": 3,
+    "category": "科學",
+    "answer": "傅科擺",
+    "explanation": {
+      "example": "效果隨緯度而異。",
+      "clarification": "不是特意用馬達將擺動方向轉動的玩具。",
+      "detail": "用長擺的擺動平面相對地面變化展示地球自轉的裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Foucault_pendulum",
+      "title": "Foucault pendulum"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp101-small.webp",
+      "medium": "/assets/bluff-pictures/bp101-medium.webp",
+      "large": "/assets/bluff-pictures/bp101-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "artist": "Rémih",
+      "license": "CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Panth%C3%A9on_Pendule_de_Foucault2.JPG"
+    }
+  },
+  {
+    "id": "bp102",
+    "title": "圖片題",
+    "pictureTitle": "高爾頓板",
+    "level": 3,
+    "category": "科學",
+    "answer": "高爾頓板",
+    "explanation": {
+      "example": "大量小球落入各格後可形成鐘形分布。",
+      "clarification": "不是靠磁力把球全部吸向中央。",
+      "detail": "小球經過多列釘柱向左右落下，用於示範機率分布的裝置。"
+    },
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Galton_board",
+      "title": "Galton board"
+    },
+    "image": {
+      "small": "/assets/bluff-pictures/bp102-small.webp",
+      "medium": "/assets/bluff-pictures/bp102-medium.webp",
+      "large": "/assets/bluff-pictures/bp102-large.webp"
+    },
+    "imageCredit": {
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Exhibit made by Estes Objethos Atelier, photo by Rodrigo.Argenton",
+      "license": "CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Galton_box.jpg"
+    }
+  }
+]

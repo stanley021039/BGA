@@ -13,6 +13,7 @@ import UiField from '../../components/UiField.vue';
 import UiIcon from '../../components/UiIcon.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
 import BluffReview from './BluffReview.vue';
+import BluffPicture from './BluffPicture.vue';
 import PlayerAvatar from '../../components/PlayerAvatar.vue';
 import BluffSettings from './BluffSettings.vue';
 import { useBluffSpeech } from './bluff-speech';
@@ -230,7 +231,14 @@ function rank(index: number) {
     hero-title="誰的解釋最可信？"
     description="3–9 人 · 每人輪流當一次想想"
     :facts="[
-      { label: '題目難度', value: state.options.levels.join('／') + ' 級' },
+      {
+        label: '題目模式／難度',
+        value:
+          (state.options.mode === 'picture' ? '圖片題' : '文字題') +
+          ' · ' +
+          state.options.levels.join('／') +
+          ' 級',
+      },
       { label: '看身分時間', value: state.options.roleSeconds + ' 秒' },
       { label: '入座人數', value: state.players.length + '／9 人' },
     ]"
@@ -263,17 +271,23 @@ function rank(index: number) {
             variant="choices"
             data-private
             ><article
-              v-for="choice in state.choices"
+              v-for="(choice, index) in state.choices"
               :key="choice.id"
               class="vue-bluff-question-card"
               data-media-choice
               ><span class="vue-bluff-level" :data-level="choice.level"
                 >難度 {{ choice.level }} 級</span
-              ><h3>{{ choice.title }}</h3
+              ><BluffPicture
+                v-if="choice.image"
+                :image="choice.image"
+                small
+                :description="'候選圖片 ' + (index + 1)" /><h3 v-else>{{ choice.title }}</h3
               ><UiButton
                 variant="primary"
                 label="選擇此題"
-                :aria-label="'選擇題目：' + choice.title"
+                :aria-label="
+                  choice.image ? '選擇候選圖片 ' + (index + 1) : '選擇題目：' + choice.title
+                "
                 :disabled="blocked"
                 :pending="actions.pending"
                 @click="actions.command('choose', { questionId: choice.id })" /></article
@@ -286,7 +300,7 @@ function rank(index: number) {
         <template v-else-if="['preparing', 'discussion'].includes(state.phase)"
           ><div v-if="state.phase === 'preparing'" class="vue-bluff-prompt"
             ><h3>{{ state.prompt?.title }}</h3
-            ><p
+            ><BluffPicture v-if="state.prompt?.image" :image="state.prompt.image" /><p
               >難度 {{ state.prompt?.level }} ·
               {{
                 state.prompt?.hints.length
@@ -400,7 +414,8 @@ function rank(index: number) {
                     : '沒有類別提示'
                 }}</p
               ></header
-            ><ul class="vue-bluff-seats"
+            ><BluffPicture v-if="state.prompt?.image" :image="state.prompt.image" /><ul
+              class="vue-bluff-seats"
               ><li
                 v-for="player in explainers"
                 :key="player.id"

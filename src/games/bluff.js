@@ -2,11 +2,23 @@
 const { assertCanManageSettings } = require('../rooms/permissions');
 const { randomUUID } = require('node:crypto');
 const { PartyRoom, fail, clone, text } = require('./party-base'),
-  { QUESTIONS } = require('./bluff-catalog');
+  { QUESTIONS } = require('./bluff-catalog'),
+  PICTURE_QUESTIONS = require('./bluff-picture-catalog.json'),
+  { versionedAsset } = require('../http/asset-version');
+
+function questionBank(mode) {
+  return mode === 'picture' ? PICTURE_QUESTIONS : QUESTIONS;
+}
+function questionImage(q) {
+  return (
+    q.image &&
+    Object.fromEntries(Object.entries(q.image).map(([size, url]) => [size, versionedAsset(url)]))
+  );
+}
 class BluffRoom extends PartyRoom {
   constructor(code, name, rng, now) {
     super('bluff', code, name, 9, 3, rng, now);
-    this.options = { levels: [1, 2, 3], roleSeconds: 30 };
+    this.options = { mode: 'text', levels: [1, 2, 3], roleSeconds: 30 };
     this.deadline = null;
     this.botMemories = {};
     this.sequence = [];
@@ -39,26 +51,32 @@ class BluffRoom extends PartyRoom {
   }
   configure(id, data) {
     assertCanManageSettings(this, id);
-    if (!['waiting', 'finished'].includes(this.phase)) fail('MATCH_STARTED', '開始後不能改難度');
-    const levels = data.levels === undefined ? this.options.levels : data.levels,
+    if (!['waiting', 'finished'].includes(this.phase))
+      fail('MATCH_STARTED', '開始後不能修改題目設定');
+    const mode = data.mode === undefined ? this.options.mode || 'text' : data.mode;
+    if (!['text', 'picture'].includes(mode)) fail('INVALID_MODE', '請選文字題或圖片題', 400);
+    const allowedLevels = mode === 'picture' ? [2, 3] : [1, 2, 3];
+    const retainedLevels = this.options.levels.filter((level) => allowedLevels.includes(level));
+    const defaultLevels = retainedLevels.length ? retainedLevels : allowedLevels;
+    const levels = data.levels === undefined ? defaultLevels : data.levels,
       roleSeconds = data.roleSeconds === undefined ? this.options.roleSeconds : data.roleSeconds;
     if (![10, 30, 60].includes(roleSeconds))
       fail('INVALID_ROLE_SECONDS', '看身分時間只能選 10 秒、30 秒或 1 分鐘', 400);
     if (
       !Array.isArray(levels) ||
       !levels.length ||
-      levels.length > 3 ||
+      levels.length > allowedLevels.length ||
       new Set(levels).size !== levels.length ||
-      levels.some((n) => ![1, 2, 3].includes(n))
+      levels.some((n) => !allowedLevels.includes(n))
     )
-      fail('INVALID_LEVELS', '請選 1–3 級難度', 400);
+      fail('INVALID_LEVELS', mode === 'picture' ? '圖片題請選普通或困難' : '請選 1–3 級難度', 400);
     if (
-      QUESTIONS.filter((q) => levels.includes(q.level) && this.available(q)).length <
+      questionBank(mode).filter((q) => levels.includes(q.level) && this.available(q)).length <
       this.activePlayers().length + 2
     )
       fail('NOT_ENOUGH_QUESTIONS', '未禁用題數不足三選一', 400);
-    this.options = { levels: levels.slice(), roleSeconds };
-    this.event('settings', '更新題目難度與看身分時間');
+    this.options = { mode, levels: levels.slice(), roleSeconds };
+    this.event('settings', '更新題目設定');
   }
   index(n) {
     const i = this.rng(n);
@@ -66,7 +84,7 @@ class BluffRoom extends PartyRoom {
     return i;
   }
   start() {
-    const pool = QUESTIONS.filter(
+    const pool = questionBank(this.options.mode).filter(
         (q) => this.options.levels.includes(q.level) && this.available(q),
       ),
       seats = this.activePlayers().map((p) => p.id),
@@ -140,7 +158,17 @@ class BluffRoom extends PartyRoom {
         this.phase = 'preparing';
         this.deadline = this.now() + this.options.roleSeconds * 1000;
         this.botMemories = Object.fromEntries(
-          this.players.filter((p) => p.bot).map((p) => [p.id, this.view(p.id).secretAnswer]),
+          this.players
+            .filter((p) => p.bot)
+            .map((p) => {
+              const view = this.view(p.id);
+              return [
+                p.id,
+                q.image && view.secretAnswer
+                  ? view.secretAnswer + '，' + view.secretExplanation.detail
+                  : view.secretAnswer,
+              ];
+            }),
         );
         this.event('choose', '題目已選定，查看自己的角色。');
       } else if (action === 'ban') {
@@ -329,7 +357,11 @@ class BluffRoom extends PartyRoom {
       resultId,
       questionId: this.question.id,
       round: this.round,
-      title: this.question.title,
+      title: this.question.pictureTitle || this.question.title,
+      ...(this.question.image && {
+        image: this.question.image,
+        imageCredit: this.question.imageCredit,
+      }),
       level: this.question.level,
       answer: this.question.answer,
       explanation: this.question.explanation,
@@ -416,6 +448,7 @@ class BluffRoom extends PartyRoom {
         const b = this.banBallots[r.resultId];
         return {
           ...r,
+          ...(r.image && { image: questionImage(r) }),
           ban: b
             ? {
                 votes: b.votes.length,
@@ -432,12 +465,17 @@ class BluffRoom extends PartyRoom {
       }),
       choices:
         this.phase === 'selecting' && id === this.thinkerId
-          ? this.offeredChoices().map((q) => ({ id: q.id, title: q.title, level: q.level }))
+          ? this.offeredChoices().map((q) => ({
+              id: q.id,
+              title: q.title,
+              level: q.level,
+              ...(q.image && { image: questionImage(q) }),
+            }))
           : [],
       reactions: this.reactions.filter(
         (r) => r.roundId === this.roundId && this.now() - r.at < 6000,
       ),
-      options: this.options,
+      options: { ...this.options, mode: this.options.mode || 'text' },
       deadline: this.deadline,
       serverNow: this.now(),
       thinkerId: this.thinkerId,
@@ -447,16 +485,30 @@ class BluffRoom extends PartyRoom {
       prompt: active
         ? {
             title: q.title,
+            ...(q.image && { image: questionImage(q) }),
             level: q.level,
             hints:
               q.level === 1
                 ? [q.category]
                 : q.level === 2
-                  ? [...new Set(QUESTIONS.map((q) => q.category))]
+                  ? [...new Set(questionBank(this.options.mode).map((q) => q.category))]
                       .filter(
                         (c) =>
                           c === q.category ||
-                          ['氣象', '動物', '天文']
+                          (this.options.mode === 'picture'
+                            ? [
+                                '動物',
+                                '植物',
+                                '歷史',
+                                '工藝',
+                                '地質',
+                                '科技',
+                                '生物',
+                                '建築',
+                                '民俗',
+                              ]
+                            : ['氣象', '動物', '天文']
+                          )
                             .filter((c) => c !== q.category)
                             .slice(0, 2)
                             .includes(c),
