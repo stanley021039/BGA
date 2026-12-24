@@ -136,23 +136,12 @@
       font-weight: 700;
       margin-block-end: 8px;
     }
-    label {
+    label:not(.ui-field) {
       display: flex;
       align-items: center;
       gap: 8px;
       min-block-size: 44px;
       font-size: 14px;
-    }
-    select {
-      min-inline-size: 0;
-      max-inline-size: 100%;
-      min-block-size: 44px;
-      border: 1px solid var(--stitch-line);
-      border-radius: 8px;
-      padding: 8px;
-      color: var(--stitch-ink);
-      background: var(--stitch-surface);
-      font: inherit;
     }
     input[type='checkbox']:not(.ui-checkbox-input) {
       inline-size: 20px;

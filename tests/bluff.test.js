@@ -490,3 +490,81 @@ test('explainers answer once with shared text; thinker drafts marks for the tabl
   assert.deepEqual(r.view(thinker).answers, {});
   assert.deepEqual(r.view(thinker).draft, { challenges: [], honestId: null });
 });
+
+test('picture mode removes easy difficulty and preserves text mode settings', () => {
+  const r = new BluffRoom('ABC123', '難度測試', () => 0);
+  for (let i = 0; i < 3; i++) r.add('玩家' + i);
+  r.configure(r.host, { levels: [1] });
+  r.configure(r.host, { mode: 'picture' });
+  assert.deepEqual(r.options.levels, [2, 3]);
+  assert.throws(() => r.configure(r.host, { levels: [1] }), /普通或困難/);
+  assert.deepEqual(r.options.levels, [2, 3]);
+  r.configure(r.host, { mode: 'text', levels: [1] });
+  assert.deepEqual(r.options.levels, [1]);
+});
+test('picture bank supports nine-player matches at each level and hides image credit until reveal', () => {
+  const cards = require('../src/games/bluff-picture-catalog.json');
+  assert.equal(new Set(cards.map((q) => q.id)).size, 102);
+  assert.equal(cards.filter((q) => q.level === 1).length, 0);
+  for (const level of [2, 3]) {
+    assert.equal(cards.filter((q) => q.level === level).length, 51);
+    const r = new BluffRoom('ABC123', '圖片測試', () => 0);
+    for (let i = 0; i < 9; i++) r.add('玩家' + i);
+    r.configure(r.host, { mode: 'picture', levels: [level] });
+    r.start();
+    assert.equal(r.view(r.thinkerId).choices.length, 3);
+    const used = new Set();
+    for (let i = 0; i < 9; i++) {
+      choose(r);
+      assert.ok(!used.has(r.question.id));
+      used.add(r.question.id);
+      assert.equal(r.question.level, level);
+      const publicView = r.observerView();
+      assert.equal(publicView.prompt.title, '圖片題');
+      assert.ok(publicView.prompt.image.large);
+      assert.equal(publicView.secretAnswer, null);
+      assert.equal(publicView.prompt.source, undefined);
+      assert.equal(publicView.prompt.imageCredit, undefined);
+      discuss(r);
+      const honest = r.players.find((p) => r.roles[p.id] === 'honest');
+      act(r, r.thinkerId, 'guess', { targetId: honest.id, confirmed: true });
+      assert.ok(r.results.at(-1).imageCredit.url);
+      if (i < 8) act(r, r.host, 'next');
+    }
+    assert.equal(r.phase, 'finished');
+    assert.equal(r.results.length, 9);
+    r.configure(r.host, { mode: 'text' });
+    assert.equal(r.options.mode, 'text');
+  }
+});
+
+test('picture catalog assets are opaque, bounded WebP files with attribution and can be excluded', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sharp = require('sharp');
+  const cards = require('../src/games/bluff-picture-catalog.json');
+  const bounds = { small: [240, 180], medium: [480, 360], large: [768, 512] };
+  assert.equal(new Set(cards.map((q) => q.pictureTitle)).size, cards.length);
+  for (const q of cards) {
+    assert.equal(q.title, '圖片題');
+    assert.ok(
+      q.imageCredit.artist &&
+        q.imageCredit.license &&
+        q.imageCredit.url.startsWith('https://commons.wikimedia.org/'),
+    );
+    for (const [size, url] of Object.entries(q.image)) {
+      assert.equal(url, '/assets/bluff-pictures/' + q.id + '-' + size + '.webp');
+      const file = path.join(__dirname, '../public', url);
+      const metadata = await sharp(file).metadata();
+      assert.equal(metadata.format, 'webp');
+      assert.ok(metadata.width <= bounds[size][0] && metadata.height <= bounds[size][1]);
+      assert.ok(fs.statSync(file).size < 256 * 1024);
+    }
+  }
+  const r = new BluffRoom('ABC123', '禁題', () => 0);
+  for (let i = 0; i < 3; i++) r.add('玩家' + i);
+  r.questionExclusionProvider = (id) => id === cards[0].id;
+  r.configure(r.host, { mode: 'picture', levels: [2] });
+  r.start();
+  assert.ok(!r.view(r.thinkerId).choices.some((q) => q.id === cards[0].id));
+});

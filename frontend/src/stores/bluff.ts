@@ -5,7 +5,7 @@ import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia';
 import { useRoomStore } from './room';
 import { useQueuedSave } from '../composables/queued-save';
-import type { BluffReaction, BluffSnapshot } from '../contracts/bluff';
+import type { BluffMode, BluffReaction, BluffSnapshot } from '../contracts/bluff';
 import type { GameSoundOwner } from '../contracts/sounds';
 export const useBluffStore = defineStore('bluff', () => {
   const room = useRoomStore(),
@@ -13,12 +13,20 @@ export const useBluffStore = defineStore('bluff', () => {
     setup = computed(() => !!state.value && ['waiting', 'finished'].includes(state.value.phase)),
     editable = computed(() => room.settingsManager && setup.value && !room.terminal);
   useRoomEventSounds(room, state, bluffCues);
-  const draft = reactive({ levels: [1, 2, 3], roleSeconds: 30 }),
+  const draft = reactive<{ mode: BluffMode; levels: number[]; roleSeconds: number }>({
+      mode: 'text',
+      levels: [1, 2, 3],
+      roleSeconds: 30,
+    }),
     canonical = ref(''),
     key = () =>
-      JSON.stringify({ levels: [...draft.levels].sort(), roleSeconds: draft.roleSeconds }),
+      JSON.stringify({
+        mode: draft.mode,
+        levels: [...draft.levels].sort(),
+        roleSeconds: draft.roleSeconds,
+      }),
     dirty = computed(() => !!canonical.value && key() !== canonical.value);
-  const save = useQueuedSave<{ levels: number[]; roleSeconds: number }>({
+  const save = useQueuedSave<{ mode: BluffMode; levels: number[]; roleSeconds: number }>({
     allowed: () => editable.value,
     blocked: () => room.busy,
     save: (value) => room.command('settings', value),
@@ -31,10 +39,12 @@ export const useBluffStore = defineStore('bluff', () => {
       if (!value) return;
       const adopt = !canonical.value || !editable.value || (!save.pending.value && !dirty.value);
       canonical.value = JSON.stringify({
+        mode: value.mode,
         levels: [...value.levels].sort(),
         roleSeconds: value.roleSeconds,
       });
       if (adopt) {
+        draft.mode = value.mode;
         draft.levels = [...value.levels];
         draft.roleSeconds = value.roleSeconds;
       }
@@ -44,12 +54,18 @@ export const useBluffStore = defineStore('bluff', () => {
   );
   function queue() {
     if (!editable.value) return;
+    const allowedLevels = draft.mode === 'picture' ? [2, 3] : [1, 2, 3];
+    if (draft.mode === 'picture' && draft.levels.includes(1)) {
+      draft.levels = draft.levels.filter((level) => level !== 1);
+      if (!draft.levels.length) draft.levels = [2, 3];
+    }
     if (!draft.levels.length) {
-      draft.levels = [...(state.value?.options.levels || [1, 2, 3])];
+      const retained = state.value?.options.levels.filter((level) => allowedLevels.includes(level));
+      draft.levels = retained?.length ? retained : allowedLevels;
       save.invalidate('題目難度至少選一種。');
       return;
     }
-    save.enqueue({ levels: [...draft.levels], roleSeconds: draft.roleSeconds });
+    save.enqueue({ mode: draft.mode, levels: [...draft.levels], roleSeconds: draft.roleSeconds });
   }
   async function start() {
     if (!editable.value || !state.value || state.value.players.length < 3) return;

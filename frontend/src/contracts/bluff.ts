@@ -1,5 +1,17 @@
 import { array, record, text } from '../services/validation';
 import { readRoomSnapshot, type RoomSnapshot } from './room';
+export type BluffMode = 'text' | 'picture';
+export interface BluffPicture {
+  small: string;
+  medium: string;
+  large: string;
+}
+export interface BluffPictureCredit {
+  artist: string;
+  license: string;
+  licenseUrl: string | null;
+  url: string;
+}
 export type BluffRole = 'thinker' | 'honest' | 'bluffer';
 export const bluffRoles: Record<BluffRole, string> = {
   thinker: '想想',
@@ -20,6 +32,8 @@ export interface BluffResult {
   answer: string;
   explanation: BluffExplanation | null;
   source: { title: string; url: string };
+  image?: BluffPicture;
+  imageCredit?: BluffPictureCredit;
   thinkerName: string;
   honestName: string;
   selectedName: string;
@@ -61,14 +75,14 @@ export interface BluffSnapshot extends RoomSnapshot {
   roundId: string | null;
   interrupted: boolean;
   canGuess: boolean;
-  options: { levels: number[]; roleSeconds: number };
+  options: { mode: BluffMode; levels: number[]; roleSeconds: number };
   deadline: number | null;
   thinkerId: string | null;
   myRole: BluffRole | null;
   secretAnswer: string | null;
   secretExplanation: BluffExplanation | null;
-  prompt: { title: string; level: number; hints: string[] } | null;
-  choices: { id: string; title: string; level: number }[];
+  prompt: { title: string; level: number; hints: string[]; image?: BluffPicture } | null;
+  choices: { id: string; title: string; level: number; image?: BluffPicture }[];
   readyIds: string[];
   spokenIds: string[];
   challenges: string[];
@@ -88,6 +102,36 @@ const role = (v: unknown): v is BluffRole => ['thinker', 'honest', 'bluffer'].in
 const level = (v: unknown): v is number => integer(v) && [1, 2, 3].includes(v);
 function invalid(): never {
   throw Error('瞎掰王房間資料格式不正確。');
+}
+function picture(v: unknown): BluffPicture | undefined {
+  if (v === undefined) return undefined;
+  const image = record(v);
+  for (const size of ['small', 'medium', 'large']) {
+    if (
+      !new RegExp('^/assets/bluff-pictures/bp[0-9]+-' + size + '\\.webp\\?v=[A-Za-z0-9_-]+$').test(
+        text(image[size]),
+      )
+    )
+      return invalid();
+  }
+  return { small: text(image.small), medium: text(image.medium), large: text(image.large) };
+}
+function pictureCredit(v: unknown): BluffPictureCredit | undefined {
+  if (v === undefined) return undefined;
+  const credit = record(v);
+  if (
+    !text(credit.artist) ||
+    !text(credit.license) ||
+    !/^https?:\/\//i.test(text(credit.url)) ||
+    (credit.licenseUrl != null && !/^https?:\/\//i.test(text(credit.licenseUrl)))
+  )
+    return invalid();
+  return {
+    artist: text(credit.artist),
+    license: text(credit.license),
+    url: text(credit.url),
+    licenseUrl: credit.licenseUrl == null ? null : text(credit.licenseUrl),
+  };
 }
 function strings(v: unknown) {
   const items = array(v);
@@ -124,10 +168,13 @@ export function readBluffSnapshot(value: unknown): BluffSnapshot {
   )
     return invalid();
   if (base.phase === 'waiting' ? r.roundId !== null : !text(r.roundId)) return invalid();
+  const mode = options.mode ?? 'text';
+  if (mode !== 'text' && mode !== 'picture') return invalid();
   if (
     !levels.length ||
     levels.length > 3 ||
     !levels.every(level) ||
+    (mode === 'picture' && levels.includes(1)) ||
     new Set(levels).size !== levels.length ||
     ![10, 30, 60].includes(Number(options.roleSeconds)) ||
     !integer(options.roleSeconds)
@@ -151,12 +198,17 @@ export function readBluffSnapshot(value: unknown): BluffSnapshot {
   if (r.prompt !== null) {
     const p = record(r.prompt);
     if (!text(p.title) || !level(p.level)) return invalid();
-    prompt = { title: text(p.title), level: p.level, hints: strings(p.hints) };
+    prompt = {
+      title: text(p.title),
+      level: p.level,
+      hints: strings(p.hints),
+      image: picture(p.image),
+    };
   }
   const choices = array(r.choices).map((v) => {
     const c = record(v);
     if (!text(c.id) || !text(c.title) || !level(c.level)) return invalid();
-    return { id: text(c.id), title: text(c.title), level: c.level };
+    return { id: text(c.id), title: text(c.title), level: c.level, image: picture(c.image) };
   });
   if (
     choices.length > 3 ||
@@ -268,6 +320,8 @@ export function readBluffSnapshot(value: unknown): BluffSnapshot {
       answer: a.answer,
       explanation: explanation(a.explanation),
       source: { title: text(source.title), url: text(source.url) },
+      image: picture(a.image),
+      imageCredit: pictureCredit(a.imageCredit),
       thinkerName: text(a.thinkerName),
       honestName: text(a.honestName),
       selectedName: text(a.selectedName),
@@ -299,7 +353,7 @@ export function readBluffSnapshot(value: unknown): BluffSnapshot {
     roundId: typeof r.roundId === 'string' ? r.roundId : null,
     interrupted: r.interrupted,
     canGuess: r.canGuess,
-    options: { levels: levels as number[], roleSeconds: Number(options.roleSeconds) },
+    options: { mode, levels: levels as number[], roleSeconds: Number(options.roleSeconds) },
     deadline: typeof r.deadline === 'number' ? r.deadline : null,
     thinkerId: typeof r.thinkerId === 'string' ? r.thinkerId : null,
     myRole: role(r.myRole) ? r.myRole : null,
