@@ -5,7 +5,7 @@ import BearCompanion from '../../components/BearCompanion.vue';
 import BarrageFrames from '../../engines/barrage-frames.js';
 
 import SceneHealth from '../../components/SceneHealth.vue';
-import SceneWalkRibbon from '../../components/SceneWalkRibbon.vue';
+import SceneWalkTrail from '../../components/SceneWalkTrail.vue';
 import SceneCosmeticArt from '../../components/SceneCosmeticArt.vue';
 import { cosmetic } from '../../contracts/scene-cosmetics';
 import SceneTitleArt from '../../components/SceneTitleArt.vue';
@@ -103,6 +103,8 @@ const mountedTrailScale = computed(() =>
   props.visitor.cosmetics?.mount && !props.visitor.controlledBoss ? 1.4 : 1,
 );
 const trailSize = ref({ width: 0, height: 0 });
+// Kept after the first step so stopping and walking again reuses the same nodes.
+const trailUsed = ref(false);
 const walkingArt = computed(() => cosmetic(props.visitor.cosmetics?.trail));
 const trailDesign = computed(() => walkingArt.value?.variantOf || walkingArt.value?.id);
 const ribbonTrail = computed(() => trailDesign.value === 'trail-rainbow');
@@ -173,6 +175,7 @@ watch([left, top], ([x, y]) => {
     ...trail.value.slice(-3),
     { id: ++trailSerial, x: trailFrom.x, y: trailY(trailFrom.y), endX: x, endY: trailY(y), angle },
   ];
+  trailUsed.value = true;
   trailFrom = { x, y, time };
   stopTrailMotion ??= watchMotionCancellation(clearTrail);
 });
@@ -677,37 +680,20 @@ window.addEventListener('resize', positionBubble);
       ></SceneNameplate
     >
     <SceneHealth v-if="visitor.maxHealth" :visitor="visitor" :self="self" :connected="connected" />
-    <Teleport v-if="trailParent && visitor.cosmetics?.trail && trail.length" :to="trailParent">
-      <SceneWalkRibbon
-        v-if="ribbonTrail"
-        :segments="trail"
+    <Teleport v-if="trailParent && visitor.cosmetics?.trail && trailUsed" :to="trailParent">
+      <SceneWalkTrail
+        :id="visitor.cosmetics.trail"
+        :key="visitor.cosmetics.trail"
+        :points="trail"
         :width="trailSize.width"
         :height="trailSize.height"
         :size-scale="mountedTrailScale"
+        :ribbon="ribbonTrail"
+        :oriented="orientedTrail"
         :alternate="!!walkingArt?.variantOf"
+        :large="!!trailDesign?.startsWith('trail-')"
+        @finished="removeTrail"
       />
-      <template v-for="point in trail" :key="point.id">
-        <span
-          v-if="ribbonTrail"
-          class="walk-ribbon-segment"
-          aria-hidden="true"
-          @animationend.self="removeTrail(point.id)"
-        />
-        <SceneCosmeticArt
-          v-else
-          :id="visitor.cosmetics.trail"
-          scene
-          class="scene-walk-trail"
-          :class="{ 'scene-walk-trail-new': trailDesign?.startsWith('trail-') }"
-          :style="{
-            left: point.x + '%',
-            top: point.y + '%',
-            '--trail-scale': mountedTrailScale,
-            '--trail-heading': orientedTrail ? point.angle + 0.41 + 'rad' : '0rad',
-          }"
-          @animationend.self="removeTrail(point.id)"
-        />
-      </template>
     </Teleport>
   </component>
 </template>
@@ -781,34 +767,6 @@ window.addEventListener('resize', positionBubble);
   inset-block-start: -34%;
   inline-size: 100%;
   block-size: 48%;
-}
-.scene-walk-trail {
-  position: absolute;
-  inline-size: calc(46px * var(--trail-scale, 1));
-  block-size: calc(29px * var(--trail-scale, 1));
-  transform: translate(-50%, -26%);
-  pointer-events: none;
-  animation: scene-walk-fade 440ms ease-out both;
-}
-.scene-walk-trail-new {
-  inline-size: calc(clamp(45px, 8vmin, 64px) * var(--trail-scale, 1));
-  block-size: calc(clamp(29px, 5vmin, 40px) * var(--trail-scale, 1));
-  transform: translate(-50%, -26%) rotate(var(--trail-heading));
-}
-.walk-ribbon-segment {
-  position: absolute;
-  inline-size: 0;
-  block-size: 0;
-  pointer-events: none;
-  animation: scene-walk-fade 440ms ease-out both;
-}
-@keyframes scene-walk-fade {
-  from {
-    opacity: 0.8;
-  }
-  to {
-    opacity: 0;
-  }
 }
 .scene-cosmetic-name {
   text-shadow: 0 0 4px var(--stitch-artwork-swatch-7dd3fc);

@@ -37,6 +37,11 @@ const points = computed(() => {
   }
   return tail;
 });
+// Four segments bend at most three times; fixed nodes avoid DOM churn while walking.
+const sparkles = computed(() => {
+  const bends = points.value.slice(1, -1);
+  return [0, 1, 2].map((index) => bends[index]);
+});
 function ribbonPath(offset: number) {
   const shifted = points.value.map(([x, y], index, path) => {
     const [ax, ay] = path[Math.max(0, index - 1)];
@@ -62,7 +67,7 @@ function ribbonPath(offset: number) {
 </script>
 <template>
   <svg
-    v-if="points.length > 1"
+    v-show="points.length > 1"
     class="walk-ribbon"
     :viewBox="'0 0 ' + width + ' ' + height"
     data-design="trail-rainbow"
@@ -78,9 +83,10 @@ function ribbonPath(offset: number) {
     />
     <path :d="ribbonPath(-3.06)" class="walk-ribbon-light" :stroke-width="0.8 * sizeScale" />
     <path
-      v-for="([x, y], index) in points.slice(1, -1)"
+      v-for="(point, index) in sparkles"
       :key="index"
-      :transform="'translate(' + x + ' ' + y + ') scale(' + sizeScale + ')'"
+      :visibility="point ? undefined : 'hidden'"
+      :transform="point && 'translate(' + point[0] + ' ' + point[1] + ') scale(' + sizeScale + ')'"
       d="M0-4 0.8-0.8 4 0 .8 .8 0 4-.8 .8-4 0-.8-.8Z"
       class="walk-ribbon-sparkle"
     />
