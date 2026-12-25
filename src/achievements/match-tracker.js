@@ -61,6 +61,18 @@ function newMatchChallenge(room, id, actions) {
       break;
   }
 }
+// Plans can change until the leader resolves, so only the resolved scene counts.
+function assistedScenes(room, seat) {
+  return room.results.filter((result) =>
+    result.participants.some(
+      (p) =>
+        p.id === seat &&
+        p.stance === 'assist' &&
+        !p.skipped &&
+        [...(p.note || '').trim()].length >= 4,
+    ),
+  ).length;
+}
 function attachMatchAchievements(room) {
   if (!TYPES.has(room.type)) return;
   const newGame = Object.hasOwn(newMatchActions, room.type);
@@ -135,7 +147,7 @@ function attachMatchAchievements(room) {
             current.longText.has(p.seat_id)
           )
             challenges.push('telephone-color-relay');
-          if (room.type === 'trpg' && (current.assists.get(p.seat_id)?.size || 0) >= 3)
+          if (room.type === 'trpg' && assistedScenes(room, p.seat_id) >= 3)
             challenges.push('trpg-support-three');
           return {
             ...p,
@@ -186,7 +198,6 @@ function attachMatchAchievements(room) {
         challenges: new Map(),
         colors: new Set(),
         longText: new Set(),
-        assists: new Map(),
         completed: null,
       };
       return result;
@@ -204,12 +215,7 @@ function attachMatchAchievements(room) {
         targetRole = this.roles?.[targetId],
         artistId = this.order?.[this.shown],
         shapeCount = this.drafts?.[artistId]?.length,
-        already =
-          this.type === 'trpg'
-            ? Object.hasOwn(this.plans || {}, id)
-            : this.type === 'telephone'
-              ? Object.hasOwn(this.submissions || {}, id)
-              : false,
+        already = this.type === 'telephone' ? Object.hasOwn(this.submissions || {}, id) : false,
         result = act.call(this, id, action, data);
       const effective = newGame
         ? newMatchActions[this.type].includes(action) && data.roundId === roundId
@@ -261,16 +267,6 @@ function attachMatchAchievements(room) {
             current.colors.add(id);
           if (typeof data.text === 'string' && [...data.text.trim()].length >= 8)
             current.longText.add(id);
-        }
-        if (
-          this.type === 'trpg' &&
-          action === 'plan' &&
-          !already &&
-          data.stance === 'assist' &&
-          [...(data.note || '').trim()].length >= 4
-        ) {
-          if (!current.assists.has(id)) current.assists.set(id, new Set());
-          current.assists.get(id).add(round);
         }
       }
       return result;

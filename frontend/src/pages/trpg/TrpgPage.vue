@@ -46,7 +46,7 @@ async function handleOffline(id: string) {
     if (!guard()) return;
     const ok = await confirmation.value?.ask(
       remove
-        ? `移除離線領隊「${p.name}」並交棒？本幕會保留，但所有人需要重新準備。`
+        ? `移除離線領隊「${p.name}」並交棒？${state.value?.phase === 'reveal' ? '結果會保留，由下一位領隊繼續。' : '本幕會保留，但所有人需要重新準備。'}`
         : `讓「${p.name}」本幕休息？不會代替其擲骰，也不會恢復或消耗其專注。`,
       remove ? '移除並交棒' : '本幕休息',
     );
@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
     >
     <template #side-actions
       ><section v-if="offline.length" class="vue-game-panel vue-trpg-offline"
-        ><h3>離線席位</h3><p>離線滿 15 秒且尚未準備，房主可確認處理。</p
+        ><h3>離線席位</h3><p>離線滿 15 秒的席位，房主可確認處理。</p
         ><UiButton
           v-for="player in offline"
           :key="player.id"

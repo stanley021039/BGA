@@ -228,7 +228,12 @@ class Room {
       return;
     }
     let movable = alive.filter((p) => p.stack > 0);
+    // Everyone else is all in for no more than this player already bet, so there is
+    // nothing to call even when a short blind left currentBet higher.
+    const covered =
+      movable.length === 1 && alive.every((p) => p === movable[0] || p.bet <= movable[0].bet);
     if (
+      !covered &&
       movable.some((p) => !p.acted || p.bet < this.currentBet) &&
       !(movable.length <= 1 && movable.every((p) => p.bet >= this.currentBet))
     )

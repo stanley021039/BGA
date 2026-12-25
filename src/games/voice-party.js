@@ -139,7 +139,13 @@ class VoicePartyRoom extends PartyRoom {
   }
   afterGuess() {}
   record(result) {
-    this.results.push({ round: this.round, actorId: this.actorId, ...result });
+    this.results.push({
+      round: this.round,
+      actorId: this.actorId,
+      // Kept with the result: players may leave before everyone has read it.
+      names: this.activePlayers().map(({ id, name }) => ({ id, name })),
+      ...result,
+    });
     this.setPhase('reveal');
     this.event('reveal', '第 ' + this.round + ' 回合已揭曉');
     if (this.round === this.roundLimit) this.finish();

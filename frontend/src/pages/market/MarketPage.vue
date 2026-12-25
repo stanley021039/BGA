@@ -103,7 +103,8 @@ onMounted(() => market.start());
   ><div class="vue-market-feedback"
     ><StatusSlot
       :message="market.message || (market.loading ? '正在載入股市冥燈…' : '')"
-      :error="market.failed" /><UiButton
+      :error="market.failed"
+      :persistent="market.failed || market.loading || market.busy || !!market.attempt" /><UiButton
       v-if="market.attempt"
       icon="refresh"
       :label="market.attempt.acknowledged ? '更新已確認的操作結果' : '重試確認同一筆操作'"

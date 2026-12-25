@@ -2,6 +2,7 @@
 import AudioSettings from '../../engines/audio-settings.js';
 import { playActionFeedback } from '../../services/action-sounds';
 import { computed, ref, watch } from 'vue';
+import { useBrainwaveSounds } from '../../composables/brainwave-sounds';
 import { useRoomStore } from '../../stores/room';
 import type { RoomSnapshot } from '../../contracts/room';
 import PartyArtwork, { shapeOptions, type PartyShape } from '../../components/PartyArtwork.vue';
@@ -26,6 +27,7 @@ interface Result {
   deltas?: Record<string, number>;
   die?: number | null;
   penalized?: string[];
+  names?: { id: string; name: string }[];
 }
 interface VoicePartyState extends RoomSnapshot {
   round: number;
@@ -67,6 +69,7 @@ watch(state, (next, previous) => {
     playActionFeedback();
   }
 });
+useBrainwaveSounds(room);
 const phaseLabels: Record<string, string> = {
   waiting: '等待玩家',
   prepare: '領圖者選題',
@@ -83,7 +86,9 @@ const active = computed(
 const reveal = computed(() => ['reveal', 'finished'].includes(state.value?.phase || ''));
 const actor = computed(() => state.value?.actorId === state.value?.me);
 const person = (id: string | null) =>
-  state.value?.players.find((player) => player.id === id)?.name || '玩家';
+  state.value?.players.find((player) => player.id === id)?.name ||
+  state.value?.latest?.names?.find((player) => player.id === id)?.name ||
+  '玩家';
 const choices = computed(() => {
   const question = state.value?.question;
   return Array.isArray(question) ? question : question?.options || [];

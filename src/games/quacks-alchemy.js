@@ -130,6 +130,9 @@ const methods = {
         position: 0,
         rat: 0,
         ready: false,
+        exploded: false,
+        stopped: false,
+        explosionId: null,
         draws: 0,
         budget: 0,
         bought: [],
@@ -266,6 +269,8 @@ const methods = {
     if (
       a.patientId === 'ears' &&
       c.color === 'white' &&
+      // 攪拌均勻 already returns the first white chip for free.
+      !(this.fortune?.id === 'stirred' && !p.firstWhite) &&
       this.white(p) + c.value <= this.threshold(p)
     ) {
       if (a.essence >= 2)

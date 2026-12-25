@@ -18,6 +18,7 @@ interface OracleState {
   errors: number;
   maxErrors: number;
   readyCount: number;
+  names?: { id: string; name: string }[];
   board: TraceBoard | null;
   words: string[];
   boards: Record<string, TraceBoard>;
@@ -45,7 +46,9 @@ watch(
   },
 );
 const person = (id: string | null) =>
-  props.snapshot.players.find((player) => player.id === id)?.name || '玩家';
+  props.snapshot.players.find((player) => player.id === id)?.name ||
+  oracle.value.names?.find((player) => player.id === id)?.name ||
+  '玩家';
 const myTurn = computed(() => oracle.value.turnId === props.snapshot.me);
 const editable = computed(
   () => !!oracle.value.board && !oracle.value.board.submitted && !room.busy,

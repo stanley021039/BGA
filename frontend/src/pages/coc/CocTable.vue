@@ -240,7 +240,12 @@ async function act(action: string, data: Record<string, unknown> = {}) {
             ><p>狀態：{{ conditionLabels[me.condition] || me.condition }}</p
             ><div
               v-if="
-                !state.combat && !state.tutorial && !state.pending && !state.offer && !state.check
+                state.phase !== 'finished' &&
+                !state.combat &&
+                !state.tutorial &&
+                !state.pending &&
+                !state.offer &&
+                !state.check
               "
               class="coc-actions"
               ><UiButton

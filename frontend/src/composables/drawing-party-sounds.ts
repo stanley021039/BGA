@@ -1,12 +1,30 @@
 import GameSounds from '../engines/game-sounds.js';
 import { onScopeDispose, watch } from 'vue';
 import type { MinimalSnapshot } from '../contracts/minimal';
+import type { RoomSnapshot } from '../contracts/room';
 import type { TelephoneSnapshot } from '../contracts/telephone';
 import type { useRoomStore } from '../stores/room';
 
-type Snapshot = MinimalSnapshot | TelephoneSnapshot;
+interface BrainwaveSnapshot extends RoomSnapshot {
+  type: 'brainwave';
+  roundId: string | null;
+  actorId: string | null;
+  interrupted: boolean;
+}
+type Snapshot = MinimalSnapshot | TelephoneSnapshot | BrainwaveSnapshot;
 
 export function drawingPartyCue(value: Snapshot, previous: Snapshot) {
+  if (value.type === 'brainwave' && previous.type === 'brainwave') {
+    if (
+      value.phase === 'prepare' &&
+      value.roundId &&
+      value.roundId !== previous.roundId &&
+      value.actorId === value.me &&
+      !value.interrupted
+    )
+      return { cue: 'turn', key: `brainwave:lead:${value.roundId}` };
+    return;
+  }
   if (value.type === 'minimal' && previous.type === 'minimal') {
     const round = value.roundId;
     if (!round || value.interrupted) return;

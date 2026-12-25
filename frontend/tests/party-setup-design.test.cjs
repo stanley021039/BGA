@@ -50,7 +50,9 @@ test('voice-party selection survives a same-round snapshot and locks only after 
             ? { useRoomStore: () => room }
             : id.endsWith('action-sounds')
               ? { playActionFeedback() {} }
-              : {},
+              : id.endsWith('brainwave-sounds')
+                ? { useBrainwaveSounds() {} }
+                : {},
     }),
   );
   const scope = vue.effectScope();

@@ -227,7 +227,11 @@ class MajorityRoom {
       this.completeAchievementUnit('abandoned');
       return;
     }
-    if (this.presenterId === target && this.phase !== 'choosing') this.nextPresenterId = next.id;
+    if (
+      this.nextPresenterId === target ||
+      (this.presenterId === target && this.phase !== 'choosing')
+    )
+      this.nextPresenterId = next.id;
     if (this.phase === 'finished') {
       // A stopped or team result is already decided; leaving afterwards never crowns someone new.
       // Read it off the result itself: the host may already have picked another mode.
@@ -259,6 +263,15 @@ class MajorityRoom {
         reason: '玩家不足，本局提前結束',
       };
       this.event('finish', '玩家不足，本局提前結束');
+      this.completeAchievementUnit('abandoned');
+      return;
+    }
+    // Whoever is left joined for the next match, so there is no vote to close.
+    if (this.isTournament() && this.phase === 'answering' && !this.participantIds.length) {
+      this.phase = 'finished';
+      this.deadline = null;
+      this.winner = { ids: [], score: 0, reason: '參賽者都已離席，本局提前結束' };
+      this.event('finish', this.winner.reason);
       this.completeAchievementUnit('abandoned');
       return;
     }

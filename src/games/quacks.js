@@ -263,6 +263,10 @@ class QuacksRoom extends PartyRoom {
       for (let i = 0; i < 2; i++) p.bag.push(this.chip('white', 2));
       p.bag.push(this.chip('white', 3), this.chip('orange', 1), this.chip('green', 1));
     }
+    // Choosing patients comes before the first round, which is what clears these.
+    this.fortune = null;
+    this.fortuneRevealId = null;
+    this.fortuneDrawnAt = null;
     this.initMarket();
     if (this.options.alchemists) this.initAlchemy();
     else {
