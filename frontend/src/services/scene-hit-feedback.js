@@ -80,9 +80,17 @@ export function createSceneHitFeedback({
     animation.onfinish = animation.oncancel = stop;
     return stop;
   }
-  function react(avatar, hit, tier) {
-    if (!avatar || reactions.size >= 6 || bursts.size >= 6) return;
+  function measure(avatar) {
     const portrait = avatar.querySelector('.scene-avatar-portrait');
+    return {
+      portrait,
+      box: avatar.getBoundingClientRect(),
+      art: portrait?.getBoundingClientRect(),
+      width: avatar.offsetWidth,
+    };
+  }
+  function react(avatar, hit, tier, { portrait, box, art, width }) {
+    if (reactions.size >= 6 || bursts.size >= 6) return;
     const dir = hit.fromX > hit.toX ? -1 : 1;
     if (portrait?.animate && !hit.blocked) {
       reactions.get(portrait)?.();
@@ -113,11 +121,9 @@ export function createSceneHitFeedback({
     burst.setAttribute('aria-hidden', 'true');
     burst.innerHTML =
       '<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="23"/><path d="m40 7 5 24 22 9-22 5-5 28-6-27-27-6 27-7Z"/><path d="m13 13 12 12m30 30 12 12m0-54L55 25M25 55 13 67"/></svg>';
-    const box = avatar.getBoundingClientRect(),
-      art = portrait?.getBoundingClientRect();
-    const scale = box.width / (avatar.offsetWidth || box.width || 1) || 1;
+    const scale = box.width / (width || box.width || 1) || 1;
     burst.style.left =
-      (art?.width ? (art.left + art.width / 2 - box.left) / scale : avatar.offsetWidth / 2) + 'px';
+      (art?.width ? (art.left + art.width / 2 - box.left) / scale : width / 2) + 'px';
     burst.style.top = (art?.height ? (art.top + art.height / 2 - box.top) / scale : -24) + 'px';
     avatar.appendChild(burst);
     animate(
@@ -232,13 +238,18 @@ export function createSceneHitFeedback({
         node,
       ]),
     );
+    const targets = [];
     for (const hit of fresh) {
       if (!local && (hit.fromId === snapshot.selfId || hit.toId === snapshot.selfId)) local = hit;
       if (time - (lastReact.get(hit.toId) ?? -Infinity) < 110) continue;
       lastReact.set(hit.toId, time);
       while (lastReact.size > 128) lastReact.delete(lastReact.keys().next().value);
-      if (motion && motionAllowed()) react(actors.get(hit.toId), hit, hit.tier);
+      const avatar = actors.get(hit.toId);
+      if (avatar && targets.length < 6 && motion && motionAllowed()) targets.push([avatar, hit]);
     }
+    // Read every position before inserting anything, so one batch forces one layout.
+    const boxes = targets.map(([avatar]) => measure(avatar));
+    targets.forEach(([avatar, hit], index) => react(avatar, hit, hit.tier, boxes[index]));
     if (local) {
       if (sound && time - lastSound >= 250) {
         lastSound = time;

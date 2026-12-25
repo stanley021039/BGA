@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoomStore } from '../stores/room';
 import { useChatStore } from '../stores/chat';
+import { useSceneBody } from '../composables/scene-body';
 import RoomBackground from './RoomBackground.vue';
 import RoomSidePanel from './RoomSidePanel.vue';
 import SpectatorRoster from './SpectatorRoster.vue';
@@ -36,6 +37,8 @@ const room = useRoomStore(),
   drawerOpen = computed(
     () => mobile.value && !props.focused && (rosterOpen.value || chatOpen.value),
   );
+// Spectators see an inert room background without the scene itself.
+useSceneBody(() => (props.observer ? { roomBackground: '' } : {}));
 let previousTrigger: HTMLElement | null = null;
 function togglePanel(side: 'left' | 'right') {
   previousTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;

@@ -286,3 +286,78 @@ test('the fast sweep only updates rooms with a short effect and leaves the prese
   assert.equal(b.events('state').at(-1).phase, 'waiting');
   assert.deepEqual(alive, []);
 });
+
+test('a full write buffer keeps a healthy stream open and resumes with only the newest view', async () => {
+  const { room, stream } = setup();
+  const a = connection();
+  a.res = Object.assign(new EventEmitter(), a.res, {
+    writableLength: 24000,
+    write(text) {
+      this.chunks.push(text);
+      return !text.startsWith('event: state');
+    },
+  });
+  stream.subscribe(room, { ...a, user: { id: 'u1' }, playerId: 'p1' });
+  assert.equal(a.res.ended, false);
+  for (const phase of ['drawing', 'voting', 'results']) {
+    room.phase = phase;
+    stream.notify(room);
+    await tick();
+  }
+  const phases = () => a.events('state').map((view) => view.phase);
+  assert.deepEqual(phases(), ['waiting'], 'views do not pile up behind an unread one');
+  a.res.emit('drain');
+  assert.deepEqual(phases(), ['waiting', 'results']);
+  assert.equal(a.res.ended, false);
+  assert.equal(a.res.listenerCount('drain'), 1);
+  stream.close();
+});
+
+for (const [name, options, blocked] of [
+  ['stops reading', { stallMs: 0 }, 24000],
+  ['exceeds the backlog limit', { backlogBytes: 1000 }, 24000],
+])
+  test(`a client that ${name} is closed`, () => {
+    const { room, stream } = setup(options);
+    const a = connection();
+    a.res = Object.assign(new EventEmitter(), a.res, {
+      writableLength: blocked,
+      write: () => false,
+    });
+    stream.subscribe(room, { ...a, user: { id: 'u1' }, playerId: 'p1' });
+    assert.equal(a.res.ended, true);
+    assert.equal(stream.watched(room.code), false);
+    stream.close();
+  });
+
+test('a large view over real HTTP is delivered without dropping the connection', async (t) => {
+  const http = require('node:http');
+  const { room, stream } = setup({
+    sweepMs: 20,
+    project: (r) => ({ phase: r.phase, filler: 'x'.repeat(100000) }),
+  });
+  const server = http.createServer((req, res) =>
+    stream.subscribe(room, { req, res, user: { id: 'u1' }, playerId: 'p1' }),
+  );
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    stream.close();
+    server.closeAllConnections();
+    server.close();
+  });
+  const response = await new Promise((resolve) =>
+    http.get({ host: '127.0.0.1', port: server.address().port }, resolve),
+  );
+  let text = '';
+  let ended = false;
+  response.on('data', (chunk) => (text += chunk));
+  response.on('end', () => (ended = true));
+  for (let i = 1; i <= 3; i++) {
+    room.phase = 'phase-' + i;
+    const deadline = Date.now() + 3000;
+    while (!text.includes(`"phase":"phase-${i}"`) && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.match(text, new RegExp(`"phase":"phase-${i}"`));
+  }
+  assert.equal(ended, false);
+});

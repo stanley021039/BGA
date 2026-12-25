@@ -29,6 +29,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { visibleSummons } from '../../services/attack-placement';
 import { useLobbyStore } from '../../stores/lobby';
 import { useLobbyBackgroundStore } from '../../stores/lobby-background';
+import { useSceneBody } from '../../composables/scene-body';
 import UiDialog from '../../components/UiDialog.vue';
 import UiButton from '../../components/UiButton.vue';
 import UiChoiceCard from '../../components/UiChoiceCard.vue';
@@ -164,6 +165,8 @@ const controls = useSceneControls({
   },
 });
 const background = useLobbyBackgroundStore();
+const shownBackground = computed(() => (background.visible ? background.selected : 'default'));
+useSceneBody(() => ({ sceneMounted: '', sceneBackground: shownBackground.value }));
 const summons = computed(() => visibleSummons(lobby.snapshot));
 const sounds = ExpressionSounds?.create();
 let attackAim: { x: number; y: number } | undefined;
@@ -472,7 +475,7 @@ defineExpose({ openChat });
     ><div
       ref="stage"
       class="lobby-backdrop"
-      :data-background="background.visible ? background.selected : 'default'"
+      :data-background="shownBackground"
       :class="{ 'is-self-hover': selfHover, 'arena-expanded-stage': expanded }"
       tabindex="0"
       :aria-label="

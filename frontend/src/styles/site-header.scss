@@ -353,8 +353,9 @@
 
 // C03 is opt-in: keep legacy header and per-game layout contracts outside this root.
 // Extra ownership specificity prevents public playful/site-header rules from
-// moving the approved brand, navigation, or account controls.
-$c03: 'body[data-visual-theme] [data-site-header].site-header.vue-site-header:has(>.vue-site-header-c03)';
+// moving the approved brand, navigation, or account controls. mountPage marks the
+// owner; `:has()` here rechecked the header on every inserted scene node (#496).
+$c03: 'body[data-visual-theme] [data-site-header].site-header.vue-site-header[data-ui-owner]';
 #{$c03} {
   font-family: var(--stitch-font-family);
   display: block;
@@ -720,6 +721,6 @@ $c03: 'body[data-visual-theme] [data-site-header].site-header.vue-site-header:ha
 
 // Keep the existing game-specific focus owners authoritative over header visibility.
 body[data-visual-theme]:is(.vue-game-focus, .vue-draw-focus, .vue-race-lesson-focus)
-  [data-site-header].site-header.vue-site-header:has(> .vue-site-header-c03) {
+  [data-site-header].site-header.vue-site-header[data-ui-owner] {
   display: none;
 }
