@@ -70,7 +70,7 @@ const blocked = computed(
       }
     : useBluffSpeech(
         () => state.value,
-        (text) => answer(text),
+        (text) => answerSpoken(text),
       ),
   writing = ref(false),
   written = ref(''),
@@ -122,15 +122,35 @@ watch(
   },
 );
 
+const ANSWER_MAX = 240,
+  tooLong = (text: string) => [...text.trim()].length > ANSWER_MAX;
 // Each explainer answers once, by voice or typed text; answers open to the table.
 async function answer(text: string) {
   const value = text.trim();
-  if (!value || blocked.value || state.value.phase !== 'discussion') return;
+  if (!value || tooLong(value) || blocked.value || state.value.phase !== 'discussion') return;
   await actions.command('answer', { text: value });
   if (state.value.spokenIds.includes(state.value.me)) {
     writing.value = false;
     written.value = '';
   }
+}
+// A spoken answer that was not accepted moves to the text box instead of vanishing.
+async function answerSpoken(text: string) {
+  const scope = room.scope,
+    round = state.value.roundId;
+  await answer(text);
+  if (
+    scope !== room.scope ||
+    round !== state.value.roundId ||
+    state.value.phase !== 'discussion' ||
+    state.value.spokenIds.includes(state.value.me)
+  )
+    return '';
+  written.value = text;
+  writing.value = true;
+  return tooLong(text)
+    ? `答案最多 ${ANSWER_MAX} 字，內容已放進文字框，請刪減後送出。`
+    : '尚未送出，內容已放進文字框，請確認後送出。';
 }
 function toggleShown(id: string) {
   shown.value = shown.value.includes(id)
@@ -530,7 +550,7 @@ function rank(index: number) {
                       icon="check"
                       label="確認"
                       :pending="actions.pending"
-                      :disabled="blocked || !written.trim()" /></form
+                      :disabled="blocked || !written.trim() || tooLong(written)" /></form
                   ><p
                     v-if="talk.status.value"
                     class="vue-bluff-speech-status"
@@ -572,7 +592,7 @@ function rank(index: number) {
           :state="state"
           :disabled="blocked"
           @ban="(id) => actions.command('ban', { resultId: id })"
-        /><BluffSettings v-if="state.phase === 'finished'" /> </div
+        /><BluffSettings v-if="state.phase === 'finished' && !observer" /> </div
       ><footer class="vue-bluff-bottom"
         ><span v-if="state.phase === 'discussion'" class="vue-bluff-decision"
           >公三小 {{ state.draft.challenges.length }}／2 · 老實人：{{

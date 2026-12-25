@@ -198,7 +198,10 @@ function attachMatchAchievements(room) {
         stepId = this.stepId,
         roundId = this.roundId,
         p = this.player(id),
-        targetRole = this.roles?.[data.targetId],
+        // The shared 瞎掰王 table marks first and then sends `decide` without a target.
+        targetId =
+          this.type === 'bluff' && action === 'decide' ? this.draft?.honestId : data.targetId,
+        targetRole = this.roles?.[targetId],
         artistId = this.order?.[this.shown],
         shapeCount = this.drafts?.[artistId]?.length,
         already =
@@ -235,8 +238,8 @@ function attachMatchAchievements(room) {
           if (!current.challenges.has(seat)) current.challenges.set(seat, new Set());
           current.challenges.get(seat).add(challenge);
         };
-        if (this.type === 'bluff' && action === 'guess') {
-          if (targetRole === 'bluffer') add(data.targetId, 'bluff-convincing');
+        if (this.type === 'bluff' && ['guess', 'decide'].includes(action)) {
+          if (targetRole === 'bluffer') add(targetId, 'bluff-convincing');
           if (targetRole === 'honest') add(id, 'bluff-lie-detector');
         }
         if (

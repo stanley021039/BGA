@@ -34,6 +34,7 @@ class BluffRoom extends PartyRoom {
     this.thinkerId = null;
     this.question = null;
     this.choices = [];
+    this.hintDecoys = [];
     this.banBallots = {};
     this.reactions = [];
     this.reactionTimes = {};
@@ -83,6 +84,32 @@ class BluffRoom extends PartyRoom {
     if (!Number.isInteger(i) || i < 0 || i >= n) throw Error('無效抽題結果');
     return i;
   }
+  shuffled(items) {
+    const deck = items.slice();
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = this.index(i + 1);
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+  level2Categories(except) {
+    return [
+      ...new Set(
+        questionBank(this.options.mode)
+          .filter((q) => q.level === 2)
+          .map((q) => q.category),
+      ),
+    ].filter((category) => category !== except);
+  }
+  hints(q) {
+    if (q.level === 1) return [q.category];
+    if (q.level !== 2) return [];
+    // Rounds saved before decoys were stored still need two alternatives.
+    const decoys = this.hintDecoys?.length
+      ? this.hintDecoys
+      : this.level2Categories(q.category).slice(0, 2);
+    return [q.category, ...decoys].sort();
+  }
   start() {
     const pool = questionBank(this.options.mode).filter(
         (q) => this.options.levels.includes(q.level) && this.available(q),
@@ -96,10 +123,12 @@ class BluffRoom extends PartyRoom {
     const honestSeats = sequence.map(() => this.index(count - 1)),
       first = this.index(count),
       thinkerOrder = seats.slice(first).concat(seats.slice(0, first));
+    // Spares fill the other two choices, so they must not follow catalog order.
+    const spareQuestions = this.shuffled(pool);
     this.prepare();
     this.players.forEach((p) => (p.score = 3));
     this.sequence = sequence;
-    this.spareQuestions = pool;
+    this.spareQuestions = spareQuestions;
     this.honestSeats = honestSeats;
     this.thinkerOrder = thinkerOrder;
     this.banBallots = {};
@@ -147,11 +176,15 @@ class BluffRoom extends PartyRoom {
       if (action === 'choose') {
         if (this.phase !== 'selecting') fail('INVALID_PHASE', '現在不能選題');
         if (id !== this.thinkerId) fail('THINKER_ONLY', '只有想想可以選題', 403);
-        const q = this.offeredChoices().find((q) => q.id === data.questionId);
+        const offered = this.offeredChoices(),
+          q = offered.find((q) => q.id === data.questionId);
         if (!q) fail('INVALID_QUESTION', '題目已禁用或不是本輪選項', 400);
-        const primary = this.sequence[this.round - 1];
-        this.spareQuestions = this.spareQuestions.filter((v) => v.id !== q.id);
-        if (primary.id !== q.id && this.available(primary)) this.spareQuestions.push(primary);
+        // Passed-over questions go to the back so the next thinker sees new ones.
+        this.spareQuestions = this.spareQuestions
+          .filter((v) => !offered.some((o) => o.id === v.id))
+          .concat(offered.filter((v) => v.id !== q.id));
+        this.hintDecoys =
+          q.level === 2 ? this.shuffled(this.level2Categories(q.category)).slice(0, 2) : [];
         this.sequence[this.round - 1] = q;
         this.question = q;
         this.choices = [];
@@ -441,7 +474,9 @@ class BluffRoom extends PartyRoom {
         !observer && this.phase === 'preparing' && this.now() < this.deadline
           ? this.roles[id]
           : null,
-      q = this.question;
+      q = this.question,
+      // Pages only know current seats; an id of someone who left is unreadable.
+      seated = (ids) => ids.filter((pid) => this.player(pid));
     return clone({
       ...base,
       results: this.results.map((r) => {
@@ -487,34 +522,7 @@ class BluffRoom extends PartyRoom {
             title: q.title,
             ...(q.image && { image: questionImage(q) }),
             level: q.level,
-            hints:
-              q.level === 1
-                ? [q.category]
-                : q.level === 2
-                  ? [...new Set(questionBank(this.options.mode).map((q) => q.category))]
-                      .filter(
-                        (c) =>
-                          c === q.category ||
-                          (this.options.mode === 'picture'
-                            ? [
-                                '動物',
-                                '植物',
-                                '歷史',
-                                '工藝',
-                                '地質',
-                                '科技',
-                                '生物',
-                                '建築',
-                                '民俗',
-                              ]
-                            : ['氣象', '動物', '天文']
-                          )
-                            .filter((c) => c !== q.category)
-                            .slice(0, 2)
-                            .includes(c),
-                      )
-                      .sort()
-                  : [],
+            hints: this.hints(q),
           }
         : null,
       // Subtitles last six seconds; the speech log is public while people talk.
@@ -530,15 +538,18 @@ class BluffRoom extends PartyRoom {
               .filter((e) => this.player(e.playerId))
               .map((e) => ({ id: e.id, playerId: e.playerId, name: e.name, text: e.text }))
           : [],
-      readyIds: this.readyIds,
-      spokenIds: this.spokenIds,
-      challenges: this.challenges,
+      readyIds: seated(this.readyIds),
+      spokenIds: seated(this.spokenIds),
+      challenges: seated(this.challenges),
       botStatements: observer && this.phase !== 'discussion' ? {} : this.botStatements,
       // Answers are open to the table once given; the thinker's marks are a live draft.
       answers: this.phase === 'discussion' ? { ...this.botStatements, ...this.answers } : {},
       draft:
         !observer && this.phase === 'discussion'
-          ? { challenges: this.draft.challenges, honestId: this.draft.honestId }
+          ? {
+              challenges: seated(this.draft.challenges),
+              honestId: seated([this.draft.honestId])[0] ?? null,
+            }
           : { challenges: [], honestId: null },
       canGuess:
         this.phase === 'discussion' &&
