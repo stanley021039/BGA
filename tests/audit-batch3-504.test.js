@@ -41,6 +41,25 @@ test('同頻：指定的下一位出題者先離開，改由仍在座的人出�
   room.newRound();
   assert.equal(room.presenterId, seats[3]);
 });
+test('同頻：一般模式只剩晚到者時，由他們接著開始下一題', () => {
+  for (const phase of ['choosing', 'answering', 'review', 'result']) {
+    const room = new MajorityRoom('ABCDEF', '同頻', () => 0);
+    const seats = seated(room, 3);
+    room.start();
+    if (phase !== 'choosing') {
+      room.question = { type: 'two', prompt: '選一個', options: ['甲', '乙'] };
+      room.phase = phase;
+    }
+    const late = [room.add('晚到甲').id, room.add('晚到乙').id];
+    room.host = late[0];
+    for (const seat of seats) room.kick(late[0], seat, true);
+    if (phase === 'result') room.newRound();
+    assert.equal(room.phase, 'choosing', phase);
+    assert.ok(late.includes(room.presenterId), phase);
+    assert.deepEqual(room.participantIds, late);
+    assert.ok(room.view(late[1]));
+  }
+});
 test('同頻：淘汰賽只剩晚到者時中止收場，最後一位參賽者可以離開', () => {
   const room = new MajorityRoom('ABCDEF', '同頻', () => 0);
   const seats = seated(room, 3);
