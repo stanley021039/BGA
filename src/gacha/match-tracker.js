@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto');
 const MANAGEMENT = new Set([
   'start',
   'next',
+  'oracle-next',
   'restart',
   'reset',
   'settings',
@@ -42,6 +43,8 @@ function normalEnd(room) {
   if (type === 'telephone') return room.round >= room.roundLimit && room.books?.length >= 2;
   if (type === 'trpg') return room.round >= 6 && typeof room.winner?.restored === 'boolean';
   if (type === 'quacks' && room.round < 9) return false;
+  // A failed oracle has no winner but was still played to its end; an abandoned one has no summary.
+  if (type === 'draw' && room.options?.playMode === 'oracle') return !!room.oracle.summary;
   return winners(room).size > 0;
 }
 function attachGachaMatch(room, freezeParticipants, purpose = 'production') {

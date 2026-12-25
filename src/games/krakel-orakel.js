@@ -83,6 +83,7 @@ class KrakelOrakel {
     room.round = 0;
     room.roundLimit = 4;
     room.gameRunId = randomUUID();
+    room.achievementUnits.matchId = room.gameRunId;
     room.results = [];
     room.winner = null;
     room.presenterId = null;
@@ -94,6 +95,7 @@ class KrakelOrakel {
     this.nextRound(room);
   }
   nextRound(room) {
+    room.achievementCapacity();
     const used = new Set(this.used);
     const difficulty = room.options.oracleDifficulty === 'hard' ? 'hard' : 'easy';
     const words = [
@@ -143,6 +145,7 @@ class KrakelOrakel {
     this.terms = terms;
     room.phase = 'oracle-drawing';
     room.deadline = room.now() + DRAWING_SECONDS * 1000;
+    room.beginAchievementUnit(this.seats);
     room.event('oracle-drawing', '第 ' + room.round + ' 輪開始描線');
   }
   turnId() {
@@ -153,12 +156,14 @@ class KrakelOrakel {
     room.deadline = room.now() + ELIMINATION_SECONDS * 1000;
     room.event('oracle-guessing', '作品已公開，輪流排除詞語');
   }
-  eliminate(room, id, termId) {
+  eliminate(room, id, termId, chosen = false) {
     if (room.phase !== 'oracle-guessing' || this.turnId() !== id)
       fail('ORACLE_NOT_TURN', '現在還不能淘汰');
     if (!this.terms.some((term) => term.id === termId) || this.eliminated.includes(termId))
       fail('ORACLE_INVALID_TERM', '此詞語已淘汰或不存在', 400);
     this.eliminated.push(termId);
+    // Credited before the last pick completes the round's unit; timeouts are not credited.
+    if (chosen) this.participated(room, id);
     if (this.eliminated.length < this.terms.length / 2) {
       room.deadline = room.now() + ELIMINATION_SECONDS * 1000;
       room.event('oracle-eliminate', '已淘汰一張詞卡');
@@ -169,6 +174,7 @@ class KrakelOrakel {
     ).length;
     this.errors += mistakes;
     this.summary = { mistakes, round: room.round };
+    room.completeAchievementUnit('rules_completed');
     room.deadline = null;
     if (this.errors > this.seats.length || room.round === room.roundLimit) {
       room.phase = 'finished';
@@ -201,13 +207,14 @@ class KrakelOrakel {
         if (room.phase !== 'oracle-reveal') fail('INVALID_PHASE', '揭曉後才能進入下一輪');
         return this.nextRound(room);
       }
-      if (action === 'oracle-eliminate') return this.eliminate(room, id, data.termId);
+      if (action === 'oracle-eliminate') return this.eliminate(room, id, data.termId, true);
       const board = this.boards[id];
       if (room.phase !== 'oracle-drawing' || !board || board.submitted)
         fail('ORACLE_BOARD_LOCKED', '現在無法修改畫板');
       if (action === 'oracle-trace') {
         if (board.marks.length >= 160) fail('DRAWING_FULL', '畫板已達筆畫上限');
         board.marks.push(readTrace(data.trace, templates[board.variant][board.side].length));
+        this.participated(room, id);
       } else if (action === 'oracle-undo') {
         board.marks.pop();
       } else if (action === 'oracle-board') {
@@ -226,12 +233,17 @@ class KrakelOrakel {
       room.version++;
     });
   }
+  // Every seat both draws and eliminates here; only the classic artist records strokes.
+  participated(room, id) {
+    room.achievementUnits.current?.guessAccepted.add(id);
+  }
   interrupt(room) {
     if (!room.phase.startsWith('oracle-')) return;
     room.phase = 'finished';
     room.deadline = null;
     room.winner = { ids: [], score: this.errors, reason: '本場中止' };
     this.summary = null;
+    room.completeAchievementUnit('interrupted');
     room.event('finish', '有玩家離席，本場中止');
   }
   view(room, id) {
@@ -249,7 +261,8 @@ class KrakelOrakel {
       readyCount: Object.values(this.boards).filter((board) => board.submitted).length,
       board: room.phase === 'oracle-drawing' && this.boards[id] ? boardView(this.boards[id]) : null,
       words:
-        room.phase === 'oracle-drawing'
+        // Decoys carry no artist, so a viewer without a board must not match them.
+        room.phase === 'oracle-drawing' && this.boards[id]
           ? this.terms.filter((term) => term.artist === id).map(({ word }) => word)
           : [],
       boards: publicBoards

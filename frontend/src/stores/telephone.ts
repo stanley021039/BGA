@@ -4,6 +4,7 @@ import { defineStore } from 'pinia';
 import { useRoomStore } from './room';
 import { usePartyActionsStore } from './party-actions';
 import { useQueuedSave } from '../composables/queued-save';
+import { ApiError } from '../services/http';
 import {
   readTelephoneStrokes,
   type TelephoneDraft,
@@ -127,19 +128,17 @@ export const useTelephoneStore = defineStore('telephone', () => {
       return 0;
     }
   });
-  const allowed = computed(
-      () =>
-        !!context.value &&
-        room.connected &&
-        foreground.value &&
-        !expired.value &&
-        !state.value?.task?.submitted,
+  // Drafts keep syncing in the background; only editing needs the page in front.
+  const syncable = computed(
+      () => !!context.value && room.connected && !expired.value && !state.value?.task?.submitted,
     ),
+    allowed = computed(() => syncable.value && foreground.value),
     editable = computed(() => allowed.value && !room.busy && !actions.pending && !finishing.value);
   let disposed = false,
     anchored = false,
     revision = 0,
     automatic = false,
+    failures = 0,
     savedKey = '',
     anchor = Date.now(),
     at = performance.now(),
@@ -187,6 +186,7 @@ export const useTelephoneStore = defineStore('telephone', () => {
     job = null;
     saving.value = finishing.value = activeStroke.value = false;
     automatic = false;
+    failures = 0;
     retry = null;
     strokes.value = [];
     text.value = '';
@@ -196,11 +196,18 @@ export const useTelephoneStore = defineStore('telephone', () => {
     actions.setTarget(context.value + ':' + revision);
   }
   function initialize() {
-    forget();
+    const current = state.value,
+      key =
+        current && ['prompting', 'passing'].includes(current.phase) && current.stepId
+          ? `telephone:${room.code}:${current.me}:${current.stepId}`
+          : '';
+    // Leaving or reopening the page keeps the backup; only a finished step or seat drops it.
+    if (room.terminal || (current && key !== savedKey)) forget();
+    else if (cacheTimer) save();
+    savedKey = '';
     reset();
-    const current = state.value;
     if (!current || !context.value || !current.task || current.task.submitted) return;
-    savedKey = `telephone:${room.code}:${current.me}:${current.stepId}`;
+    savedKey = key;
     const draft = current.task.draft;
     strokes.value = draft && 'strokes' in draft ? structuredClone(draft.strokes) : [];
     text.value = draft && 'text' in draft ? draft.text : '';
@@ -222,23 +229,40 @@ export const useTelephoneStore = defineStore('telephone', () => {
     } catch {
       storageNotice.value = '本地草稿無法讀取，已恢復伺服器接受的內容。';
     }
-    if (dirty.value) notice.value = '已恢復本地草稿，尚未全部同步；可按同步草稿。';
+    if (dirty.value) {
+      notice.value = '已恢復本地草稿，正在同步。';
+      automatic = true;
+      schedule();
+    }
   }
   function schedule() {
-    if (timer || job || disposed || !automatic || !dirty.value || !allowed.value || finishing.value)
+    if (
+      timer ||
+      job ||
+      disposed ||
+      !automatic ||
+      !dirty.value ||
+      !syncable.value ||
+      finishing.value
+    )
       return;
     const remaining = (state.value?.deadline || 0) - serverTime.value;
     timer = setTimeout(
       () => {
         timer = null;
+        // The display clock stops in the background, so the deadline is checked again here.
+        tick();
         void sync();
       },
-      Math.max(0, Math.min(1000, remaining - 250)),
+      Math.max(
+        failures ? 500 : 0,
+        Math.min(1000 * 2 ** Math.min(3, Math.max(0, failures - 1)), remaining - 250),
+      ),
     );
   }
   async function sync(): Promise<boolean> {
     clearTimer();
-    if (disposed || !allowed.value || finishing.value) return false;
+    if (disposed || !syncable.value || finishing.value) return false;
     if (job?.promise) return job.promise;
     if (!dirty.value) return true;
     if (room.busy || actions.pending) return false;
@@ -281,6 +305,7 @@ export const useTelephoneStore = defineStore('telephone', () => {
         room.accept(value);
         if (attempt.context !== context.value) return false;
         accepted.value = attempt.serialized;
+        failures = 0;
         retry = null;
         notice.value = '';
         return true;
@@ -291,9 +316,19 @@ export const useTelephoneStore = defineStore('telephone', () => {
           attempt.context === context.value &&
           !(cause instanceof DOMException && cause.name === 'AbortError')
         ) {
-          retry = attempt;
-          if (attempt.revision === revision) automatic = false;
-          notice.value = cause instanceof Error ? cause.message : '私人草稿同步失敗，可手動重試。';
+          // A refused draft waits for the next edit; anything else may still recover.
+          const refused =
+            cause instanceof ApiError &&
+            cause.status >= 400 &&
+            cause.status < 500 &&
+            ![408, 429].includes(cause.status);
+          if (!refused) {
+            retry = attempt;
+            failures++;
+          } else if (attempt.revision === revision) automatic = false;
+          notice.value =
+            (cause instanceof Error ? cause.message : '私人草稿同步失敗') +
+            (refused ? '' : '，將自動重試。');
         }
         return false;
       } finally {
@@ -301,7 +336,7 @@ export const useTelephoneStore = defineStore('telephone', () => {
         if (job === next) {
           job = null;
           saving.value = false;
-          if (automatic && dirty.value && attempt.revision !== revision) schedule();
+          schedule();
         }
       }
     })();
@@ -311,6 +346,7 @@ export const useTelephoneStore = defineStore('telephone', () => {
     revision++;
     actions.setTarget(context.value + ':' + revision);
     retry = null;
+    failures = 0;
     automatic = true;
     notice.value = '';
     cache();
@@ -387,7 +423,13 @@ export const useTelephoneStore = defineStore('telephone', () => {
       if (ok && key === context.value) forget();
       return ok;
     } finally {
-      if (key === context.value) finishing.value = false;
+      if (key === context.value) {
+        finishing.value = false;
+        if (savedKey && dirty.value) {
+          automatic = true;
+          schedule();
+        }
+      }
     }
   }
   function tick() {
@@ -441,28 +483,21 @@ export const useTelephoneStore = defineStore('telephone', () => {
     },
     { flush: 'sync' },
   );
-  watch(
-    () => room.busy,
-    (value) => {
-      if (!value) schedule();
-    },
-  );
+  watch([syncable, () => room.busy, () => actions.pending], () => schedule());
   function visibility() {
     foreground.value = !document.hidden;
     if (document.hidden) {
-      save();
-      clearTimer();
-      automatic = false;
+      if (cacheTimer) save();
       activeStroke.value = false;
-      job?.controller.abort(
-        new DOMException('背景同步已暫停，回到前景後請確認草稿狀態。', 'TimeoutError'),
-      );
+      // The page may be frozen soon, so the latest content goes out right away.
+      if (automatic) void sync();
     }
     clockMode();
+    schedule();
   }
   document.addEventListener('visibilitychange', visibility);
   onScopeDispose(() => {
-    save();
+    if (cacheTimer) save();
     disposed = true;
     reset();
     if (cacheTimer) clearTimeout(cacheTimer);

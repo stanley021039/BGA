@@ -966,6 +966,8 @@ class QuacksRoom extends PartyRoom {
           !p.alchemy?.pool.some((c) => !(c.color === 'red' && this.setFor('red') === 2))
         )
           p.stopped = true;
+      // The last undecided player can also stop through an effect instead of a choice.
+      if (this.resolveIntents()) return;
       if (this.players.every((p) => p.stopped)) {
         if (this.fortune.id === 'strong') {
           for (const p of this.players)
@@ -1021,6 +1023,36 @@ class QuacksRoom extends PartyRoom {
         p.ready = false;
       }
     }
+  }
+  resolveIntents() {
+    const drawing = this.players.filter((q) => !q.stopped);
+    if (
+      this.stage !== 'drawing' ||
+      !drawing.length ||
+      !drawing.every((q) => Object.hasOwn(this.intents, q.id))
+    )
+      return false;
+    for (const q of drawing) {
+      if (this.intents[q.id] === 'stop') q.stopped = true;
+      else {
+        const chipId = this.alchemyDraws[q.id],
+          c = chipId
+            ? q.alchemy.pool.find((c) => c.id === chipId)
+            : this.drawOne(q, { decision: true });
+        if (chipId) {
+          this.recordDraw(q, { decision: true });
+          q.alchemy.pool = q.alchemy.pool.filter((x) => x.id !== chipId);
+          delete this.alchemyDraws[q.id];
+        }
+        if (c) {
+          q.draws++;
+          this.place(q, c);
+        } else q.stopped = true;
+      }
+    }
+    this.advanceStep = true;
+    this.advance();
+    return true;
   }
   beginSettlement() {
     this.expansionBeforeSettlement();
@@ -1691,31 +1723,7 @@ class QuacksRoom extends PartyRoom {
           p.stopEvents = p.stopEvents.slice(-16);
         }
         this.event('intent', p.name + ' 已選擇');
-        if (
-          this.players.filter((q) => !q.stopped).every((q) => Object.hasOwn(this.intents, q.id))
-        ) {
-          const drawing = this.players.filter((q) => !q.stopped);
-          for (const q of drawing) {
-            if (this.intents[q.id] === 'stop') q.stopped = true;
-            else {
-              const chipId = this.alchemyDraws[q.id],
-                c = chipId
-                  ? q.alchemy.pool.find((c) => c.id === chipId)
-                  : this.drawOne(q, { decision: true });
-              if (chipId) {
-                this.recordDraw(q, { decision: true });
-                q.alchemy.pool = q.alchemy.pool.filter((x) => x.id !== chipId);
-                delete this.alchemyDraws[q.id];
-              }
-              if (c) {
-                q.draws++;
-                this.place(q, c);
-              } else q.stopped = true;
-            }
-          }
-          this.advanceStep = true;
-          this.advance();
-        }
+        this.resolveIntents();
         return;
       }
       if (action === 'reserve' || action === 'reserve-return') {

@@ -220,7 +220,11 @@ class DrawGuessRoom {
       artist: participant.seat_id === unit.artistId,
       challenges: participant.seat_id === [...unit.correctGuess][0] ? ['draw-fastest-correct'] : [],
     }));
-    const officialSeats = new Set([this.presenterId, ...this.participantIds]);
+    const officialSeats = new Set(
+      this.options.playMode === 'oracle'
+        ? unit.context.participantSeatIds
+        : [this.presenterId, ...this.participantIds],
+    );
     const mappedSeats = new Set(unit.participants.map((participant) => participant.seat_id));
     const snapshot = freeze({
       unit_event_id: unit.context.unit_event_id,
