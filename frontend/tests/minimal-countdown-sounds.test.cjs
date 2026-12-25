@@ -243,3 +243,22 @@ test('a fresh live transition still warns when normal polling receives the deadl
   assert.equal(h.calls.length, 1);
   h.scope.stop();
 });
+test('host countdown warns every unfinished artist, then only the guesser while guessing (#502)', () => {
+  const cues = (options, patch) => {
+    const h = harness(options);
+    h.update(patch);
+    h.update({ deadline: 110000 });
+    for (let second = 9; second >= 0; second--) h.update({}, 1000);
+    h.scope.stop();
+    return h.calls.length;
+  };
+  const drawing = { phase: 'drawing', readyIds: [] };
+  assert.equal(cues({ me: 'a' }, drawing), 6);
+  assert.equal(cues({ me: 'b' }, drawing), 6);
+  assert.equal(cues({ me: 'g' }, drawing), 0);
+  assert.equal(cues({ me: 'a', submitted: true }, drawing), 0);
+  const guessing = { phase: 'guessing', readyIds: ['a', 'b'] };
+  assert.equal(cues({ me: 'g' }, guessing), 6);
+  assert.equal(cues({ me: 'a', submitted: true }, guessing), 0);
+  assert.equal(cues({ me: 'b' }, guessing), 0);
+});

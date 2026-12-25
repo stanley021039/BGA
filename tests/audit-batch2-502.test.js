@@ -67,6 +67,8 @@ test('同頻：殘酷模式分出勝負後有人離開，不改判其他隊伍',
   room.phase = 'finished';
   const [won] = room.cruelTeams;
   room.winner = { ids: [...won.members], score: 3, teamIds: [won.id] };
+  // The host may set up a different mode before anyone leaves.
+  room.configure(room.host, { mode: 'majority', rounds: 3 });
   const leaver = won.members.find((id) => id !== seats[0]);
   room.kick(seats[0], leaver, true);
   assert.deepEqual(room.winner, {

@@ -230,7 +230,8 @@ class MajorityRoom {
     if (this.presenterId === target && this.phase !== 'choosing') this.nextPresenterId = next.id;
     if (this.phase === 'finished') {
       // A stopped or team result is already decided; leaving afterwards never crowns someone new.
-      if (this.winner?.reason || this.isCruel())
+      // Read it off the result itself: the host may already have picked another mode.
+      if (this.winner?.reason || this.winner?.teamIds)
         this.winner = {
           ...this.winner,
           ids: (this.winner?.ids || []).filter((pid) => pid !== target),
