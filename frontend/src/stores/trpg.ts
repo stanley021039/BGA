@@ -139,13 +139,13 @@ export const useTrpgStore = defineStore('trpg', () => {
     return (
       !!s &&
       room.host &&
-      s.phase === 'planning' &&
+      // Only the leader can resolve or move on, whether or not they were ready.
+      ['planning', 'reveal'].includes(s.phase) &&
       id === s.leaderId &&
       id !== s.me &&
       !!p &&
       !p.bot &&
-      p.offline &&
-      !p.ready
+      p.offline
     );
   }
   async function execute(attempt: Attempt): Promise<boolean> {

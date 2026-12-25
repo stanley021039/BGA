@@ -2,6 +2,7 @@
 const { randomUUID } = require('node:crypto');
 const { CODES } = require('../games/decrypto');
 const { WORDS } = require('../games/decrypto-catalog');
+const { normalize } = require('../games/party-base');
 // Practice AI uses its own private view and public clue history only. It never
 // reads the opponent's keywords, code deck, or sealed submissions.
 const associations = {
@@ -81,6 +82,18 @@ function clue(word, round) {
             : '休閒印象');
   return patterns[(round - 1) % 8].replace('%s', hint);
 }
+// The rules reject a clue that holds one of our own words or was used before, so try
+// ever plainer wording until one is allowed.
+const plain = ['回憶', '日常', '生活', '從前', '身邊', '熟悉', '常見', '難忘'];
+function allowedClue(word, round, rejected) {
+  const first = clue(word, round);
+  const options = [
+    first,
+    ...['的聯想', '的情境'].map((suffix) => first + suffix),
+    ...patterns.flatMap((pattern) => plain.map((hint) => pattern.replace('%s', hint))),
+  ];
+  return options.find((value) => !rejected(normalize(value))) || first;
+}
 module.exports = {
   maxPlayers: 8,
   plan(room, player) {
@@ -94,11 +107,15 @@ module.exports = {
       run: (r) => r.act(player.id, action, { ...input, ...data }),
     });
     if (s.phase === 'clues' && s.secretCode && !s.clueReady[t]) {
-      const clues = s.secretCode.map((digit, i) => {
-        let value = clue(s.keywords[t][digit - 1], s.round);
-        // Generic fallbacks remain distinct without encoding numeric positions.
-        if (s.secretCode.slice(0, i).some((d) => clue(s.keywords[t][d - 1], s.round) === value))
-          value += ['', '的聯想', '的情境'][i];
+      const own = s.keywords[t].map(normalize);
+      const used = new Set(s.history.flat(2).map(normalize));
+      const clues = s.secretCode.map((digit) => {
+        const value = allowedClue(
+          s.keywords[t][digit - 1],
+          s.round,
+          (text) => used.has(text) || own.some((word) => text.includes(word)),
+        );
+        used.add(normalize(value));
         return value;
       });
       return op('clues', { clues, ...(s.themeTracking ? { themeMark: 0 } : {}) });

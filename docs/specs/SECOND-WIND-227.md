@@ -98,3 +98,7 @@ Windows Node v26.2.0，本機未提交工作樹。`node --test tests/second-wind
 固定 Prettier 3.9.10 的 `npm run format`／`format:check` 通過；無新增基準豁免。UI ratchet（base cfcc116）、`perf:check`（無新媒體）、`release:check -- --base cfcc116 --type minor`、`git diff --check` 通過。本批無前端修改，未執行 Vue build、瀏覽器或實機驗收，不宣稱效能 build/runtime 或完整 UI 已驗。
 
 第3階段持續中。保存首批 commit／功能分支 push（不觸發 CI），不開 PR、不進入人工完整遊戲驗收、不合併／打 tag／部署。
+
+## 2026-12-26 修正（#504）
+
+- 每場比賽開始與 Season Finale 重設時，清掉前一段賽程留下的 SKIPPER 指定與交棒順序。

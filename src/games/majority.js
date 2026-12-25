@@ -210,7 +210,11 @@ class MajorityRoom {
     if (target === this.host) throw Error('不能踢出自己');
     const live = this.activePlayers().filter((p) => !p.waitingForNextRound),
       index = live.findIndex((p) => p.id === target),
-      next = live[(index + 1) % live.length];
+      others = live.filter((p) => p.id !== target),
+      // With only late joiners left, one of them takes over.
+      next = others.length
+        ? others[Math.max(index, 0) % others.length]
+        : this.activePlayers().find((p) => p.id !== target);
     this.questionQueue = this.questionQueue.filter((q) => q.owner !== target);
     if (this.phase === 'waiting') this.players.splice(this.players.indexOf(p), 1);
     else p.kicked = true;
@@ -227,7 +231,11 @@ class MajorityRoom {
       this.completeAchievementUnit('abandoned');
       return;
     }
-    if (this.presenterId === target && this.phase !== 'choosing') this.nextPresenterId = next.id;
+    if (
+      this.nextPresenterId === target ||
+      (this.presenterId === target && this.phase !== 'choosing')
+    )
+      this.nextPresenterId = next.id;
     if (this.phase === 'finished') {
       // A stopped or team result is already decided; leaving afterwards never crowns someone new.
       // Read it off the result itself: the host may already have picked another mode.
@@ -260,6 +268,22 @@ class MajorityRoom {
       };
       this.event('finish', '玩家不足，本局提前結束');
       this.completeAchievementUnit('abandoned');
+      return;
+    }
+    // Whoever is left joined for the next match, so there is no vote to close.
+    if (this.isTournament() && this.phase === 'answering' && !this.participantIds.length) {
+      this.phase = 'finished';
+      this.deadline = null;
+      this.winner = { ids: [], score: 0, reason: '參賽者都已離席，本局提前結束' };
+      this.event('finish', this.winner.reason);
+      this.completeAchievementUnit('abandoned');
+      return;
+    }
+    // The round's players are gone; those waiting for the next question start it now.
+    if (['choosing', 'answering', 'review'].includes(this.phase) && !this.participantIds.length) {
+      this.completeAchievementUnit('abandoned');
+      this.nextPresenterId = next.id;
+      this.newRound();
       return;
     }
     if (this.phase === 'choosing' && this.presenterId === target) {

@@ -346,6 +346,11 @@ class MusicQuizRoom extends PartyRoom {
     }
     if (this.phase === 'timeline') {
       this.placement = 0;
+      if (this.activePlayers().length === 1) {
+        this.event('place', 'DJ逾時，放在最前方。');
+        this.resolve();
+        return true;
+      }
       this.phase = 'challenge';
       this.deadline = this.now() + 15000;
       this.event('place', 'DJ逾時，放在最前方；開放插歌。');
@@ -453,8 +458,15 @@ class MusicQuizRoom extends PartyRoom {
     if (roundId !== this.roundId) fail('STALE_ROUND', '已換輪');
     fail('PLAYER_UPDATED', '猜歌已改為公開影片片段，請重新整理', 410);
   }
+  // Buying the winning card ends the match before the current song was played.
+  songRevealed() {
+    return (
+      this.phase === 'reveal' ||
+      (this.phase === 'finished' && this.results.at(-1)?.round === this.round)
+    );
+  }
   observerView() {
-    const visible = ['reveal', 'finished'].includes(this.phase);
+    const visible = this.songRevealed();
     return clone({
       round: this.round,
       roundId: this.roundId,
@@ -484,7 +496,7 @@ class MusicQuizRoom extends PartyRoom {
     const base = this.baseView(id),
       p = this.player(id),
       current = this.current,
-      visible = ['reveal', 'finished'].includes(this.phase);
+      visible = this.songRevealed();
     return clone({
       ...base,
       settings: this.settings,
@@ -525,7 +537,7 @@ class MusicQuizRoom extends PartyRoom {
       placement: this.placement,
       song: visible && current ? card(current) : null,
       playback:
-        current && ['intro', 'timeline', 'challenge', 'reveal', 'finished'].includes(this.phase)
+        current && (visible || ['intro', 'timeline', 'challenge'].includes(this.phase))
           ? {
               provider: 'youtube',
               videoId: current.videoId,

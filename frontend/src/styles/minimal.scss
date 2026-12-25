@@ -524,6 +524,9 @@
       &:has(> .vue-minimal-stage) {
         grid-template-rows: minmax(600px, 1fr);
       }
+      &:has(> .match-stone-reward) {
+        grid-template-rows: auto minmax(600px, 1fr);
+      }
     }
     .vue-game-side {
       box-sizing: border-box;

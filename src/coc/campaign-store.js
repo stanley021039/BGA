@@ -308,7 +308,11 @@ class CocCampaignStore {
       const row = this.row(room.campaignId),
         state = JSON.parse(row.state_json);
       if (state.status !== 'waiting') fail('COC_STARTED', '這份冒險已開始；請使用存檔繼續');
-      for (const p of room.activePlayers()) this.hero(state, p.id);
+      const present = new Set(room.activePlayers().map((p) => p.id));
+      for (const seat of present) this.hero(state, seat);
+      // Someone who left the waiting room never took part.
+      for (const seat of Object.keys(state.heroes))
+        if (!present.has(seat)) delete state.heroes[seat];
       state.status = 'playing';
       getScenario(state).start?.(this, state);
       this.log(state, 'scene', sceneFor(state).description);

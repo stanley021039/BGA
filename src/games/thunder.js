@@ -143,7 +143,7 @@ class ThunderRoom{
  this.event('hazard',`${this.label(c)}遇到${HAZARD_NAMES[h.kind]}`,{car:c.id,hazard:h.kind});
  if(['mine','wreck','quake','worm'].includes(h.kind)){this.hazardDiscard.push(h.kind);delete cell.hazard;}
  if(h.kind==='mine'){this.stop(c);this.queue.unshift({type:'damage',id:c.id});}
- if(h.kind==='wreck'){if(this.cars.filter(c=>c.wreck&&!c.dead).length<4)this.cars.push({id:randomUUID(),owner:null,size:0,x:c.x,y:c.y,damage:[],dead:false,wreck:true});this.stop(c);}
+ if(h.kind==='wreck'){this.cars=this.cars.filter(c=>!c.wreck||!c.dead);/* Removed wrecks would pile up past what clients accept. */if(this.cars.filter(c=>c.wreck).length<4)this.cars.push({id:randomUUID(),owner:null,size:0,x:c.x,y:c.y,damage:[],dead:false,wreck:true});this.stop(c);}
  if(h.kind==='oil')this.queue.unshift({type:'dice',run:()=>this.directionCheck(c,'oil','油漬滑移','擲方向骰，車輛往該方向滑移一格。',dir=>this.queue.unshift({type:'move',id:c.id,...neighbor(c.x,c.y,dir),direction:dir,motionKind:'oil'}))});
  if(h.kind==='quake')this.queue.unshift({type:'dice',run:()=>this.directionCheck(c,'quake','地震方向','擲方向骰，所有在賽道上的車輛同步移動一格。',dir=>this.queue.unshift({type:'quake',direction:dir}))});
  if(h.kind==='worm'){const onBoard=this.cars.filter(v=>!v.dead&&v.x!==null);const back=Math.min(...onBoard.map(v=>v.y+(v.x%2)/2));for(const v of onBoard)if(v.y+(v.x%2)/2===back)this.eliminate(v,'沙蟲吞噬最後方車輛');}

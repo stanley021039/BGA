@@ -177,13 +177,19 @@ class SecondWindGame {
       ...data,
     };
   }
+  clearSchedule() {
+    this.state.skipperNext = null;
+    this.state.nextRacerId = null;
+    this.state.playerTurn = [];
+  }
   beginRace() {
     const s = this.state;
     s.phase = 'racing';
     s.trackId = s.race % 2 ? 'twisty-twirl' : 'whirly-world';
     s.turnId = s.first;
     s.turnCount = 0;
-    s.skipperNext = null;
+    // A ruling can end the last race mid-handoff; its schedule must not skip this one.
+    this.clearSchedule();
     s.finished = [];
     s.eliminated = [];
     s.doppelDone = false;
@@ -1062,6 +1068,7 @@ class SecondWindGame {
       s.finished = [];
       s.queue = [];
       s.pending = null;
+      this.clearSchedule();
       for (const r of s.racers) {
         r.eliminated = !s.finalists.includes(r.id);
         r.finished = false;

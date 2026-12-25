@@ -92,6 +92,8 @@ class KrakelOrakel {
       player.score = 0;
       player.waitingForNextRound = false;
     }
+    // Kept for the results: players may leave before everyone has read them.
+    this.names = room.players.map(({ id, name }) => ({ id, name }));
     this.nextRound(room);
   }
   nextRound(room) {
@@ -255,6 +257,7 @@ class KrakelOrakel {
       roundId: this.roundId,
       deadline: room.deadline,
       seats: this.seats,
+      names: this.names || [],
       turnId: room.phase === 'oracle-guessing' ? this.turnId() : null,
       errors: this.errors,
       maxErrors: this.seats.length,

@@ -32,7 +32,7 @@ export const shapeOptions = [
 </script>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 const props = defineProps<{
   label: string;
   board?: TraceBoard | null;
@@ -48,13 +48,43 @@ const shape = ref<PartyShape | null>(null);
 let pointerId: number | null = null;
 let previous: Point | null = null;
 let marks = new Map<number, { from: number; to: number }>();
+// Drags made while an earlier one is still being sent wait here, drawn, in order.
+const QUEUE_LIMIT = 24;
+const queue = ref<(Trace[] | PartyShape)[]>([]);
+let sending = false;
+function settle() {
+  if (sending) queue.value.shift();
+  sending = false;
+  flush();
+}
+function flush() {
+  const item = queue.value[0];
+  if (!item || sending || props.saving || !props.editable) return;
+  sending = true;
+  if (Array.isArray(item)) emit('trace', item);
+  else emit('shape', item);
+  // A parent that refused the item never reports saving.
+  void nextTick(() => {
+    if (sending && queue.value[0] === item && !props.saving) settle();
+  });
+}
+function enqueue(item: Trace[] | PartyShape) {
+  if (queue.value.length >= QUEUE_LIMIT) return;
+  queue.value.push(item);
+  flush();
+}
 watch(
   () => props.saving,
   (saving) => {
-    if (!saving && pointerId === null) {
-      preview.value = [];
-      shape.value = null;
-    }
+    if (!saving) settle();
+  },
+);
+watch(
+  () => props.editable,
+  (editable) => {
+    if (editable) return;
+    queue.value = [];
+    sending = false;
   },
 );
 
@@ -82,8 +112,13 @@ function sample([x, y]: Point) {
     to: Math.max(mark.to, best.position),
   });
 }
+// Otherwise a stroke also selects page text, and pressing on that selection makes the
+// browser drag it and cancel the next stroke.
+function hold(event: MouseEvent) {
+  if (props.editable) event.preventDefault();
+}
 function down(event: PointerEvent) {
-  if (!props.editable || props.saving || pointerId !== null || event.button !== 0) return;
+  if (!props.editable || pointerId !== null || event.button !== 0) return;
   const point = cursor(event);
   if (!point) return;
   const [x, y] = point;
@@ -121,25 +156,16 @@ function move(event: PointerEvent) {
 }
 function end(event: PointerEvent) {
   if (event.pointerId !== pointerId) return;
-  let sent = false;
-  if (event.type === 'pointerup' && props.editable && !props.saving) {
+  if (event.type === 'pointerup' && props.editable) {
     move(event);
-    if (preview.value.length) {
-      emit('trace', preview.value);
-      sent = true;
-    }
+    if (preview.value.length) enqueue(preview.value);
     const value = shape.value;
-    if (value && Math.hypot(value.x2 - value.x1, value.y2 - value.y1) >= 0.01) {
-      emit('shape', value);
-      sent = true;
-    }
+    if (value && Math.hypot(value.x2 - value.x1, value.y2 - value.y1) >= 0.01) enqueue(value);
   }
   pointerId = null;
   previous = null;
-  if (!sent) {
-    preview.value = [];
-    shape.value = null;
-  }
+  preview.value = [];
+  shape.value = null;
 }
 function traceLine({ index, from, to }: Trace) {
   const [[a, b], [c, d]] = props.board!.paths[index];
@@ -200,7 +226,9 @@ const committed = computed(
   () => props.board?.marks.flat().map(traceLine) || props.shapes?.map(shapeLine) || [],
 );
 const current = computed(() =>
-  props.board ? preview.value.map(traceLine) : shape.value ? [shapeLine(shape.value)] : [],
+  [...queue.value, ...(props.board ? [preview.value] : shape.value ? [shape.value] : [])].flatMap(
+    (item) => (Array.isArray(item) ? item.map(traceLine) : [shapeLine(item)]),
+  ),
 );
 </script>
 
@@ -212,6 +240,8 @@ const current = computed(() =>
     :data-drawing-surface="editable ? '' : undefined"
     role="img"
     viewBox="0 0 1000 1000"
+    @mousedown="hold"
+    @dragstart.prevent
     @pointerdown="down"
     @pointermove="move"
     @pointerup="end"

@@ -14,6 +14,12 @@
     min-inline-size: 0;
   }
 }
+:root body .vue-room-shell.vue-room-observer > .vue-room-status-row:has(> .vue-button) {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 .vue-spectator-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
