@@ -5,10 +5,11 @@ import type { BluffSnapshot } from '../../contracts/bluff';
 
 // Voice answers for one 瞎掰王 view. Recognised lines stay on this page until the
 // speaker presses 結束; the joined text is then handed to `submit` as the answer.
+// `submit` returns a message when the answer still needs the player's attention.
 // Only this round's discussion accepts answers; recognition stops otherwise.
 export function useBluffSpeech(
   state: () => BluffSnapshot,
-  submit: (text: string) => Promise<unknown> | void,
+  submit: (text: string) => Promise<string>,
 ) {
   const room = useRoomStore(),
     heard = ref<string[]>([]),
@@ -39,6 +40,7 @@ export function useBluffSpeech(
         heard.value = [];
         waiting.value = false;
       }
+      if (roundId !== oldRound || phase !== 'discussion') message.value = '';
     },
   );
   // Recognition ends a moment after stop(); the last final line arrives first.
@@ -51,7 +53,7 @@ export function useBluffSpeech(
       message.value = '沒有辨識到內容，請再試一次或改用文字答題。';
       return;
     }
-    await submit(answer);
+    message.value = await submit(answer);
   });
   function visibility() {
     if (document.hidden && speech.listening.value) finish();
