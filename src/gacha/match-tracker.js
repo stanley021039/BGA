@@ -4,6 +4,7 @@ const MANAGEMENT = new Set([
   'start',
   'next',
   'oracle-next',
+  'hurry',
   'restart',
   'reset',
   'settings',
@@ -28,6 +29,8 @@ function winners(room) {
     const position = Math.max(...tied.map((p) => p.position));
     return new Set(tied.filter((p) => p.position === position).map((p) => p.id));
   }
+  if (type === 'decrypto' && Array.isArray(w?.teams))
+    return new Set(w.teams.flatMap((team) => room.teams[team].members));
   if (Array.isArray(w?.ids)) return new Set(w.ids);
   if (typeof w?.id === 'string') return new Set([w.id]);
   if (Number.isFinite(w?.score))

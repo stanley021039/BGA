@@ -41,6 +41,7 @@ function rejoinPlayer(room, playerId, name) {
     thunder: 4,
     poker: 8,
     trpg: 8,
+    coc: 4,
     telephone: 8,
     musicquiz: 8,
     minimal: 8,
@@ -53,11 +54,9 @@ function rejoinPlayer(room, playerId, name) {
     brainwave: 8,
     'drama-bar': 8,
   };
-  if (
-    room.players.filter((p) => !p.kicked).length >=
-    (room.type === 'quacks' ? room.max : limits[room.type || 'poker'])
-  )
-    throw Error('房間已滿');
+  const limit = room.type === 'quacks' ? room.max : limits[room.type || 'poker'];
+  // An unlisted game must not turn into a room without a limit.
+  if (!(room.players.filter((p) => !p.kicked).length < limit)) throw Error('房間已滿');
   if (room.type === 'quacks') room.assignPotColor(player);
   player.kicked = false;
   player.bot = false;

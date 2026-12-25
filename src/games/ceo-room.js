@@ -8,6 +8,7 @@ const { provisionalCatalog } = require('./ceo-catalog');
 class CeoRoom extends PartyRoom {
   #game = null;
   #participants = new Set();
+  #names = [];
 
   constructor(code, name, rng, now) {
     super('ceo', code, name, 6, 3, rng, now);
@@ -24,6 +25,7 @@ class CeoRoom extends PartyRoom {
     this.prepare();
     this.#game = next;
     this.#participants = new Set(this.players.map((player) => player.id));
+    this.#names = this.players.map(({ id, name }) => ({ id, name }));
     this.roundId = randomUUID();
     this.phase = 'playing';
     this.round = 1;
@@ -68,12 +70,14 @@ class CeoRoom extends PartyRoom {
       catalogStatus: 'provisional',
       catalogNotice: '本站暫用替代牌庫；公司內容與原版不同。',
       game:
-        this.#game && this.#participants.has(id) && !this.interrupted ? this.#game.view(id) : null,
+        this.#game && this.#participants.has(id) && !this.interrupted
+          ? { ...this.#game.view(id), names: this.#names }
+          : null,
     };
   }
   observerGame() {
     return this.phase !== 'waiting' && this.#game && !this.interrupted
-      ? this.#game.observerView()
+      ? { ...this.#game.observerView(), names: this.#names }
       : null;
   }
 }

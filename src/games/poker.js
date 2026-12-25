@@ -262,6 +262,12 @@ class Room {
       const contributors = this.players.filter((p) => p.total >= level);
       const amount = (level - prev) * contributors.length;
       prev = level;
+      // Nobody matched this part of the bet, so it goes back without counting as a win.
+      if (contributors.length === 1) {
+        contributors[0].stack += amount;
+        this.note(`${contributors[0].name} 取回未跟注的 ${amount}`);
+        continue;
+      }
       const eligible = contributors.filter((p) => !p.folded);
       if (!eligible.length) {
         for (const p of contributors) p.stack += amount / contributors.length;

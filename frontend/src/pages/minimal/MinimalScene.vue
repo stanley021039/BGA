@@ -54,6 +54,21 @@ const tool = ref<'line' | 'circle'>('line'),
 let disposed = false;
 const latest = computed(() => state.value.results.at(-1)),
   blocked = computed(() => !room.connected || room.busy || actions.pending),
+  pendingArtists = computed(() =>
+    state.value.players.filter(
+      (player) => player.id !== state.value.guesserId && !state.value.readyIds.includes(player.id),
+    ),
+  ),
+  // The host can stop waiting for someone else, never for themselves.
+  canHurry = computed(
+    () =>
+      !props.observer &&
+      room.host &&
+      state.value.deadline === null &&
+      (state.value.phase === 'drawing'
+        ? pendingArtists.value.some((player) => player.id !== state.value.me)
+        : state.value.phase === 'guessing' && !guesser.value),
+  ),
   syncMessage = computed(() =>
     editor.expired
       ? '倒數已結束，以伺服器接受的圖形為準。'
@@ -178,7 +193,13 @@ onBeforeUnmount(() => {
             :duration="10000"
             :offset="observerClockOffset ?? room.clockOffset"
             :epoch="state.roundId || ''"
-            caption="最後畫家剩餘"
+            :caption="
+              state.phase === 'guessing'
+                ? '猜題剩餘'
+                : pendingArtists.length > 1
+                  ? '收圖剩餘'
+                  : '最後畫家剩餘'
+            "
             :now="observerNow ?? editor.now ?? Date.now()"
             urgent /></div></div
     ></header>
@@ -386,7 +407,12 @@ onBeforeUnmount(() => {
         icon="refresh"
         label="重試同一操作"
         :disabled="blocked"
-        @click="actions.retrySame()"
+        @click="actions.retrySame()" /><UiButton
+        v-if="canHurry"
+        icon="next"
+        :label="state.phase === 'drawing' ? '不等了，10秒後收圖' : '不等了，10秒後揭曉'"
+        :disabled="blocked"
+        @click="actions.command('hurry')"
     /></div>
   </section>
   <ConfirmDialog ref="confirm" />

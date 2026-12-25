@@ -1079,6 +1079,8 @@ class CocCampaignStore {
       const sheet = this.hero(state, seat),
         hours = 40 - Math.floor(sheet.attributes.INT / 5);
       this.advance(state, hours * 60);
+      // The ending came first, so there is nothing left to roll.
+      if (state.result) return;
       const target = Math.floor(
         (sheet.attributes.INT * (action.effect === 'learnChant' ? 2 : 1)) / 5,
       );
@@ -1350,6 +1352,7 @@ class CocCampaignStore {
     for (const id of helpers) state.heroes[id].mp -= 5;
     state.flags.ritual = { caster: seat, helpers, started: state.minutes };
     this.advance(state, 60);
+    if (state.result) return;
     // Seven-edition characteristic scale, opposed POW versus the fixed target.
     const target = h.attributes.POW + helpers.length * 25,
       opposition = rules.percentile(125, 0, this.rng);

@@ -480,8 +480,6 @@ class QuacksRoom extends PartyRoom {
         p.bag.push(...p.pot, ...p.overflow);
         p.pot = [];
         p.overflow = [];
-        p.goldAll = false;
-        p.extraBudget = 0;
         if (this.fortune?.id === 'potion') p.potion = true;
       }
     this.nextRoundAt = null;
@@ -529,6 +527,9 @@ class QuacksRoom extends PartyRoom {
         strongDone: false,
         reserveDone: false,
         fullBenefits: false,
+        goldAll: false,
+        extraBudget: 0,
+        extraBought: [],
         settlementChoice: null,
         ready: false,
         budget: 0,
@@ -1439,7 +1440,9 @@ class QuacksRoom extends PartyRoom {
       p.exploded = false;
       p.stopped = false;
       p.explosionId = null;
-      if (this.phase === 'settlement') {
+      // Rescued after drawing closed: reopen it, or the coin and potion buy nothing.
+      if (this.phase === 'settlement' || this.stage === 'reserves') {
+        p.reserveDone = false;
         this.phase = 'brewing';
         this.stage = 'drawing';
         this.players.forEach((q) => (q.ready = false));

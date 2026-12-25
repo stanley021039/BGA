@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
                   @click="
                     room.seated ? lobby.resume(room) : lobby.enter({ code: room.code })
                   " /><UiLink
-                  v-if="!room.seated && !room.kicked"
+                  v-if="!room.seated && !room.kicked && room.watchable"
                   :href="'/' + gamePath(room.type) + '/' + room.code + '?watch=1'"
                   label="觀戰"
                   icon="play" /></div></article></div></section
@@ -407,7 +407,7 @@ onBeforeUnmount(() => {
                   "
                   :disabled="!room.joinable || lobby.entryPending"
                   @click="lobby.enter({ code: room.code })" /><UiLink
-                  v-if="!room.seated && !room.kicked"
+                  v-if="!room.seated && !room.kicked && room.watchable"
                   :href="'/' + gamePath(room.type) + '/' + room.code + '?watch=1'"
                   label="觀戰"
                   icon="play" /></div></article></div></section></div

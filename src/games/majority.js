@@ -197,6 +197,12 @@ class MajorityRoom {
   activePlayers() {
     return this.players.filter((p) => !p.kicked);
   }
+  // Everyone left may have joined for the next match, so the list can be empty.
+  leaders() {
+    const eligible = this.activePlayers().filter((p) => !p.waitingForNextRound),
+      score = eligible.length ? Math.max(...eligible.map((p) => p.score)) : 0;
+    return { ids: eligible.filter((p) => p.score === score).map((p) => p.id), score };
+  }
   kick(id, target, leaving = false) {
     if (id !== this.host) throw Error('只有房主可以踢人');
     const p = this.player(target);
@@ -223,9 +229,15 @@ class MajorityRoom {
     }
     if (this.presenterId === target && this.phase !== 'choosing') this.nextPresenterId = next.id;
     if (this.phase === 'finished') {
-      const eligible = active.filter((p) => !p.waitingForNextRound),
-        high = Math.max(...eligible.map((p) => p.score));
-      this.winner = { ids: eligible.filter((p) => p.score === high).map((p) => p.id), score: high };
+      // A stopped or team result is already decided; leaving afterwards never crowns someone new.
+      // Read it off the result itself: the host may already have picked another mode.
+      if (this.winner?.reason || this.winner?.teamIds)
+        this.winner = {
+          ...this.winner,
+          ids: (this.winner?.ids || []).filter((pid) => pid !== target),
+          score: this.winner?.score ?? 0,
+        };
+      else this.winner = this.leaders();
       return;
     }
     if (this.phase === 'waiting') return;
@@ -695,12 +707,7 @@ class MajorityRoom {
       this.results.push({ question: copy(this.question), ...copy(this.result) });
       if (this.round >= this.roundLimit) {
         this.phase = 'finished';
-        const eligible = this.activePlayers().filter((p) => !p.waitingForNextRound),
-          high = Math.max(...eligible.map((p) => p.score));
-        this.winner = {
-          ids: eligible.filter((p) => p.score === high).map((p) => p.id),
-          score: high,
-        };
+        this.winner = this.leaders();
         if (this.isCruel()) this.finishCruel();
         this.event('finish', '全部回合結束');
       } else this.newRound();

@@ -93,6 +93,7 @@ export interface PublicRoom {
   seated: boolean;
   kicked: boolean;
   joinable: boolean;
+  watchable: boolean;
 }
 export interface LobbyEmote {
   id: string;
@@ -346,6 +347,7 @@ export function readPublicRooms(value: unknown): PublicRoom[] {
       seated: row.seated === true,
       kicked: row.kicked === true,
       joinable: row.joinable === true,
+      watchable: row.watchable === true,
     };
   });
 }

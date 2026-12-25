@@ -102,12 +102,15 @@ class MinimalRoom extends PartyRoom {
       } else if (action === 'guess') {
         if (this.phase !== 'guessing' || id !== this.guesserId)
           fail('GUESSER_ONLY', '只有本輪猜題者可以猜', 403);
+        if (this.deadline != null && this.now() >= this.deadline)
+          fail('GUESSING_CLOSED', '倒數已結束');
         const answer = text(data.text);
         if (!answer) fail('INVALID_TEXT', '請輸入猜詞', 400);
         const artist = this.player(this.order[this.shown]),
           correct = [this.question.title, ...this.question.aliases].some(
             (x) => normalize(x) === normalize(answer),
           );
+        this.deadline = null;
         this.attempts.push({ artistId: artist.id, artistName: artist.name, text: answer, correct });
         if (correct) {
           artist.score += 2;
@@ -118,6 +121,18 @@ class MinimalRoom extends PartyRoom {
           this.event('guess', '猜錯，展示下一位畫家的圖。');
           if (this.shown === this.order.length) this.closeRound();
         }
+      } else if (action === 'hurry') {
+        // Someone may be away; the rest of the stage gets the same ten seconds as a last artist.
+        if (id !== this.host) fail('HOST_ONLY', '只有房主可以結束等待', 403);
+        if (!['drawing', 'guessing'].includes(this.phase) || this.deadline != null)
+          fail('INVALID_PHASE', '目前不需要結束等待');
+        this.deadline = this.now() + 10000;
+        this.event(
+          'countdown',
+          this.phase === 'drawing'
+            ? '房主不再等待，10 秒後收圖；已同步的圖形會保留。'
+            : '房主不再等待，10 秒內未作答就揭曉。',
+        );
       } else if (action === 'next') {
         if (id !== this.host) fail('HOST_ONLY', '只有房主可以開始下一輪', 403);
         if (this.phase !== 'reveal') fail('INVALID_PHASE', '先完成本輪');
@@ -145,10 +160,12 @@ class MinimalRoom extends PartyRoom {
     if (!this.order.length) this.closeRound();
   }
   auto() {
-    if (this.phase === 'drawing' && this.deadline != null && this.now() >= this.deadline)
-      this.closeDrawing();
+    if (this.deadline == null || this.now() < this.deadline) return;
+    if (this.phase === 'drawing') this.closeDrawing();
+    else if (this.phase === 'guessing') this.closeRound();
   }
   closeRound() {
+    this.deadline = null;
     this.phase = 'reveal';
     this.results.push({
       round: this.round,

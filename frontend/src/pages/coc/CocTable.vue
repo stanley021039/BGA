@@ -358,7 +358,7 @@ async function act(action: string, data: Record<string, unknown> = {}) {
               :disabled="room.busy"
               @click="act('confirm', { offerId: state.offer.id, approve: false })" /></div
         ></template>
-        <template v-else-if="state.check"
+        <template v-else-if="state.check && state.phase !== 'finished'"
           ><UiHeading :level="3" kind="prompt" label="目前檢定">{{ state.check.label }}</UiHeading
           ><p v-if="state.check.tiebreak"
             >雙方同級且數值相同，改擲 D100 比點數，較低者勝出；不再支付原行動資源或推進故事時間。</p

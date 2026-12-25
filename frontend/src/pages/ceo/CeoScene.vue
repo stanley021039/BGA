@@ -34,8 +34,13 @@ const log = computed(() =>
 );
 const game = computed(() => ceo.value.game),
   ownGroup = computed(() => game.value?.groups.find((g) => g.playerId === ceo.value.state?.me));
+// Seats that left after the match keep the name they played under.
 const name = (id: string | null) =>
-  ceo.value.state?.players.find((p) => p.id === id)?.name || 'NPC';
+  id === null
+    ? 'NPC'
+    : ceo.value.state?.players.find((p) => p.id === id)?.name ||
+      game.value?.names?.find((p) => p.id === id)?.name ||
+      '已離席玩家';
 const groupName = (id: string) => game.value?.groups.find((g) => g.id === id)?.card.name || id;
 const cardName = (id: string) =>
   game.value?.groups.flatMap((g) => [g.card, ...g.companies]).find((c) => c.id === id)?.name || id;

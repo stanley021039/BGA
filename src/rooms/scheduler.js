@@ -20,7 +20,8 @@ function advanceTimedPhase(room, transitions) {
       room.deadline != null &&
       now >= room.deadline;
   if (room.type === 'minimal')
-    due = room.phase === 'drawing' && room.deadline != null && now >= room.deadline;
+    due =
+      ['drawing', 'guessing'].includes(room.phase) && room.deadline != null && now >= room.deadline;
   if (room.type === 'majority')
     due = room.phase === 'answering' && room.deadline != null && now >= room.deadline;
   if (['brainwave', 'drama-bar'].includes(room.type))

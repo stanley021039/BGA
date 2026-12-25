@@ -41,6 +41,7 @@ export interface CeoGame {
   groups: CeoGroup[];
   market: { card: CeoCard; extraCost: number; discardsLeftmost: boolean }[];
   remainingCompanies: number;
+  names?: { id: string; name: string }[];
   results: null | {
     ranking: { groupId: string; npc: boolean; assets: number; rank: number; stockValue: number }[];
     players: {
@@ -108,6 +109,11 @@ export function readCeoSnapshot(value: unknown): CeoSnapshot {
     number(game.remainingCompanies);
     if (game.countdown !== null && ![1, 2].includes(Number(game.countdown))) invalid();
     if (game.turnId !== null && !text(game.turnId)) invalid();
+    if (game.names !== undefined)
+      for (const value of array(game.names)) {
+        const player = record(value);
+        if (!text(player.id) || !text(player.name)) invalid();
+      }
     for (const value of array(game.players)) {
       const player = record(value);
       if (!text(player.id)) invalid();

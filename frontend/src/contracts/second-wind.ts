@@ -69,6 +69,7 @@ export interface AthleteGame {
   }[];
   results?: AthleteResult[];
   winners?: string[];
+  names?: { id: string; name: string }[];
   awards: number[][];
 }
 export interface AthleteSnapshot extends RoomSnapshot {
@@ -117,6 +118,11 @@ export function readAthleteSnapshot(value: unknown): AthleteSnapshot {
     const players = strings(g.players);
     if (players.length < 3 || players.length > 6 || new Set(players).size !== players.length)
       invalid();
+    if (g.names !== undefined)
+      for (const v of array(g.names)) {
+        const player = record(v);
+        if (!players.includes(text(player.id)) || !text(player.name)) invalid();
+      }
     if (g.draftOrder !== undefined && strings(g.draftOrder).some((id) => !players.includes(id)))
       invalid();
     for (const [id, cards] of Object.entries(record(g.teams))) {
