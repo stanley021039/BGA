@@ -79,7 +79,11 @@ const cards = computed(() => Object.fromEntries(game.value.catalog.map((c) => [c
 const playerById = computed(
   () => new Map(athlete.value.state?.players.map((player) => [player.id, player])),
 );
-const name = (id: string) => playerById.value.get(id)?.name || id;
+// Seats that left after the match keep the name they played under.
+const name = (id: string) =>
+  playerById.value.get(id)?.name ||
+  game.value.names?.find((player) => player.id === id)?.name ||
+  '已離席玩家';
 const cardName = (id: string) => cards.value[id]?.name || id;
 const podium = computed(() => {
   const ranking = visibleResult.value?.ranking || [];

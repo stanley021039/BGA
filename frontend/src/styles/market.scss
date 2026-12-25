@@ -108,8 +108,9 @@ body.market-page .club {
       cursor: pointer;
     }
     [aria-selected='true'] {
-      outline: 2px solid var(--play-primary);
+      outline: 2px solid var(--stitch-primary);
       outline-offset: 1px;
+      font-weight: 700;
     }
   }
   .vue-market-feedback {
@@ -386,7 +387,7 @@ body.market-page .club {
     fill: none;
   }
   .vue-market-score-curve {
-    stroke: var(--play-primary);
+    stroke: var(--stitch-info-ink);
     stroke-width: 3;
     fill: none;
   }
@@ -565,7 +566,7 @@ body.market-page .club {
       display: block;
     }
     tr.is-me {
-      outline: 2px solid var(--play-primary);
+      outline: 2px solid var(--stitch-primary);
       outline-offset: -2px;
     }
   }

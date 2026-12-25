@@ -1,3 +1,4 @@
+const { games: watchable } = require('./spectator');
 const limits = {
   thunder: 4,
   poker: 8,
@@ -83,6 +84,7 @@ function listRooms(rooms, seats, kickedUsers, userId) {
         seated,
         kicked,
         joinable,
+        watchable: Object.hasOwn(watchable, type),
         updated: room.updated,
       };
     })

@@ -42,7 +42,7 @@ export function useMinimalCountdownSounds(
         !room.connected ||
         document.hidden ||
         value.interrupted ||
-        value.phase !== 'drawing' ||
+        !['drawing', 'guessing'].includes(value.phase) ||
         at < room.lastReceivedAt ||
         at - room.lastReceivedAt > 2500
       ) {
@@ -65,11 +65,11 @@ export function useMinimalCountdownSounds(
       const seconds = value.deadline
         ? Math.ceil((value.deadline - (at - room.clockOffset)) / 1000)
         : 0;
-      const lastArtist =
-        value.me !== value.guesserId &&
-        !value.submitted &&
-        value.players.filter((p) => p.id !== value.guesserId && !value.readyIds.includes(p.id))
-          .length === 1;
+      // Only the seats the table is waiting for hear the clock: unfinished artists, or the guesser.
+      const awaited =
+        value.phase === 'guessing'
+          ? value.me === value.guesserId
+          : value.me !== value.guesserId && !value.submitted;
       const start =
         previous !== null &&
         previous.context === context &&
@@ -86,12 +86,12 @@ export function useMinimalCountdownSounds(
         at - previous.at <= 1500 &&
         seconds >= 1 &&
         seconds <= 5;
-      if (live && lastArtist && (start || step)) {
+      if (live && awaited && (start || step)) {
         sounds?.play('countdown-warning', `minimal:${context}:${value.deadline}:${seconds}`, {
           live: true,
         });
       }
-      if (!lastArtist || seconds <= 0) sounds?.stop();
+      if (!awaited || seconds <= 0) sounds?.stop();
       previous = { context, deadline: value.deadline, seconds, at };
     },
     { immediate: true, flush: 'sync' },

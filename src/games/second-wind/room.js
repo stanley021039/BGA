@@ -8,6 +8,7 @@ const { assertCanManageSettings } = require('../../rooms/permissions');
 class SecondWindRoom extends PartyRoom {
   #game = null;
   #participants = new Set();
+  #names = [];
   constructor(code, name, rng, now) {
     super('second-wind', code, name, 6, 3, rng, now);
     this.options = { racerSet: 'second-wind' };
@@ -30,6 +31,7 @@ class SecondWindRoom extends PartyRoom {
     this.prepare();
     this.#game = next;
     this.#participants = new Set(this.players.map((p) => p.id));
+    this.#names = this.players.map(({ id, name }) => ({ id, name }));
     this.roundId = randomUUID();
     this.phase = 'playing';
     this.round = 1;
@@ -58,12 +60,14 @@ class SecondWindRoom extends PartyRoom {
       ...this.baseView(id),
       options: { ...this.options },
       game:
-        this.#game && this.#participants.has(id) && !this.interrupted ? this.#game.view(id) : null,
+        this.#game && this.#participants.has(id) && !this.interrupted
+          ? { ...this.#game.view(id), names: this.#names }
+          : null,
     };
   }
   observerGame() {
     return this.phase !== 'waiting' && this.#game && !this.interrupted
-      ? this.#game.observerView()
+      ? { ...this.#game.observerView(), names: this.#names }
       : null;
   }
 }

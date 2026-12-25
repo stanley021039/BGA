@@ -242,13 +242,26 @@ export function maySetPlayerRole(
     playerRoomRole(player, snapshot) !== 'host'
   );
 }
+// Games that end the whole match as soon as one seat is gone.
+const stopsOnDeparture: string[] = [
+  'telephone',
+  'musicquiz',
+  'minimal',
+  'bluff',
+  'decrypto',
+  'quacks',
+  'ceo',
+  'second-wind',
+  'brainwave',
+  'drama-bar',
+];
 export function leaveEffect(snapshot: RoomSnapshot): string {
   const setup = ['waiting', 'finished', 'showdown'].includes(snapshot.phase);
   if (snapshot.type === 'trpg' && !setup)
     return '離席會移除自己的未結算行動；領隊離席時移交領隊，其他玩家可繼續。已揭曉的結果保留。離開後返回遊戲大廳。';
-  return ['telephone', 'musicquiz', 'minimal', 'bluff', 'decrypto', 'quacks'].includes(
-    snapshot.type,
-  ) && !setup
+  if (snapshot.type === 'coc' && !setup)
+    return '離席會暫停冒險並保留存檔；之後可用原座位回來，其他玩家由房主決定是否繼續。離開後返回遊戲大廳。';
+  return stopsOnDeparture.includes(snapshot.type) && !setup
     ? '離席會中止本場遊戲，保留已完成內容。離開後返回遊戲大廳。'
     : snapshot.type === 'draw' && !setup
       ? '畫者離席會揭曉本輪；人數不足時本場結束。離開後返回遊戲大廳。'
@@ -260,10 +273,14 @@ export function kickEffect(snapshot: RoomSnapshot): string {
     return '尚未結算的答案與預備題目將移除；人數不足時會提前結束本局。';
   if (snapshot.type === 'gift') return '玩家的未揭曉禮物與喜好將移除；人數不足時本局提前結束。';
   if (snapshot.type === 'draw') return '畫者離開會揭曉本輪；人數不足時本局提前結束。';
-  if (['telephone', 'musicquiz', 'minimal', 'bluff', 'decrypto', 'quacks'].includes(snapshot.type))
+  if (snapshot.type === 'coc' && snapshot.phase !== 'finished')
+    return '冒險會暫停並保留存檔；被移除的玩家不能再回到這份存檔，其他玩家可由房主繼續。';
+  if (stopsOnDeparture.includes(snapshot.type) && snapshot.phase !== 'finished')
     return '玩家離席會中止本場遊戲，保留已完成內容。';
   if (snapshot.type === 'trpg')
     return '玩家的未結算行動將移除；領隊離席時移交領隊，其他玩家可繼續。已揭曉的結果保留。';
   if (snapshot.type === 'poker' && snapshot.phase === 'showdown') return '玩家將從牌桌移除。';
-  return '對局中的車隊或牌手將由電腦接手，其他玩家繼續遊戲。';
+  if (['poker', 'thunder'].includes(snapshot.type))
+    return '對局中的車隊或牌手將由電腦接手，其他玩家繼續遊戲。';
+  return '玩家將從房間移除。';
 }
