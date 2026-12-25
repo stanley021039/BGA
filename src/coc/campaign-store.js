@@ -426,6 +426,7 @@ class CocCampaignStore {
         if (state.status !== 'paused') fail('COC_PHASE', '目前沒有暫停的冒險');
         if (room.activePlayers().some((p) => Date.now() - p.lastSeen > 30000))
           fail('COC_OFFLINE', '請等待所有參與者恢復連線');
+        this.dropExcludedCombat(state);
         if (
           state.combat &&
           Object.values(state.deferredCombat || {}).some(
@@ -1571,6 +1572,25 @@ class CocCampaignStore {
     });
     this.changed(room);
   }
+  // Saves made before kicks stopped preserving combat decisions still hold them.
+  dropExcludedCombat(state) {
+    const b = state.combat;
+    if (!b) return;
+    for (const seat of Object.keys(state.deferredCombat || {})) {
+      const member = this.db
+        .prepare('SELECT user_id FROM coc_members WHERE campaign_id=? AND seat_id=?')
+        .get(state.id, seat);
+      if (!member || !state.excluded.includes(member.user_id)) continue;
+      delete state.deferredCombat[seat];
+      const current = b.order[b.index]?.id;
+      b.order = b.order.filter((t) => !t.pc || t.id !== seat);
+      if (current !== seat)
+        b.index = Math.max(
+          0,
+          b.order.findIndex((t) => t.id === current),
+        );
+    }
+  }
   leave(room, seat, leaving) {
     if (!room.campaignId) return;
     const userId = this.account(room, seat);
@@ -1620,7 +1640,8 @@ class CocCampaignStore {
           resolution: b.resolution?.actor === seat ? clone(b.resolution) : null,
           injuries: [b.injury, ...(b.injuries || [])].filter((i) => i?.actor === seat).map(clone),
         };
-        const unresolved = saved.waiting || saved.resolution || saved.injuries.length;
+        // A kicked player can never come back to finish a saved decision.
+        const unresolved = leaving && (saved.waiting || saved.resolution || saved.injuries.length);
         if (unresolved) {
           state.deferredCombat ??= {};
           state.deferredCombat[seat] = saved;
@@ -1645,6 +1666,8 @@ class CocCampaignStore {
         b.injuries = (b.injuries || []).filter((i) => i.actor !== seat);
         if (!b.injury) b.injury = b.injuries.shift() || null;
       }
+      state.presentSeats = room.activePlayers().map((p) => p.id);
+      getScenario(state).departed?.(this, state);
       if (state.status === 'playing') {
         state.status = 'paused';
         state.pauseReason = '參與者離席，請確認隊伍後繼續';

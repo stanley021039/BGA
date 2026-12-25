@@ -5,6 +5,7 @@ import { Teleport, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } 
 import { useRoomStore } from '../../stores/room';
 import { useDrawResultsStore } from '../../stores/draw-results';
 import { useRequests } from '../../composables/requests';
+import { useRoomFeed } from '../../composables/room-page';
 import { readDrawSnapshot } from '../../contracts/drawing';
 import type { DrawSnapshot } from '../../contracts/drawing';
 import { gamePath, readSeat } from '../../contracts/room';
@@ -67,8 +68,13 @@ const ruleGame = computed(() =>
   record(state.value?.options || {}).playMode === 'oracle' ? 'oracle' : 'draw',
 );
 const oracleRound = computed(() => !!state.value?.oracle && state.value.phase !== 'waiting');
+// DrawingSurface reads the room for the classic canvas; an oracle round has no such surface.
+const feed = useRoomFeed(2000, () => oracleRound.value);
 const connected = computed(
-  () => (oracleRound.value || stream.value) && !room.disconnected && !room.terminal,
+  () =>
+    (oracleRound.value ? feed.connected.value : stream.value) &&
+    !room.disconnected &&
+    !room.terminal,
 );
 const motionRoot = ref<HTMLElement | null>(null),
   motion = useDrawMotion(motionRoot, connected);

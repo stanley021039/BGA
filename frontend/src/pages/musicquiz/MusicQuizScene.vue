@@ -448,7 +448,14 @@ const canSlot = (i: number) =>
           icon="play"
           label="全員開始聽前奏"
           :disabled="blocked"
-          @click="actions.command('listen')" /><p v-else>等待 {{ dj?.name }} 開始播放</p
+          @click="actions.command('listen')" /><template v-else
+          ><p>等待 {{ dj?.name }} 開始播放；DJ離線時會自動開始。</p
+          ><UiButton
+            v-if="!observer && room.host"
+            icon="play"
+            label="代DJ開始"
+            :disabled="blocked"
+            @click="actions.command('listen')" /></template
         ><UiButton
           v-if="s.mine.tokens >= 3"
           label="買歌 · 3枚"

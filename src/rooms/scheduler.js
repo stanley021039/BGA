@@ -6,9 +6,10 @@ function advanceTimedPhase(room, transitions) {
   let due = false;
   if (room.type === 'musicquiz')
     due =
-      ['intro', 'timeline', 'challenge'].includes(room.phase) &&
-      room.deadline != null &&
-      now >= room.deadline;
+      room.djAbsent() ||
+      (['intro', 'timeline', 'challenge'].includes(room.phase) &&
+        room.deadline != null &&
+        now >= room.deadline);
   if (room.type === 'bluff')
     due = room.phase === 'preparing' && room.deadline != null && now >= room.deadline;
   if (room.type === 'quacks')
@@ -153,4 +154,4 @@ function startRoomScheduler({
     throw error;
   }
 }
-module.exports = { startRoomScheduler };
+module.exports = { advanceTimedPhase, startRoomScheduler };

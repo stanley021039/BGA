@@ -15,6 +15,8 @@ const card = (s) => ({
   yearBasis: s.yearBasis || 'first-release',
   source: s.source,
 });
+// A hidden page still reports in every 30 seconds, so switching tabs is not absence.
+const DJ_ABSENT_MS = 45000;
 class MusicQuizRoom extends PartyRoom {
   constructor(code, name, rng, now) {
     super('musicquiz', code, name, 8, 1, rng, now);
@@ -190,6 +192,7 @@ class MusicQuizRoom extends PartyRoom {
     this.passed = [];
     this.placement = null;
     this.phase = 'pick';
+    this.pickedAt = this.now();
     this.deadline = null;
     this.event('round', '第' + this.round + '首，由' + this.dj().name + '擔任DJ');
   }
@@ -320,7 +323,22 @@ class MusicQuizRoom extends PartyRoom {
     if (this.activePlayers().some((p) => p.timeline.length >= this.settings.target))
       this.finishTimeline();
   }
+  // Preparation has no deadline while the DJ is around; only an absent DJ is skipped past.
+  djAbsent() {
+    if (this.phase !== 'pick') return false;
+    const dj = this.dj();
+    return !dj.bot && this.now() - Math.max(dj.lastSeen || 0, this.pickedAt || 0) >= DJ_ABSENT_MS;
+  }
+  beginIntro(text = '') {
+    this.phase = 'intro';
+    this.deadline = this.now() + 30000;
+    this.event('intro', text + '聽8秒前奏；30秒內從6個歌名選1個，或略過。');
+  }
   auto() {
+    if (this.djAbsent()) {
+      this.beginIntro('DJ離線，自動開始。');
+      return true;
+    }
     if (this.deadline === null || this.now() < this.deadline) return false;
     if (this.phase === 'intro') {
       this.beginTimeline();
@@ -351,11 +369,9 @@ class MusicQuizRoom extends PartyRoom {
         return;
       }
       if (action === 'listen') {
-        if (id !== this.dj().id) fail('DJ_ONLY', '由本輪DJ開始', 403);
+        if (id !== this.dj().id && id !== this.host) fail('DJ_ONLY', '由本輪DJ或房主開始', 403);
         if (this.phase !== 'pick') fail('INVALID_PHASE', '已開始聆聽');
-        this.phase = 'intro';
-        this.deadline = this.now() + 30000;
-        this.event('intro', '聽8秒前奏；30秒內從6個歌名選1個，或略過。');
+        this.beginIntro(id === this.dj().id ? '' : '房主代DJ開始。');
       } else if (action === 'guess') {
         if (this.phase !== 'intro' || this.now() >= this.deadline)
           fail('INVALID_PHASE', '前奏已結束');

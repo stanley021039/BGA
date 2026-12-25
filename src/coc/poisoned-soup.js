@@ -483,6 +483,7 @@ function effect(store, room, s, seat, a, pass, facts) {
     fail('COC_EFFECT_UNAVAILABLE', '此劇本行動尚無法執行');
 }
 function settle(store, room, s) {
+  settleTimeout(store, s);
   if (s.flags.readyToEscape && !s.sanityQueue.length && !s.check && !s.result)
     store.finish(s, 'soup-escaped');
 }
@@ -526,7 +527,14 @@ function interrupted(s, action) {
 }
 function finishTimeout(store, s, seat) {
   s.flags.timeoutDone = [...new Set([...s.flags.timeoutDone, seat])];
-  if (timeoutSeats(s).every((id) => s.flags.timeoutDone.includes(id)))
+  settleTimeout(store, s);
+}
+// Seats that left keep their final loss but no longer hold up the players who stayed.
+// With nobody present the save waits for someone to return.
+function settleTimeout(store, s) {
+  if (!s.flags.timeout || s.result) return;
+  const present = timeoutSeats(s).filter((id) => !s.presentSeats || s.presentSeats.includes(id));
+  if (present.length && present.every((id) => s.flags.timeoutDone.includes(id)))
     store.finish(s, 'soup-timeout');
 }
 function beforeFinish(store, s, ending) {
@@ -573,6 +581,7 @@ module.exports = {
     id === 'soup-heart' &&
     !s.flags.timeoutDone.includes(seat),
   settle,
+  departed: settleTimeout,
   beforeFinish,
   reward,
   initial: { scene: 'soup', minutes: 0 },

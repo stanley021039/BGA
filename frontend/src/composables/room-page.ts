@@ -6,25 +6,15 @@ import { useRequests } from './requests';
 import { gamePath, readSeat, type GameType, type RoomSnapshot } from '../contracts/room';
 import { requestJson } from '../services/http';
 
+// Keeps an already opened room current. Pages whose own surface reads the room
+// part of the time (你畫我猜) switch this on only for the other scenes.
 // Each game retains its read cadence while sharing one non-overlapping controller.
 // Seated pages also receive their view over one event stream (#232); while it
 // is open, polling slows to a safety net that only asks whether anything changed.
 const STREAM_POLL_MS = 10000,
   STREAM_RETRY_MS = 5000;
-export function useRoomPage(
-  type: GameType,
-  reader: (value: unknown) => RoomSnapshot,
-  pollMs = 2000,
-) {
+export function useRoomFeed(pollMs = 2000, enabled: () => boolean = () => true) {
   const room = useRoomStore(),
-    session = useSessionStore(),
-    requests = useRequests();
-  const match = new RegExp('^/' + gamePath(type) + '/([a-f0-9]{6})/?$', 'i').exec(
-    location.pathname,
-  );
-  const entryCode = ref(match?.[1]?.toUpperCase() || ''),
-    entryBusy = ref(false),
-    entryError = ref(''),
     reading = ref(false);
   const foreground = ref(!document.hidden),
     connected = computed(() => room.connected && !!room.snapshot && foreground.value);
@@ -45,7 +35,7 @@ export function useRoomPage(
   }
   function schedulePresence() {
     stopPresence();
-    if (disposed || !document.hidden || !room.seat || room.terminal) return;
+    if (disposed || !enabled() || !document.hidden || !room.seat || room.terminal) return;
     presenceTimer = setTimeout(async () => {
       presenceTimer = null;
       const controller = new AbortController();
@@ -85,7 +75,7 @@ export function useRoomPage(
     return accepted;
   }
   function openStream() {
-    if (stream || disposed || !room.seat || room.terminal || document.hidden) return;
+    if (stream || disposed || !enabled() || !room.seat || room.terminal || document.hidden) return;
     if (typeof EventSource !== 'function' || Date.now() - streamTried < STREAM_RETRY_MS) return;
     streamTried = Date.now();
     const scope = room.scope,
@@ -127,14 +117,14 @@ export function useRoomPage(
   function schedule(delay = streamLive ? Math.max(pollMs, STREAM_POLL_MS) : pollMs) {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (!disposed && room.seat && !room.terminal && !document.hidden)
+    if (!disposed && enabled() && room.seat && !room.terminal && !document.hidden)
       timer = setTimeout(() => {
         timer = null;
         void refresh();
       }, delay);
   }
   async function refresh(): Promise<boolean> {
-    if (disposed || !room.seat || room.terminal || document.hidden) return false;
+    if (disposed || !enabled() || !room.seat || room.terminal || document.hidden) return false;
     if (job?.promise) return job.promise;
     const scope = room.scope,
       next = { controller: new AbortController(), promise: null as Promise<boolean> | null };
@@ -176,6 +166,79 @@ export function useRoomPage(
     })();
     return next.promise;
   }
+  function visibility() {
+    foreground.value = !document.hidden;
+    stopPresence();
+    if (document.hidden) {
+      stop();
+      closeStream();
+      schedulePresence();
+    } else if (room.seat) {
+      void refresh();
+      streamTried = 0;
+      openStream();
+    }
+  }
+  watch([() => room.scope, () => room.seat?.code, enabled], () => {
+    stop();
+    closeStream();
+    schedulePresence();
+    stateTag = '';
+    streamTried = 0;
+    if (room.seat) {
+      void refresh();
+      openStream();
+    }
+  });
+  watch(
+    () => room.terminal,
+    (value) => {
+      if (value) {
+        stopPresence();
+        stop();
+        closeStream();
+      }
+    },
+  );
+  watch(
+    () => room.busy,
+    (value, previous) => {
+      if (!value && previous) void refresh();
+    },
+  );
+  onMounted(() => {
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('online', visibility);
+  });
+  onBeforeUnmount(() => {
+    disposed = true;
+    stopPresence();
+    stop();
+    closeStream();
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('online', visibility);
+  });
+  return { connected, reading, refresh };
+}
+export function useRoomPage(
+  type: GameType,
+  reader: (value: unknown) => RoomSnapshot,
+  pollMs = 2000,
+) {
+  const room = useRoomStore(),
+    session = useSessionStore(),
+    requests = useRequests();
+  const match = new RegExp('^/' + gamePath(type) + '/([a-f0-9]{6})/?$', 'i').exec(
+    location.pathname,
+  );
+  const entryCode = ref(match?.[1]?.toUpperCase() || ''),
+    entryBusy = ref(false),
+    entryError = ref('');
+  let disposed = false;
+  onBeforeUnmount(() => {
+    disposed = true;
+  });
+  const { connected, reading, refresh } = useRoomFeed(pollMs);
   async function enter() {
     if (entryBusy.value || disposed) return;
     entryBusy.value = true;
@@ -217,64 +280,11 @@ export function useRoomPage(
       if (!disposed) entryBusy.value = false;
     }
   }
-  function visibility() {
-    foreground.value = !document.hidden;
-    stopPresence();
-    if (document.hidden) {
-      stop();
-      closeStream();
-      schedulePresence();
-    } else if (room.seat) {
-      void refresh();
-      streamTried = 0;
-      openStream();
-    }
-  }
-  watch(
-    () => [room.scope, room.seat?.code],
-    () => {
-      stop();
-      closeStream();
-      schedulePresence();
-      stateTag = '';
-      streamTried = 0;
-      if (room.seat) {
-        void refresh();
-        openStream();
-      }
-    },
-  );
-  watch(
-    () => room.terminal,
-    (value) => {
-      if (value) {
-        stopPresence();
-        stop();
-        closeStream();
-      }
-    },
-  );
-  watch(
-    () => room.busy,
-    (value, previous) => {
-      if (!value && previous) void refresh();
-    },
-  );
   onMounted(() => {
-    document.addEventListener('visibilitychange', visibility);
-    window.addEventListener('online', visibility);
     if (entryCode.value)
       void room.open(entryCode.value, type, reader).catch((cause) => {
         if (!disposed) entryError.value = cause instanceof Error ? cause.message : '無法恢復座位。';
       });
-  });
-  onBeforeUnmount(() => {
-    disposed = true;
-    stopPresence();
-    stop();
-    closeStream();
-    document.removeEventListener('visibilitychange', visibility);
-    window.removeEventListener('online', visibility);
   });
   return { room, session, entryCode, entryBusy, entryError, connected, reading, enter, refresh };
 }
