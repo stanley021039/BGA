@@ -163,7 +163,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
     title="傳情畫意"
     hero-title="經典紙筆畫猜接力！"
     description="只看上一棒，最後回看故事演變。"
-    hero-description="先各自想一個主題，交給下一位畫圖，再交替猜詞與作畫。只看上一棒，最後由房主逐頁揭曉故事演變。"
+    hero-description="先各自想一個主題，交給下一位畫圖，再交替猜詞與作畫。只看上一棒，最後逐頁揭曉故事演變。"
     :facts="waitingFacts"
     ><template #mode-picker><DrawingModePicker v-if="!observer" /></template
   ></RoomWaitingTemplate>
@@ -401,7 +401,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
             </template>
           </article>
         </template>
-        <p v-else>等待房主開始播放故事。</p>
+        <p v-else>故事還沒開始播放。</p>
       </section>
     </div>
     <footer class="vue-telephone-actions">

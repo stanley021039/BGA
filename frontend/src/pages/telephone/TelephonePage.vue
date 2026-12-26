@@ -142,7 +142,7 @@ function status(player: RoomPlayer) {
           ><dd>{{ pageCount ? pageCount + ' 頁（依本局入座人數）' : '3–8 人入座後確定' }}</dd></div
         ><div><dt>出題階段</dt><dd>依文字／猜題時間，全員送出可提早開始</dd></div>
         <div><dt>換頁機制</dt><dd>依作畫／文字時間倒數，到時自動傳頁</dd></div
-        ><div><dt>揭曉方式</dt><dd>無計分，由房主逐頁播放故事</dd></div></dl
+        ><div><dt>揭曉方式</dt><dd>無計分，逐頁播放故事；每頁滿 30 秒後任何人都能翻頁</dd></div></dl
       ></template
     >
   </GameRoomPage>
