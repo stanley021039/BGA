@@ -559,16 +559,26 @@ class MarketAutomationStore {
     );
   }
   // Dates whose settled result disagrees with the official data or calendar.
-  reviews() {
+  reviews(decisions = this.acknowledgements()) {
+    // A calendar change made after the decision has to be looked at again.
+    const settledCalendar = (targetDate, revision) => {
+      const decision = decisions.get(targetDate),
+        override = this.db
+          .prepare('SELECT created_at FROM market_calendar_overrides WHERE target_date=?')
+          .get(targetDate);
+      return decision?.revision === revision && !(override?.created_at > decision.at);
+    };
     const rounds = new Map(
         this.db
-          .prepare('SELECT * FROM market_rounds')
+          .prepare('SELECT target_date,result_revision,return_pct FROM market_rounds')
           .all()
           .map((row) => [row.target_date, row]),
       ),
       closes = new Map(
         this.db
-          .prepare('SELECT * FROM market_daily_closes')
+          .prepare(
+            'SELECT target_date,return_pct,review_required,revised_json FROM market_daily_closes',
+          )
           .all()
           .map((row) => [row.target_date, row]),
       );
@@ -579,7 +589,7 @@ class MarketAutomationStore {
         closed =
           revision > 0 &&
           this.isTradingDay(targetDate) === false &&
-          this.acknowledged(targetDate)?.revision !== revision;
+          !settledCalendar(targetDate, revision);
       if (!close?.review_required && !closed) return [];
       const official = close?.revised_json
         ? JSON.parse(close.revised_json).returnPct
@@ -595,19 +605,17 @@ class MarketAutomationStore {
       ];
     });
   }
-  // The latest administrator decision, unless the calendar was changed after it.
-  acknowledged(targetDate) {
-    const row = this.db
-      .prepare(
-        "SELECT response_json FROM market_requests WHERE operation='close-review' AND json_extract(response_json,'$.targetDate')=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
-      )
-      .get(targetDate);
-    if (!row) return null;
-    const decision = JSON.parse(row.response_json),
-      override = this.db
-        .prepare('SELECT created_at FROM market_calendar_overrides WHERE target_date=?')
-        .get(targetDate);
-    return override && override.created_at > decision.at ? null : decision;
+  // The latest administrator decision for each date.
+  acknowledgements() {
+    return new Map(
+      this.db
+        .prepare(
+          "SELECT response_json FROM market_requests WHERE operation='close-review' ORDER BY created_at,rowid",
+        )
+        .all()
+        .map((row) => JSON.parse(row.response_json))
+        .map((decision) => [decision.targetDate, decision]),
+    );
   }
   acknowledge(actor, input) {
     const data = {
@@ -663,7 +671,7 @@ class MarketAutomationStore {
   }
   // A difference an administrator already accepted is not raised again.
   flagMismatch(round, close, fingerprint) {
-    const decision = this.acknowledged(close.targetDate);
+    const decision = this.acknowledgements().get(close.targetDate);
     if (
       round.return_pct === Number(close.returnPct) ||
       (decision?.revision === round.result_revision && decision.fingerprint === fingerprint)
@@ -741,7 +749,7 @@ class MarketAutomationStore {
       }
       if (existing && existing.fingerprint !== fingerprint && round?.result_revision) {
         this.observeValidClose(close.targetDate);
-        const decision = this.acknowledged(close.targetDate);
+        const decision = this.acknowledgements().get(close.targetDate);
         if (
           decision?.fingerprint === fingerprint &&
           (decision.revision === round.result_revision ||
@@ -818,7 +826,8 @@ class MarketAutomationStore {
       waitingDates = [];
     for (let date = window.from; date <= today; date = addDays(date, 1))
       if (this.isTradingDay(date) === true && !verified.has(date)) waitingDates.push(date);
-    const reviews = this.reviews();
+    const decisions = this.acknowledgements(),
+      reviews = this.reviews(decisions);
     const calendarYears = this.db
         .prepare('SELECT year FROM market_calendar_years ORDER BY year')
         .all()
@@ -862,7 +871,7 @@ class MarketAutomationStore {
       marketHistory: {
         ...window,
         rows: rows.map((row) => {
-          const close = this.acknowledged(row.target_date)?.close || storedClose(row);
+          const close = decisions.get(row.target_date)?.close || storedClose(row);
           return {
             targetDate: row.target_date,
             firstValidObservedAt: this.fetchState(row.target_date).firstValidObservedAt || null,

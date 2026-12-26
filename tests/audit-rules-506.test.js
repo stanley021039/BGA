@@ -338,6 +338,14 @@ test('股市：官方更正確認處理後不再列出，同一份資料也不�
     () => f.acknowledge(item),
     (error) => error.code === 'NOTHING_TO_REVIEW',
   );
+  f.setTime(closed + 2000);
+  f.calendar(true);
+  f.close(-2);
+  assert.deepEqual(f.reviews(), []);
+  assert.equal(
+    f.store.view().marketHistory.rows.find((row) => row.targetDate === day).returnPct,
+    -2,
+  );
   f.close(-3);
   assert.equal(f.reviews()[0].officialReturnPct, -3);
   f.valid();
