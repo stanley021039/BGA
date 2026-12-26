@@ -9,10 +9,13 @@ import {
   validMarketDate,
   officialMarketUrl,
 } from '../../contracts/market';
+import type { MarketReview } from '../../contracts/market';
 import UiButton from '../../components/UiButton.vue';
 import UiDialog from '../../components/UiDialog.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import StatusSlot from '../../components/StatusSlot.vue';
+import UiList from '../../components/UiList.vue';
+import UiListRow from '../../components/UiListRow.vue';
 import MarketGallery from './MarketGallery.vue';
 const market = useMarketStore(),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null),
@@ -75,9 +78,14 @@ async function calendarOverride() {
     formError.value = '請填寫有效日期、開休市狀態、原因與證交所官方網址，並勾選確認。';
     return;
   }
+  const reopen =
+    payload.isOpen &&
+    market.state?.rounds.some((r) => r.targetDate === payload.targetDate && r.phase === 'void');
   if (
     await confirm.value?.ask(
-      `依官方公告將 ${payload.targetDate} 設為${payload.isOpen ? '開市' : '休市'}？已建立的未結算休市輪次會停止收票；既有結算差異仍需人工複核。`,
+      reopen
+        ? `依官方公告將 ${payload.targetDate} 改為開市，並重新開放這一天的預測？先前已提交的預測會保留。`
+        : `依官方公告將 ${payload.targetDate} 設為${payload.isOpen ? '開市' : '休市'}？已建立的未結算休市輪次會停止收票；既有結算差異仍需人工複核。`,
       '套用日曆修正',
     )
   )
@@ -90,6 +98,25 @@ async function calendarOverride() {
     )
       override.confirmed = false;
 }
+async function acknowledge(item: MarketReview) {
+  if (
+    await confirm.value?.ask(
+      `確認 ${item.targetDate} 已處理完畢？目前的結算與積分會保留，不會自動更正；需要更正請先使用「例外手動結算／更正」。`,
+      '確認已處理',
+    )
+  )
+    await market.mutate(
+      '/api/admin/market/review',
+      {
+        targetDate: item.targetDate,
+        revision: item.revision,
+        officialReturnPct: item.officialReturnPct,
+        confirmed: true,
+      },
+      item.targetDate + ' 已標示為處理完畢。',
+    );
+}
+const percent = (value: number | null) => (value === null ? '無資料' : marketSigned(value) + '%');
 async function officialRecheck() {
   formError.value = '';
   const targetDate = recheck.targetDate;
@@ -216,7 +243,9 @@ watch(
             :disabled="!previewAllowed" /></form></section
     ></div>
     <section class="vue-market-panel"
-      ><h2>官方交易日曆修正</h2><p>臨時休市或補開市，請依證交所公告修正。既有結算差異需人工複核。</p
+      ><h2>官方交易日曆修正</h2
+      ><p
+        >臨時休市或補開市，請依證交所公告修正。誤標休市的日期，在預測截止前改回開市就會重新開放。既有結算差異需人工複核。</p
       ><form class="vue-market-admin-form" @submit.prevent="calendarOverride"
         ><label
           >公告適用交易日<input
@@ -282,6 +311,22 @@ watch(
           icon="refresh"
           label="重查指定日期官方資料"
           :disabled="locked || !market.state?.automation.enabled" /></form
+    ></section>
+    <section class="vue-market-panel"
+      ><h2>待複核交易日</h2
+      ><p v-if="!market.state?.automation.reviews.length">目前沒有待複核的交易日。</p
+      ><UiList v-else as="ul"
+        ><UiListRow v-for="item in market.state.automation.reviews" :key="item.targetDate" as="li"
+          ><span
+            ><strong>{{ item.targetDate }}</strong> · 目前結算 {{ percent(item.returnPct) }} ·
+            官方資料 {{ percent(item.officialReturnPct)
+            }}{{ item.closed ? ' · 日曆標示為休市' : '' }}</span
+          ><template #actions
+            ><UiButton
+              icon="check"
+              label="確認已處理"
+              :disabled="locked"
+              @click="acknowledge(item)" /></template></UiListRow></UiList
     ></section>
     <MarketGallery review />
     <details class="vue-market-panel"

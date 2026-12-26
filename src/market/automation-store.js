@@ -506,8 +506,13 @@ class MarketAutomationStore {
         const round = this.db
           .prepare('SELECT * FROM market_rounds WHERE target_date=?')
           .get(data.targetDate);
-        if (data.isOpen && round?.void_at)
-          throw new HttpError(409, 'ROUND_ALREADY_VOID', '已作廢的預測不能重新開放，請另行覆核');
+        const reopen = data.isOpen && !!round?.void_at;
+        if (reopen && now >= Date.parse(round.cutoff_at))
+          throw new HttpError(
+            409,
+            'ROUND_ALREADY_VOID',
+            '已超過這個交易日的預測截止時間，不能重新開放',
+          );
         this.db
           .prepare(
             'INSERT INTO market_calendar_overrides VALUES(?,?,?,?,?,?) ON CONFLICT(target_date) DO UPDATE SET is_open=excluded.is_open,reason=excluded.reason,source_url=excluded.source_url,created_by=excluded.created_by,created_at=excluded.created_at',
@@ -520,6 +525,17 @@ class MarketAutomationStore {
             user.id,
             new Date(now).toISOString(),
           );
+        if (reopen) {
+          this.db
+            .prepare('UPDATE market_rounds SET void_reason=NULL,void_at=NULL WHERE id=?')
+            .run(round.id);
+          this.audit({
+            targetDate: data.targetDate,
+            kind: 'round',
+            status: 'reopened',
+            detail: 'ADMIN_REOPENED',
+          });
+        }
         if (!data.isOpen && round && !round.result_revision)
           this.db
             .prepare('UPDATE market_rounds SET void_reason=?,void_at=? WHERE id=?')
@@ -532,6 +548,7 @@ class MarketAutomationStore {
           ok: true,
           targetDate: data.targetDate,
           isOpen: data.isOpen,
+          reopened: reopen,
           reason: data.reason,
           sourceUrl: data.sourceUrl,
           administrator: user.display_name,
@@ -540,6 +557,148 @@ class MarketAutomationStore {
       },
       true,
     );
+  }
+  // Dates whose settled result disagrees with the official data or calendar.
+  reviews(decisions = this.acknowledgements()) {
+    // A calendar change made after the decision has to be looked at again.
+    const settledCalendar = (targetDate, revision) => {
+      const decision = decisions.get(targetDate),
+        override = this.db
+          .prepare('SELECT created_at FROM market_calendar_overrides WHERE target_date=?')
+          .get(targetDate);
+      return decision?.revision === revision && !(override?.created_at > decision.at);
+    };
+    const rounds = new Map(
+        this.db
+          .prepare('SELECT target_date,result_revision,return_pct FROM market_rounds')
+          .all()
+          .map((row) => [row.target_date, row]),
+      ),
+      closes = new Map(
+        this.db
+          .prepare(
+            'SELECT target_date,return_pct,review_required,revised_json FROM market_daily_closes',
+          )
+          .all()
+          .map((row) => [row.target_date, row]),
+      );
+    return [...new Set([...rounds.keys(), ...closes.keys()])].sort().flatMap((targetDate) => {
+      const round = rounds.get(targetDate),
+        close = closes.get(targetDate),
+        revision = round?.result_revision || 0,
+        closed =
+          revision > 0 &&
+          this.isTradingDay(targetDate) === false &&
+          !settledCalendar(targetDate, revision);
+      if (!close?.review_required && !closed) return [];
+      const official = close?.revised_json
+        ? JSON.parse(close.revised_json).returnPct
+        : close?.return_pct;
+      return [
+        {
+          targetDate,
+          revision,
+          returnPct: revision ? round.return_pct : null,
+          officialReturnPct: official === undefined ? null : Number(official),
+          closed: this.isTradingDay(targetDate) === false,
+        },
+      ];
+    });
+  }
+  // The latest administrator decision for each date.
+  acknowledgements() {
+    return new Map(
+      this.db
+        .prepare(
+          "SELECT response_json FROM market_requests WHERE operation='close-review' ORDER BY created_at,rowid",
+        )
+        .all()
+        .map((row) => JSON.parse(row.response_json))
+        .map((decision) => [decision.targetDate, decision]),
+    );
+  }
+  acknowledge(actor, input) {
+    const data = {
+      requestId: input.requestId,
+      targetDate: input.targetDate,
+      revision: this.market.revision(input.revision),
+      officialReturnPct: input.officialReturnPct ?? null,
+      confirmed: input.confirmed === true,
+    };
+    if (!data.confirmed || !R.validDate(data.targetDate))
+      throw new HttpError(400, 'INVALID_REVIEW', '請確認要標示為已處理的交易日');
+    return this.market.write(
+      actor,
+      'close-review',
+      data,
+      (user, now) => {
+        const current = this.reviews().find((item) => item.targetDate === data.targetDate);
+        if (!current) throw new HttpError(409, 'NOTHING_TO_REVIEW', '這個交易日目前沒有待複核項目');
+        if (
+          current.revision !== data.revision ||
+          current.officialReturnPct !== data.officialReturnPct
+        )
+          throw new HttpError(409, 'STALE_REVIEW', '複核內容已更新，請核對最新數值後再確認');
+        const row = this.db
+          .prepare('SELECT * FROM market_daily_closes WHERE target_date=?')
+          .get(data.targetDate);
+        // The close that produced the settlement stays stored as its evidence; the accepted
+        // correction is kept with this decision, so it is shown but not reported again.
+        const close = row?.revised_json ? validateClose(JSON.parse(row.revised_json)) : null;
+        if (row)
+          this.db
+            .prepare(
+              'UPDATE market_daily_closes SET review_required=0,revised_json=NULL WHERE target_date=?',
+            )
+            .run(data.targetDate);
+        this.audit({
+          targetDate: data.targetDate,
+          status: 'reviewed',
+          detail: 'ADMIN_ACKNOWLEDGED',
+        });
+        return {
+          ok: true,
+          targetDate: data.targetDate,
+          revision: data.revision,
+          fingerprint: close ? hash(values(close)) : (row?.fingerprint ?? null),
+          ...(close ? { close } : {}),
+          administrator: user.display_name,
+          at: new Date(now).toISOString(),
+        };
+      },
+      true,
+    );
+  }
+  // A difference an administrator already accepted is not raised again.
+  flagMismatch(round, close, fingerprint) {
+    const decision = this.acknowledgements().get(close.targetDate);
+    if (
+      round.return_pct === Number(close.returnPct) ||
+      (decision?.revision === round.result_revision && decision.fingerprint === fingerprint)
+    )
+      return;
+    this.db
+      .prepare('UPDATE market_daily_closes SET review_required=1 WHERE target_date=?')
+      .run(close.targetDate);
+  }
+  saveClose(close, fingerprint) {
+    this.db
+      .prepare(
+        'INSERT INTO market_daily_closes(target_date,close_cents,change_cents,return_pct,evidence_json,fingerprint,fetched_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(target_date) DO UPDATE SET close_cents=excluded.close_cents,change_cents=excluded.change_cents,return_pct=excluded.return_pct,evidence_json=excluded.evidence_json,fingerprint=excluded.fingerprint,fetched_at=excluded.fetched_at',
+      )
+      .run(
+        close.targetDate,
+        close.closeCents,
+        close.changeCents,
+        Number(close.returnPct).toFixed(2),
+        JSON.stringify({
+          sourceUrl: close.sourceUrl,
+          evidence: close.evidence,
+          returnPctSource: close.returnPctSource || 'official-published',
+        }),
+        fingerprint,
+        close.fetchedAt,
+      );
   }
   recordClose(input) {
     if (!this.enabled) return { disabled: true };
@@ -585,14 +744,25 @@ class MarketAutomationStore {
           sourceUrl: close.sourceUrl,
           sourceHash,
         });
-        if (round.return_pct !== Number(close.returnPct))
-          this.db
-            .prepare('UPDATE market_daily_closes SET review_required=1 WHERE target_date=?')
-            .run(close.targetDate);
+        this.flagMismatch(round, close, fingerprint);
         return { alreadySettled: true };
       }
       if (existing && existing.fingerprint !== fingerprint && round?.result_revision) {
         this.observeValidClose(close.targetDate);
+        const decision = this.acknowledgements().get(close.targetDate);
+        if (
+          decision?.fingerprint === fingerprint &&
+          (decision.revision === round.result_revision ||
+            round.return_pct === Number(close.returnPct))
+        ) {
+          this.audit({
+            targetDate: close.targetDate,
+            status: 'verified',
+            sourceUrl: close.sourceUrl,
+            sourceHash,
+          });
+          return { alreadySettled: true };
+        }
         this.db
           .prepare(
             'UPDATE market_daily_closes SET review_required=1,revised_json=? WHERE target_date=?',
@@ -607,23 +777,7 @@ class MarketAutomationStore {
         });
         return { review: true };
       }
-      this.db
-        .prepare(
-          'INSERT INTO market_daily_closes(target_date,close_cents,change_cents,return_pct,evidence_json,fingerprint,fetched_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(target_date) DO UPDATE SET close_cents=excluded.close_cents,change_cents=excluded.change_cents,return_pct=excluded.return_pct,evidence_json=excluded.evidence_json,fingerprint=excluded.fingerprint,fetched_at=excluded.fetched_at',
-        )
-        .run(
-          close.targetDate,
-          close.closeCents,
-          close.changeCents,
-          Number(close.returnPct).toFixed(2),
-          JSON.stringify({
-            sourceUrl: close.sourceUrl,
-            evidence: close.evidence,
-            returnPctSource: close.returnPctSource || 'official-published',
-          }),
-          fingerprint,
-          close.fetchedAt,
-        );
+      this.saveClose(close, fingerprint);
       this.observeValidClose(close.targetDate);
       this.audit({
         targetDate: close.targetDate,
@@ -633,10 +787,7 @@ class MarketAutomationStore {
       });
       if (!round || round.void_at) return { stored: true };
       if (round.result_revision) {
-        if (round.return_pct !== Number(close.returnPct))
-          this.db
-            .prepare('UPDATE market_daily_closes SET review_required=1 WHERE target_date=?')
-            .run(close.targetDate);
+        this.flagMismatch(round, close, fingerprint);
         return { alreadySettled: true };
       }
       const rules = R.validate(JSON.parse(round.rules_json)),
@@ -675,21 +826,8 @@ class MarketAutomationStore {
       waitingDates = [];
     for (let date = window.from; date <= today; date = addDays(date, 1))
       if (this.isTradingDay(date) === true && !verified.has(date)) waitingDates.push(date);
-    const reviewDates = [
-      ...new Set([
-        ...this.db
-          .prepare(
-            'SELECT target_date FROM market_daily_closes WHERE review_required=1 ORDER BY target_date',
-          )
-          .all()
-          .map((row) => row.target_date),
-        ...this.db
-          .prepare('SELECT target_date FROM market_rounds WHERE result_revision>0')
-          .all()
-          .map((row) => row.target_date)
-          .filter((date) => this.isTradingDay(date) === false),
-      ]),
-    ].sort();
+    const decisions = this.acknowledgements(),
+      reviews = this.reviews(decisions);
     const calendarYears = this.db
         .prepare('SELECT year FROM market_calendar_years ORDER BY year')
         .all()
@@ -727,20 +865,21 @@ class MarketAutomationStore {
         nextTradingDate,
         calendarYears,
         waitingDates: [...new Set([...this.pending(), ...waitingDates])].sort(),
-        reviewDates,
+        reviewDates: reviews.map((item) => item.targetDate),
+        ...(admin ? { reviews } : {}),
       },
       marketHistory: {
         ...window,
         rows: rows.map((row) => {
-          const close = storedClose(row);
+          const close = decisions.get(row.target_date)?.close || storedClose(row);
           return {
             targetDate: row.target_date,
             firstValidObservedAt: this.fetchState(row.target_date).firstValidObservedAt || null,
-            close: row.close_cents / 100,
-            change: row.change_cents / 100,
-            returnPct: Number(row.return_pct),
+            close: close.closeCents / 100,
+            change: close.changeCents / 100,
+            returnPct: Number(close.returnPct),
             sourceUrl: close.sourceUrl,
-            fetchedAt: row.fetched_at,
+            fetchedAt: close.fetchedAt,
             reviewRequired: !!row.review_required,
             returnPctSource: close.returnPctSource || 'official-published',
           };

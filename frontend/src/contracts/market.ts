@@ -74,6 +74,13 @@ export interface MarketRank {
   played: number;
   isMe: boolean;
 }
+export interface MarketReview {
+  targetDate: string;
+  revision: number;
+  returnPct: number | null;
+  officialReturnPct: number | null;
+  closed: boolean;
+}
 export interface MarketAutomation {
   enabled: boolean;
   status: string;
@@ -85,6 +92,7 @@ export interface MarketAutomation {
   calendarYears: number[];
   waitingDates: string[];
   reviewDates: string[];
+  reviews: MarketReview[];
   manualRequiredDates: string[];
   dailyFetch: {
     targetDate: string;
@@ -380,6 +388,17 @@ export function readMarketState(value: unknown): MarketState {
       calendarYears: array(a.calendarYears).map((v) => integer(v, 2000, 2199)),
       waitingDates: dates(a.waitingDates),
       reviewDates: dates(a.reviewDates),
+      reviews: array(a.reviews || []).map((value) => {
+        const row = record(value);
+        return {
+          targetDate: date(row.targetDate),
+          revision: integer(row.revision),
+          returnPct: row.returnPct === null ? null : marketNumber(row.returnPct),
+          officialReturnPct:
+            row.officialReturnPct === null ? null : marketNumber(row.officialReturnPct),
+          closed: row.closed === true,
+        };
+      }),
       manualRequiredDates: dates(a.manualRequiredDates || []),
       dailyFetch: fetch
         ? {

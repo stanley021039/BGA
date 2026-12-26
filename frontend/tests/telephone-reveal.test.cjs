@@ -94,7 +94,7 @@ function completedGame() {
     now = engine.deadline;
     engine.auto();
   }
-  return { engine, players };
+  return { engine, players, wait: (ms) => (now += ms) };
 }
 function client(engine, player) {
   const instance = pinia.createPinia();
@@ -140,6 +140,7 @@ function client(engine, player) {
   };
   function refresh() {
     room.snapshot = reader(engine.view(player.id));
+    room.clockOffset = Date.now() - room.snapshot.serverNow;
     room.host = player.id === engine.host;
     room.settingsManager = room.host;
     room.gameManager = room.host;
@@ -284,6 +285,27 @@ test('three actual scenes retain each revealed story prefix, reset between owner
     assert.throws(() => clients[0].reader(invalid));
   } finally {
     clients.forEach((current) => current.dispose());
+  }
+});
+
+test('any seated player may turn a page once it has been up for 30 seconds', async () => {
+  const { engine, players, wait } = completedGame(),
+    viewer = client(engine, players[1]);
+  try {
+    assert.match(viewer.host.textContent, /30 秒後任何人都能播放/);
+    assert.equal(viewer.host.querySelector('button'), null);
+    wait(30000);
+    viewer.refresh();
+    await vue.nextTick();
+    viewer.host.querySelector('button').click();
+    await vue.nextTick();
+    viewer.refresh();
+    await vue.nextTick();
+    assert.equal(engine.revealIndex, 0);
+    assert.equal(viewer.host.querySelector('button'), null);
+    assert.match(viewer.host.textContent, /30 秒後任何人都能播放/);
+  } finally {
+    viewer.dispose();
   }
 });
 

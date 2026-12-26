@@ -1602,13 +1602,15 @@ class CocCampaignStore {
     if (!room.campaignId) return;
     const userId = this.account(room, seat);
     transaction(this.db, () => {
-      const row = this.row(room.campaignId),
-        state = JSON.parse(row.state_json);
+      const row = this.row(room.campaignId);
+      let state = JSON.parse(row.state_json);
       if (!leaving && !state.excluded.includes(userId)) state.excluded.push(userId);
       if (state.offer) {
         state.offer = null;
         this.log(state, 'decision', '隊伍變更，尚未完成的共同決策已取消。');
       }
+      if (state.check?.actor === seat && state.check.status === 'rolled')
+        state = this.settleDepartedRoll(room, state, seat) || state;
       if (state.check?.actor === seat) {
         this.log(state, 'action', '離席者的未完成檢定已取消，已保存骰值仍留在紀錄。');
         state.check = null;
@@ -1685,6 +1687,29 @@ class CocCampaignStore {
       this.log(state, 'membership', '一位參與者離席，原角色與記錄保存在存檔中。');
       this.write(room, row, state, 'leave', userId);
     });
+    this.schedule(room);
+  }
+  // The dice are already on the table, so leaving cannot undo what they decided.
+  settleDepartedRoll(room, state, seat) {
+    const next = clone(state),
+      player = room.players.find((p) => p.id === seat),
+      kicked = player.kicked;
+    // The action happened while they were still with the party.
+    player.kicked = false;
+    try {
+      next.status = 'playing';
+      this.log(next, 'action', '離席者已擲出的檢定照骰值結算。');
+      this.acceptRoll(room, next, seat, { checkId: next.check.id });
+      getScenario(next).settle?.(this, room, next);
+      if (next.status === 'playing') next.status = state.status;
+      return next;
+    } catch (error) {
+      // An action that can no longer be carried out must not keep anyone in the room.
+      if (!error.code?.startsWith('COC_')) throw error;
+      return null;
+    } finally {
+      player.kicked = kicked;
+    }
   }
   list(user) {
     return {

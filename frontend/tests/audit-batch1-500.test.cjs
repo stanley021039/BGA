@@ -142,7 +142,14 @@ function telephone({ storage = new Map(), kind = 'text', draft = null, time = cl
                   ? { useQueuedSave: () => ({ pending: vue.ref(false), reset() {} }) }
                   : id.endsWith('contracts/telephone')
                     ? { readTelephoneStrokes: (value) => value }
-                    : { useDrawingPartySounds() {} },
+                    : id.endsWith('/room-continue')
+                      ? {
+                          useRoomContinue: () => ({
+                            waitSeconds: vue.ref(0),
+                            anyoneMayContinue: vue.ref(false),
+                          }),
+                        }
+                      : { useDrawingPartySounds() {} },
   });
   const store = scope.run(() => module.exports.useTelephoneStore());
   return {

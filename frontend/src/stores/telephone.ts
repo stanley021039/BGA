@@ -1,6 +1,7 @@
 import { useDrawingPartySounds } from '../composables/drawing-party-sounds';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
+import { useRoomContinue } from '../composables/room-continue';
 import { useRoomStore } from './room';
 import { usePartyActionsStore } from './party-actions';
 import { useQueuedSave } from '../composables/queued-save';
@@ -368,11 +369,16 @@ export const useTelephoneStore = defineStore('telephone', () => {
   function clear() {
     if (!activeStroke.value) changeStrokes([]);
   }
+  const { waitSeconds, anyoneMayContinue } = useRoomContinue(room, () =>
+    state.value?.review && state.value.review.index < state.value.review.total - 1
+      ? state.value.nextAt
+      : null,
+  );
   const canReveal = computed(() => {
     const review = state.value?.review;
     return (
       !!review &&
-      room.host &&
+      (room.host || anyoneMayContinue.value) &&
       room.connected &&
       !room.terminal &&
       !room.busy &&
@@ -536,6 +542,8 @@ export const useTelephoneStore = defineStore('telephone', () => {
     undo,
     clear,
     canReveal,
+    waitSeconds,
+    anyoneMayContinue,
     reveal,
     submit,
   };

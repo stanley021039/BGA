@@ -3,6 +3,7 @@ import AudioSettings from '../../engines/audio-settings.js';
 import { playActionFeedback } from '../../services/action-sounds';
 import { computed, ref, watch } from 'vue';
 import { useBrainwaveSounds } from '../../composables/brainwave-sounds';
+import { useRoomContinue } from '../../composables/room-continue';
 import { useRoomStore } from '../../stores/room';
 import type { RoomSnapshot } from '../../contracts/room';
 import PartyArtwork, { shapeOptions, type PartyShape } from '../../components/PartyArtwork.vue';
@@ -70,6 +71,7 @@ watch(state, (next, previous) => {
   }
 });
 useBrainwaveSounds(room);
+const { waitSeconds, anyoneMayContinue } = useRoomContinue(room, () => state.value?.nextAt);
 const phaseLabels: Record<string, string> = {
   waiting: '等待玩家',
   prepare: '領圖者選題',
@@ -331,12 +333,15 @@ async function restart() {
           {{ drawing ? '顆水晶' : '杯' }}）</p
         >
         <UiButton
-          v-if="!tutorial && state.phase === 'reveal' && room.gameManager"
+          v-if="!tutorial && state.phase === 'reveal' && (room.gameManager || anyoneMayContinue)"
           variant="primary"
           label="下一回合"
           :disabled="room.busy"
           @click="act('next')"
         />
+        <p v-else-if="!tutorial && state.phase === 'reveal'"
+          >等待房主或管理者繼續；{{ waitSeconds }} 秒後任何人都能開始下一回合。</p
+        >
       </UiPanel>
       <div v-if="state.revealedBoards" class="party-338-choices">
         <UiPanel

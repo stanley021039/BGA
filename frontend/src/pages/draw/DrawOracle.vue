@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useRoomContinue } from '../../composables/room-continue';
 import { useRoomStore } from '../../stores/room';
 import type { DrawSnapshot } from '../../contracts/drawing';
 import PartyArtwork, { type TraceBoard } from '../../components/PartyArtwork.vue';
@@ -14,6 +15,7 @@ import '../../styles/party-338.scss';
 interface OracleState {
   roundId: string;
   deadline: number | null;
+  nextAt?: number | null;
   turnId: string | null;
   errors: number;
   maxErrors: number;
@@ -33,6 +35,9 @@ const props = defineProps<{
 }>();
 const room = useRoomStore();
 const oracle = computed(() => props.snapshot.oracle as OracleState);
+const { waitSeconds, anyoneMayContinue } = useRoomContinue(room, () =>
+  props.observer ? null : oracle.value.nextAt,
+);
 const selected = ref('');
 const viewBoard = ref('');
 const activeBoard = computed(() => {
@@ -177,12 +182,20 @@ async function eliminate() {
         />
         <p v-if="oracle.summary">本輪誤刪 {{ oracle.summary.mistakes }} 個真題。</p>
         <UiButton
-          v-if="!tutorial && snapshot.phase === 'oracle-reveal' && room.gameManager"
+          v-if="
+            !tutorial &&
+            !observer &&
+            snapshot.phase === 'oracle-reveal' &&
+            (room.gameManager || anyoneMayContinue)
+          "
           variant="primary"
           label="下一輪"
           :disabled="room.busy"
           @click="act('next')"
         />
+        <p v-else-if="!tutorial && !observer && snapshot.phase === 'oracle-reveal'"
+          >等待房主或管理者繼續；{{ waitSeconds }} 秒後任何人都能開始下一輪。</p
+        >
       </UiPanel>
       <UiPanel title="查看畫作">
         <UiField

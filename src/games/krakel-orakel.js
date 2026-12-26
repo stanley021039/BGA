@@ -3,7 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { PartyRoom, fail } = require('./party-base');
 const { starterIndex } = require('./random-starter');
-const { assertCanManageSettings } = require('../rooms/permissions');
+const { assertCanContinue, continueAt, isInCharge } = require('../rooms/permissions');
 const { WORDS } = require('./draw-guess-words');
 
 const BOARD_COUNT = 8;
@@ -183,6 +183,7 @@ class KrakelOrakel {
       room.winner = { ids: this.errors <= this.seats.length ? this.seats : [], score: this.errors };
     } else {
       room.phase = 'oracle-reveal';
+      room.revealedAt = room.now();
     }
     room.event('oracle-reveal', '本輪答案已揭曉');
   }
@@ -205,8 +206,8 @@ class KrakelOrakel {
     };
     PartyRoom.prototype.command.call(context, id, action, data, () => {
       if (action === 'oracle-next') {
-        assertCanManageSettings(room, id);
         if (room.phase !== 'oracle-reveal') fail('INVALID_PHASE', '揭曉後才能進入下一輪');
+        assertCanContinue(room, id, isInCharge(room, id));
         return this.nextRound(room);
       }
       if (action === 'oracle-eliminate') return this.eliminate(room, id, data.termId, true);
@@ -256,6 +257,7 @@ class KrakelOrakel {
     return {
       roundId: this.roundId,
       deadline: room.deadline,
+      nextAt: room.phase === 'oracle-reveal' ? continueAt(room) : null,
       seats: this.seats,
       names: this.names || [],
       turnId: room.phase === 'oracle-guessing' ? this.turnId() : null,

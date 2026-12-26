@@ -39,6 +39,8 @@ const telephone = props.observer
         changeStrokes(_strokes: TelephoneStroke[]) {},
         changeText(_text: string) {},
         clear() {},
+        waitSeconds: 0,
+        anyoneMayContinue: false,
         reveal() {},
         submit() {},
         undo() {},
@@ -161,7 +163,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
     title="傳情畫意"
     hero-title="經典紙筆畫猜接力！"
     description="只看上一棒，最後回看故事演變。"
-    hero-description="先各自想一個主題，交給下一位畫圖，再交替猜詞與作畫。只看上一棒，最後由房主逐頁揭曉故事演變。"
+    hero-description="先各自想一個主題，交給下一位畫圖，再交替猜詞與作畫。只看上一棒，最後逐頁揭曉故事演變。"
     :facts="waitingFacts"
     ><template #mode-picker><DrawingModePicker v-if="!observer" /></template
   ></RoomWaitingTemplate>
@@ -399,7 +401,7 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
             </template>
           </article>
         </template>
-        <p v-else>等待房主開始播放故事。</p>
+        <p v-else>故事還沒開始播放。</p>
       </section>
     </div>
     <footer class="vue-telephone-actions">
@@ -434,12 +436,18 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
         <span class="vue-telephone-action-note">{{
           state.review.index >= state.review.total - 1
             ? '所有故事已播放完畢。'
-            : !observer && room.host
-              ? '按一下揭曉下一個片段。'
-              : '等待房主播放下一頁。'
+            : observer
+              ? '等待玩家播放下一頁。'
+              : room.host || telephone.anyoneMayContinue
+                ? '按一下揭曉下一個片段。'
+                : `等待房主播放下一頁；${telephone.waitSeconds} 秒後任何人都能播放。`
         }}</span>
         <UiButton
-          v-if="state.review.index < state.review.total - 1 && !observer && room.host"
+          v-if="
+            state.review.index < state.review.total - 1 &&
+            !observer &&
+            (room.host || telephone.anyoneMayContinue)
+          "
           variant="primary"
           :icon="state.review.index < 0 ? 'play' : 'next'"
           :label="state.review.index < 0 ? '開始播放故事' : '播放下一頁'"

@@ -1,5 +1,5 @@
 'use strict';
-const { assertCanManageSettings } = require('../rooms/permissions');
+const { assertCanManageSettings, assertCanContinue, continueAt } = require('../rooms/permissions');
 const { randomInt, randomUUID, createHash } = require('node:crypto');
 const { HttpError } = require('../http/errors');
 const { assertRecordCapacity } = require('../rooms/membership');
@@ -262,13 +262,14 @@ class TelephoneRoom {
     }
     if (action === 'reveal') {
       if (this.phase !== 'finished') fail('INVALID_PHASE', '尚未進入故事回顧');
-      if (id !== this.host) fail('HOST_ONLY', '只有房主可以播放下一頁', 403);
+      assertCanContinue(this, id, id === this.host);
       if (!Number.isInteger(data.expectedIndex) || data.expectedIndex !== this.revealIndex)
         fail('STALE_REVIEW', '播放進度已更新，請查看目前頁面');
       const total = this.books.reduce((sum, book) => sum + book.pages.length, 0);
       if (this.revealIndex >= total - 1) fail('REVIEW_COMPLETE', '所有故事已播放完畢');
       this.revealIndex++;
-      this.event('reveal', '房主揭曉第 ' + (this.revealIndex + 1) + '／' + total + ' 個故事片段');
+      this.revealedAt = this.now();
+      this.event('reveal', '揭曉第 ' + (this.revealIndex + 1) + '／' + total + ' 個故事片段');
       this.receipts.set(key, fingerprint);
       if (this.receipts.size > 128) this.receipts.delete(this.receipts.keys().next().value);
       return;
@@ -364,6 +365,7 @@ class TelephoneRoom {
     this.draftReceipts.clear();
     if (this.round === this.roundLimit) {
       this.phase = 'finished';
+      this.revealedAt = this.now();
       this.deadline = null;
       this.event('finish', '時間到，全部故事揭曉！沒有排名，一起看看故事如何變形。');
     } else {
@@ -387,6 +389,7 @@ class TelephoneRoom {
       this.draftReceipts.clear();
       this.interrupted = true;
       this.phase = 'finished';
+      this.revealedAt = this.now();
       this.deadline = null;
       this.event('interrupted', '有人離席，傳遞中止；只揭曉已送出的頁面，不冒充正常完局。');
     }
@@ -420,6 +423,7 @@ class TelephoneRoom {
       roundLimit: this.roundLimit,
       stepId: this.stepId,
       deadline: this.deadline,
+      nextAt: this.phase === 'finished' ? continueAt(this) : null,
       serverNow: this.now(),
       interrupted: this.interrupted,
       options: { ...this.options, ...this.timing() },
