@@ -2307,6 +2307,10 @@ function initializeApp(config, dataLock, acquired) {
             limitRate(accountRate, 'market-admin:' + user.id, 60);
             return send(marketAutomationStore.override(user, data));
           }
+          if (url.pathname === '/api/admin/market/review' && req.method === 'POST') {
+            limitRate(accountRate, 'market-admin:' + user.id, 60);
+            return send(marketAutomationStore.acknowledge(user, data));
+          }
           if (url.pathname.startsWith('/api/admin/market') && req.method === 'POST') {
             limitRate(accountRate, 'market-admin:' + user.id, 60);
             if (url.pathname === '/api/admin/market/rounds')
@@ -2323,6 +2327,7 @@ function initializeApp(config, dataLock, acquired) {
               '/api/admin/market/preview',
               '/api/admin/market/settle',
               '/api/admin/market/calendar-override',
+              '/api/admin/market/review',
             ].includes(url.pathname)
           )
             throw new HttpError(405, 'METHOD_NOT_ALLOWED', '此操作不支援此方法');

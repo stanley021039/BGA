@@ -168,7 +168,7 @@ export function readMinimalSnapshot(value: unknown, observer = false): MinimalSn
       names = array(item.names);
     if (
       !integer(item.score) ||
-      !names.length ||
+      (!names.length && item.score > 0) ||
       !names.every((name) => typeof name === 'string' && name)
     )
       return invalid();

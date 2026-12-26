@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useMinimalStore } from '../../stores/minimal';
 import { useRoomStore } from '../../stores/room';
 import { usePartyActionsStore } from '../../stores/party-actions';
+import { useRoomContinue } from '../../composables/room-continue';
 import type { MinimalSnapshot } from '../../contracts/minimal';
 import GeometryCanvas from '../../components/GeometryCanvas.vue';
 import DrawingToolButton from '../../components/DrawingToolButton.vue';
@@ -47,6 +48,9 @@ const editor = props.observer
       props.observer ?? ('state' in editor ? (editor.state as MinimalSnapshot) : props.observer!),
   ),
   guesser = computed(() => !props.observer && state.value.me === state.value.guesserId);
+const { waitSeconds, anyoneMayContinue } = useRoomContinue(room, () =>
+  props.observer ? null : state.value.nextAt,
+);
 const tool = ref<'line' | 'circle'>('line'),
   confirm = ref<InstanceType<typeof ConfirmDialog> | null>(null),
   input = ref<HTMLInputElement | null>(null),
@@ -358,8 +362,11 @@ onBeforeUnmount(() => {
         <template v-else
           ><p v-if="state.interrupted">有人離席，本場中止。只保留已完成回合與分數。</p
           ><template v-else-if="state.winner"
-            ><h2>最高分 {{ state.winner.score }} 分</h2
-            ><p
+            ><h2>{{
+              state.winner.names.length ? `最高分 ${state.winner.score} 分` : '本場沒有勝者'
+            }}</h2
+            ><p v-if="!state.winner.names.length">整場沒有人猜中，所有人都是 0 分。</p
+            ><p v-else
               >{{ state.winner.names.join('、')
               }}{{ state.winner.names.length > 1 ? ' 並列' : '' }}獲勝</p
             ></template
@@ -375,14 +382,18 @@ onBeforeUnmount(() => {
       ><footer class="vue-minimal-footer"
         ><span>{{ state.phase === 'reveal' ? '本輪揭曉' : '本場結束' }}</span
         ><UiButton
-          v-if="state.phase === 'reveal' && !observer && room.host"
+          v-if="state.phase === 'reveal' && !observer && (room.host || anyoneMayContinue)"
           variant="primary"
           icon="next"
           label="下一輪"
           :disabled="blocked"
           @click="actions.command('next')"
         /><div v-else-if="state.phase === 'finished'" id="minimal-setup-slot"></div
-        ><span v-else>等待房主開始下一輪。</span></footer
+        ><span v-else>{{
+          observer
+            ? '等待玩家開始下一輪。'
+            : `等待房主開始下一輪；${waitSeconds} 秒後任何人都能繼續。`
+        }}</span></footer
       ></section
     >
     <div class="vue-minimal-feedback"

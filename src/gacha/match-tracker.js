@@ -31,6 +31,7 @@ function winners(room) {
   }
   if (type === 'decrypto' && Array.isArray(w?.teams))
     return new Set(w.teams.flatMap((team) => room.teams[team].members));
+  if (type === 'minimal' && w?.names?.length === 0) return new Set();
   if (Array.isArray(w?.ids)) return new Set(w.ids);
   if (typeof w?.id === 'string') return new Set([w.id]);
   if (Number.isFinite(w?.score))
@@ -48,6 +49,8 @@ function normalEnd(room) {
   if (type === 'quacks' && room.round < 9) return false;
   // A failed oracle has no winner but was still played to its end; an abandoned one has no summary.
   if (type === 'draw' && room.options?.playMode === 'oracle') return !!room.oracle.summary;
+  // An all-zero match has no winner but was still played to its last round.
+  if (type === 'minimal') return !!room.winner && room.round >= room.roundLimit;
   return winners(room).size > 0;
 }
 function attachGachaMatch(room, freezeParticipants, purpose = 'production') {

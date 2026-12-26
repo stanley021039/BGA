@@ -31,6 +31,17 @@ function assertCanManageSettings(room, id) {
     throw new HttpError(403, 'HOST_ONLY', '只有房主或房間管理者可以更改設定');
 }
 
+const CONTINUE_AFTER_MS = 30000;
+// The people in charge may move on at once; once a result has been up long enough,
+// anyone seated may, so an absent host cannot hold the table.
+const continueAt = (room) => (room.revealedAt || 0) + CONTINUE_AFTER_MS;
+function assertCanContinue(room, id, inCharge) {
+  if (!inCharge && !(player(room, id) && room.now() >= continueAt(room)))
+    throw new HttpError(403, 'HOST_ONLY', '揭曉滿 30 秒後，才能由其他玩家繼續');
+}
+const isInCharge = (room, id) =>
+  isRoomManager(room, id) || (id === room.host && !!player(room, id)?.bot);
+
 function assertCanStartGame(room, id) {
   if (!isRoomManager(room, id))
     throw new HttpError(403, 'HOST_ONLY', '只有房主或房間管理者可以開始遊戲或再玩一局');
@@ -88,6 +99,9 @@ module.exports = {
   isRoomManager,
   assertCanManageSettings,
   assertCanStartGame,
+  assertCanContinue,
+  continueAt,
+  isInCharge,
   canKick,
   setRoomRole,
   pruneRoomRoles,

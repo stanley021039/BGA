@@ -39,6 +39,8 @@ const telephone = props.observer
         changeStrokes(_strokes: TelephoneStroke[]) {},
         changeText(_text: string) {},
         clear() {},
+        waitSeconds: 0,
+        anyoneMayContinue: false,
         reveal() {},
         submit() {},
         undo() {},
@@ -434,12 +436,18 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', visibilit
         <span class="vue-telephone-action-note">{{
           state.review.index >= state.review.total - 1
             ? '所有故事已播放完畢。'
-            : !observer && room.host
-              ? '按一下揭曉下一個片段。'
-              : '等待房主播放下一頁。'
+            : observer
+              ? '等待玩家播放下一頁。'
+              : room.host || telephone.anyoneMayContinue
+                ? '按一下揭曉下一個片段。'
+                : `等待房主播放下一頁；${telephone.waitSeconds} 秒後任何人都能播放。`
         }}</span>
         <UiButton
-          v-if="state.review.index < state.review.total - 1 && !observer && room.host"
+          v-if="
+            state.review.index < state.review.total - 1 &&
+            !observer &&
+            (room.host || telephone.anyoneMayContinue)
+          "
           variant="primary"
           :icon="state.review.index < 0 ? 'play' : 'next'"
           :label="state.review.index < 0 ? '開始播放故事' : '播放下一頁'"

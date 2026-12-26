@@ -3,7 +3,12 @@
 const { randomUUID } = require('node:crypto');
 const { PartyRoom, fail } = require('./party-base');
 const { starterOrder } = require('./random-starter');
-const { assertCanManageSettings } = require('../rooms/permissions');
+const {
+  assertCanManageSettings,
+  assertCanContinue,
+  continueAt,
+  isInCharge,
+} = require('../rooms/permissions');
 const { brainwaveQuestions, dramaQuestions } = require('./voice-party-questions');
 
 const SHAPES = new Set([
@@ -113,8 +118,11 @@ class VoicePartyRoom extends PartyRoom {
     this.auto();
     this.command(id, action, data, (player) => {
       if (action === 'next' || action === 'restart') {
+        if (action === 'next' && this.phase === 'reveal') {
+          assertCanContinue(this, id, isInCharge(this, id));
+          return this.newRound();
+        }
         assertCanManageSettings(this, id);
-        if (action === 'next' && this.phase === 'reveal') return this.newRound();
         if (action === 'restart' && this.deadline !== null) return this.newRound(true);
         fail('INVALID_PHASE', '目前無法切換回合');
       }
@@ -147,6 +155,7 @@ class VoicePartyRoom extends PartyRoom {
       ...result,
     });
     this.setPhase('reveal');
+    this.revealedAt = this.now();
     this.event('reveal', '第 ' + this.round + ' 回合已揭曉');
     if (this.round === this.roundLimit) this.finish();
   }
@@ -156,6 +165,7 @@ class VoicePartyRoom extends PartyRoom {
     return {
       ...view,
       deadline: this.deadline,
+      nextAt: this.phase === 'reveal' ? continueAt(this) : null,
       actorId: this.actorId,
       question: visible ? this.publicQuestion() : null,
       correct: visible && id === this.actorId ? this.correct : null,

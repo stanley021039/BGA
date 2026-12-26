@@ -51,6 +51,8 @@ export interface RoomSnapshot extends Record<string, unknown> {
   hostId?: string;
   players: RoomPlayer[];
   viewerNames?: string[];
+  /** When anyone seated may continue past the current result. */
+  nextAt?: number | null;
   matchReward?: { id: string; coins: number; winner: boolean };
 }
 const validCode = (value: unknown): value is string =>

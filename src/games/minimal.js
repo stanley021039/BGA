@@ -3,6 +3,7 @@ const { starterIndex } = require('./random-starter');
 const { randomUUID } = require('node:crypto');
 const { PartyRoom, fail, clone, text, normalize } = require('./party-base');
 const { WORDS } = require('./draw-guess-words');
+const { assertCanContinue, continueAt } = require('../rooms/permissions');
 const BANK = WORDS.filter((w) => w.id.startsWith('builtin-easy-'));
 function shapes(input) {
   if (!Array.isArray(input) || input.length > 40)
@@ -134,8 +135,8 @@ class MinimalRoom extends PartyRoom {
             : '房主不再等待，10 秒內未作答就揭曉。',
         );
       } else if (action === 'next') {
-        if (id !== this.host) fail('HOST_ONLY', '只有房主可以開始下一輪', 403);
         if (this.phase !== 'reveal') fail('INVALID_PHASE', '先完成本輪');
+        assertCanContinue(this, id, id === this.host);
         this.nextRound();
       } else fail('INVALID_ACTION', '不支援的操作', 400);
     });
@@ -167,6 +168,7 @@ class MinimalRoom extends PartyRoom {
   closeRound() {
     this.deadline = null;
     this.phase = 'reveal';
+    this.revealedAt = this.now();
     this.results.push({
       round: this.round,
       title: this.question.title,
@@ -181,6 +183,11 @@ class MinimalRoom extends PartyRoom {
     this.event('reveal', '答案：' + this.question.title + '。猜中的畫家 +2，猜題者 +1。');
     if (this.round === this.roundLimit) this.finish();
   }
+  finish() {
+    super.finish();
+    // Nobody guessed anything all match, so nobody won it.
+    if (this.winner.score === 0) this.winner.names = [];
+  }
   view(id) {
     const base = this.baseView(id),
       guesser = id === this.guesserId,
@@ -189,6 +196,7 @@ class MinimalRoom extends PartyRoom {
       ...base,
       guesserId: this.guesserId,
       deadline: this.deadline,
+      nextAt: this.phase === 'reveal' ? continueAt(this) : null,
       readyIds: Object.keys(this.ready),
       prompt: this.phase === 'drawing' && !guesser ? this.question.title : null,
       myShapes: this.drafts[id] || [],
